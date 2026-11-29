@@ -28,7 +28,8 @@ function normalizeGeneratorResolution(res) {
 
 function normalizeGeneratorTimescale(ts) {
   const raw = String(ts || '30').trim().toUpperCase();
-  return raw.includes('90') ? 90 : 30;
+  if (raw === '3M' || raw === '3' || raw.includes('90')) return 90;
+  return 30;
 }
 
 export default function SpiGeneratorModal({
@@ -406,14 +407,24 @@ export default function SpiGeneratorModal({
                     onChange={(e) => { setTimescale(Number(e.target.value)); setPreviewSummary(null); }}
                   >
                     <option value={30}>
-                      {resolution === 'DASARIAN' ? 'SPI 3 Dasarian (30D)' : resolution === 'BULANAN' ? 'SPI 1 Bulan (30D)' : 'SPI 30 Hari (30D)'}
+                      {resolution === 'DASARIAN'
+                        ? 'SPI 3 Dasarian (30D — Rolling 30 Hari)'
+                        : resolution === 'BULANAN'
+                        ? 'SPI 1 Bulan (1M — 1 Bulan Kalender)'
+                        : 'SPI 30 Hari (30D — Rolling 30 Hari)'}
                     </option>
                     <option value={90}>
-                      {resolution === 'DASARIAN' ? 'SPI 9 Dasarian (90D)' : resolution === 'BULANAN' ? 'SPI 3 Bulan (90D)' : 'SPI 90 Hari (90D)'}
+                      {resolution === 'DASARIAN'
+                        ? 'SPI 9 Dasarian (90D — Rolling 90 Hari)'
+                        : resolution === 'BULANAN'
+                        ? 'SPI 3 Bulan (3M — 3 Bulan Kalender)'
+                        : 'SPI 90 Hari (90D — Rolling 90 Hari)'}
                     </option>
                   </select>
                   <p className="text-[11px] text-slate-500">
-                    Otomatis mencocokkan distribusi <code>BestDist_Consensus</code> pada skala {timescale}
+                    {resolution === 'BULANAN'
+                      ? `Akumulasi ${timescale === 90 ? '3 bulan kalender (3M)' : '1 bulan kalender (1M)'} — berbeda dari rolling 30D/90D harian. Distribusi: BestDist_Consensus skala ${timescale}.`
+                      : `Rolling ${timescale} hari (${timescale}D). Otomatis mencocokkan distribusi BestDist_Consensus skala ${timescale}.`}
                   </p>
                 </div>
 

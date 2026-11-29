@@ -35,6 +35,7 @@ import re
 import uuid
 from collections import Counter
 from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import openpyxl
@@ -78,6 +79,73 @@ _NON_FORECAST_PATTERN = re.compile(
 # Case-insensitive Adjust token detector (ignores extra descriptors like 'natuna')
 _ADJUST_TOKEN_PATTERN = re.compile(r"\badjust(?:ed)?\b", re.IGNORECASE)
 
+# Standard Dasarian filename metadata detector:
+# Matches e.g. 'DAS 1 JUN', 'DAS 2 JUN', 'DAS 3 JUN', 'das1jun', 'das_3_okt', 'das 2 nov'
+_DASARIAN_FILENAME_PATTERN = re.compile(
+    r"(?:^|[\s_\-.])das(?:arian)?[\s_\-]*([123])[\s_\-]*([A-Za-z]{3,9})(?:$|[\s_\-.])",
+    re.IGNORECASE,
+)
+
+# Case-sensitive Dasarian Roman numeral / digit header detector (protects JunI/JulI vs Juni/Juli)
+_DASARIAN_HEADER_PATTERN = re.compile(r"^([A-Za-z]+?)(III|II|I|[123])(20\d{2})?$")
+
+_DET_QUANT = Decimal("0.0001")
+
+
+def _normalize_deterministic_decimal(raw_val: Any) -> Decimal:
+    """
+    Converts an Excel/DB deterministic rainfall value (mm) to exact 4-decimal Decimal
+    using ROUND_HALF_UP, eliminating IEEE-754 binary float noise (e.g. 26.899200000000018 -> 26.8992)
+    while preserving full 4-decimal precision (360.7304, 299.7652, 360.7000).
+    """
+    if isinstance(raw_val, Decimal):
+        return raw_val.quantize(_DET_QUANT, rounding=ROUND_HALF_UP)
+    s = str(raw_val).strip()
+    if not s:
+        raise ValueError("Nilai deterministik kosong")
+    try:
+        return Decimal(s).quantize(_DET_QUANT, rounding=ROUND_HALF_UP)
+    except InvalidOperation as exc:
+        raise ValueError(f"Nilai deterministik tidak valid: {raw_val!r}") from exc
+
+
+def _format_decimal_4(val: Optional[Decimal]) -> Optional[str]:
+    if val is None:
+        return None
+    if not isinstance(val, Decimal):
+        val = _normalize_deterministic_decimal(val)
+    return format(val.quantize(_DET_QUANT, rounding=ROUND_HALF_UP), "f")
+
+
+def parse_dasarian_filename_metadata(filename: str) -> Optional[Dict[str, Any]]:
+    """
+    Extracts explicit Dasarian resolution, dasarian index (1/2/3), and target month (1..12)
+    from standard BMKG ECMWF filenames such as:
+      - KEPRI_pch_ecmwf_perpos_ver_2026.05.11_DAS 1 JUN.xlsx
+      - KEPRI_pch_ecmwf_perpos_ver_2026.05.11_DAS 2 JUN.xlsx
+      - KEPRI_pch_ecmwf_perpos_ver_2026.05.11_DAS 3 JUN.xlsx
+      - KEPRI_pch_ecmwf_perpos_ver_2026.10.19_das3okt.xlsx
+    Supports all 12 Indonesian month abbreviations JAN..DES (plus legacy aliases), case-insensitive.
+    """
+    if not filename:
+        return None
+    stem = re.sub(r"\.xlsx?$", "", filename.strip(), flags=re.IGNORECASE)
+    m = _DASARIAN_FILENAME_PATTERN.search(stem)
+    if not m:
+        return None
+    d_num = int(m.group(1))
+    m_tok = m.group(2).strip().lower()
+    m_num = MONTH_ABBR_MAP.get(m_tok)
+    if m_num is None:
+        return None
+    return {
+        "is_dasarian": True,
+        "target_dasarian": d_num,
+        "target_month": m_num,
+        "month_token": m.group(2).upper(),
+        "matched_token": m.group(0).strip(" _-."),
+    }
+
 
 def ensure_deterministic_forecast_table() -> None:
     """Idempotently ensures `cews_forecast_deterministic_snapshot` exists."""
@@ -91,7 +159,7 @@ def ensure_deterministic_forecast_table() -> None:
         target_month        TINYINT UNSIGNED  NOT NULL,
         target_dasarian     TINYINT UNSIGNED  NOT NULL DEFAULT 0,
         forecast_variable   VARCHAR(30)       NOT NULL DEFAULT 'ENSMEAN',
-        value_mm            DECIMAL(8,2)      NOT NULL,
+        value_mm            DECIMAL(12,4)     NOT NULL,
         unit                VARCHAR(10)       NOT NULL DEFAULT 'mm',
         adjustment_status   VARCHAR(20)       NOT NULL DEFAULT 'REGULAR',
         source_file         VARCHAR(255)      NOT NULL,
@@ -587,7 +655,7 @@ def _load_existing_deterministic_maps(
                 )
                 for r in cur.fetchall():
                     r_iss = r["issue_date"].strftime("%Y-%m-%d") if hasattr(r["issue_date"], "strftime") else str(r["issue_date"])
-                    r_val = float(r["value_mm"]) if r["value_mm"] is not None else None
+                    r_dec = _normalize_deterministic_decimal(r["value_mm"]) if r["value_mm"] is not None else None
                     r_res = str(r.get("forecast_resolution", fc_resolution)).strip().upper()
                     key = (
                         r["station_id"], r_res, r["target_year"], r["target_month"],
@@ -595,7 +663,7 @@ def _load_existing_deterministic_maps(
                     )
                     if r_iss == issue_date_str:
                         exact_map[key] = {
-                            "value_mm": r_val,
+                            "value_mm": r_dec,
                             "adjustment_status": r.get("adjustment_status"),
                             "source_column": r.get("source_column"),
                             "is_voided": int(r.get("is_voided") or 0),
@@ -604,7 +672,7 @@ def _load_existing_deterministic_maps(
                             "voided_at": r["voided_at"].isoformat() if hasattr(r.get("voided_at"), "isoformat") else r.get("voided_at"),
                         }
                     elif int(r.get("is_voided") or 0) == 0:
-                        other_map.setdefault(key, []).append((r_iss, r_val))
+                        other_map.setdefault(key, []).append((r_iss, r_dec))
     except Exception as exc:
         logger.warning("Could not load existing cews_forecast_deterministic_snapshot for diff: %s", exc)
     return exact_map, other_map
@@ -632,11 +700,25 @@ def parse_ecmwf_workbook_unified(
         master_lookup = get_master_station_lookup()
         add_map = get_additional_mapping_lookup()
 
-        is_monthly = (
-            ("BULAN" in forecast_type.upper())
-            or ("bulanan" in filename.lower())
-            or any(s in ["pa400", "pa500"] for s in wb.sheetnames)
-        )
+        fname_das_meta = parse_dasarian_filename_metadata(filename)
+        has_monthly_only_sheets = any(s in ["pa400", "pa500"] for s in wb.sheetnames)
+        has_dasarian_only_sheets = any(s in ["pb20", "pa150", "pa200"] for s in wb.sheetnames)
+
+        if fname_das_meta:
+            if has_monthly_only_sheets and not has_dasarian_only_sheets:
+                raise ValueError(
+                    f"Konflik resolusi pada berkas '{filename}': nama file menyatakan Dasarian "
+                    f"({fname_das_meta['matched_token']}), tetapi isi workbook hanya memiliki sheet Bulanan "
+                    f"(pa400/pa500)."
+                )
+            is_monthly = False
+        else:
+            is_monthly = (
+                ("BULAN" in forecast_type.upper())
+                or ("bulanan" in filename.lower())
+                or has_monthly_only_sheets
+            )
+
         active_sheets = OPERATIONAL_PROB_PARAMS_BULANAN if is_monthly else OPERATIONAL_PROB_PARAMS_DASARIAN
         valid_prob_sheets = [s for s in active_sheets if s in wb.sheetnames]
         ensmean_sheet_name = _find_ensmean_sheet_name(wb)
@@ -650,7 +732,8 @@ def parse_ecmwf_workbook_unified(
         issue_date_str, issue_date_source = extract_verified_issue_date(wb, filename)
         issue_dt = date.fromisoformat(issue_date_str)
 
-        # Confirm resolution from reference sheet header
+        # Confirm resolution from reference sheet header WITHOUT lowercasing Roman numerals first!
+        # Protects 'JunI'/'JulI' (Dasarian I) from being misclassified as 'Juni'/'Juli' (Bulanan).
         ref_sheet_name = (
             "pb20" if "pb20" in wb.sheetnames
             else ("pa300" if "pa300" in wb.sheetnames else (valid_prob_sheets[0] if valid_prob_sheets else ensmean_sheet_name))
@@ -659,9 +742,21 @@ def parse_ecmwf_workbook_unified(
         ref_header = [c for c in next(ws_ref.iter_rows(min_row=1, max_row=1, values_only=True))]
         ref_period_cols = [c for c in ref_header[7:] if c is not None and str(c).strip() != ""]
 
-        if ref_period_cols and not is_monthly:
-            first_clean = _strip_adjust_and_parens(str(ref_period_cols[0])).lower()
-            if first_clean in MONTH_ABBR_MAP:
+        if ref_period_cols and not is_monthly and not fname_das_meta:
+            first_raw_clean = _strip_adjust_and_parens(str(ref_period_cols[0]))
+            first_compact = first_raw_clean.replace(" ", "")
+            # Check case-sensitive Dasarian Roman numeral / digit pattern FIRST (e.g. 'JunI', 'JulI', 'NovII')
+            looks_like_dasarian_hdr = False
+            m_das_chk = _DASARIAN_HEADER_PATTERN.match(first_compact)
+            if m_das_chk and m_das_chk.group(1).lower() in MONTH_ABBR_MAP:
+                looks_like_dasarian_hdr = True
+
+            if not looks_like_dasarian_hdr and first_raw_clean.lower() in MONTH_ABBR_MAP:
+                if "DASARIAN" in forecast_type.upper() and has_dasarian_only_sheets:
+                    raise ValueError(
+                        f"Konflik resolusi pada berkas '{filename}': dipilih sebagai DASARIAN, "
+                        f"tetapi header periode '{ref_period_cols[0]}' berformat Bulanan."
+                    )
                 is_monthly = True
                 active_sheets = OPERATIONAL_PROB_PARAMS_BULANAN
                 valid_prob_sheets = [s for s in active_sheets if s in wb.sheetnames]
@@ -846,14 +941,16 @@ def parse_ecmwf_workbook_unified(
                 for col_meta in sel_cols:
                     c_idx = col_meta["col_index"]
                     val = row_vals[c_idx] if c_idx < len(row_vals) else None
+                    val_dec: Optional[Decimal] = None
                     val_mm: Optional[float] = None
+                    val_mm_display: Optional[str] = None
                     is_rejected = False
                     if val is None or str(val).strip() == "":
                         # Never impute missing forecast value as 0
                         continue
                     try:
-                        f_v = float(val)
-                        if f_v < 0.0:
+                        dec_v = _normalize_deterministic_decimal(val)
+                        if dec_v < Decimal("0.0000"):
                             is_rejected = True
                             anomalies.append({
                                 "dataset": "ENSMEAN",
@@ -863,10 +960,12 @@ def parse_ecmwf_workbook_unified(
                                 "period_id": col_meta["period_id"],
                                 "source_column": col_meta["source_column"],
                                 "raw_value": val,
-                                "reason": f"Nilai ENSMEAN negatif tidak valid ({f_v} mm)",
+                                "reason": f"Nilai ENSMEAN negatif tidak valid ({dec_v} mm)",
                             })
                         else:
-                            val_mm = round(f_v, 2)
+                            val_dec = dec_v
+                            val_mm = float(dec_v)
+                            val_mm_display = _format_decimal_4(dec_v)
                     except (TypeError, ValueError):
                         is_rejected = True
                         anomalies.append({
@@ -882,39 +981,45 @@ def parse_ecmwf_workbook_unified(
 
                     key = (sid, fc_resolution, col_meta["target_year"], col_meta["target_month"], col_meta["target_dasarian"], "ENSMEAN")
                     prev_void_meta: Optional[Dict[str, Any]] = None
+                    old_dec: Optional[Decimal] = None
+                    diff_dec: Optional[Decimal] = None
 
                     if is_rejected:
-                        change_type, old_val, diff_val = "REJECTED", None, None
+                        change_type = "REJECTED"
                     elif key in exact_det_map:
                         ex = exact_det_map[key]
-                        old_val = ex["value_mm"]
+                        old_dec = ex["value_mm"]
                         if ex["is_voided"] == 1:
                             change_type = "REACTIVATED"
-                            diff_val = round(val_mm - old_val, 2) if (val_mm is not None and old_val is not None) else None
+                            diff_dec = (val_dec - old_dec) if (val_dec is not None and old_dec is not None) else None
                             prev_void_meta = {
-                                "previous_value_mm": old_val,
+                                "previous_value_mm": float(old_dec) if old_dec is not None else None,
+                                "previous_value_mm_display": _format_decimal_4(old_dec),
                                 "previous_void_reason": ex["void_reason"],
                                 "previous_voided_by": ex["voided_by"],
                                 "previous_voided_at": ex["voided_at"],
                             }
                         elif (
-                            val_mm is not None
-                            and old_val is not None
-                            and abs(val_mm - old_val) < 1e-4
+                            val_dec is not None
+                            and old_dec is not None
+                            and val_dec == old_dec
                             and ex["adjustment_status"] == col_meta["adjustment_status"]
                             and ex["source_column"] == col_meta["source_column"]
                         ):
-                            change_type, diff_val = "IDENTICAL", 0.0
+                            change_type, diff_dec = "IDENTICAL", Decimal("0.0000")
                         else:
                             change_type = "UPDATED"
-                            diff_val = round(val_mm - old_val, 2) if (val_mm is not None and old_val is not None) else None
+                            diff_dec = (val_dec - old_dec) if (val_dec is not None and old_dec is not None) else None
                     elif key in other_det_map:
                         sorted_v = sorted(other_det_map[key], key=lambda x: x[0], reverse=True)
-                        old_val = sorted_v[0][1]
+                        old_dec = sorted_v[0][1]
                         change_type = "NEW VINTAGE"
-                        diff_val = round(val_mm - old_val, 2) if (val_mm is not None and old_val is not None) else None
+                        diff_dec = (val_dec - old_dec) if (val_dec is not None and old_dec is not None) else None
                     else:
-                        change_type, old_val, diff_val = "NEW", None, None
+                        change_type = "NEW"
+
+                    old_val = float(old_dec) if old_dec is not None else None
+                    diff_val = float(diff_dec) if diff_dec is not None else None
 
                     det_entries.append({
                         "station_id": sid,
@@ -926,6 +1031,7 @@ def parse_ecmwf_workbook_unified(
                         "issue_date": issue_date_str,
                         "forecast_variable": "ENSMEAN",
                         "value_mm": val_mm,
+                        "value_mm_display": val_mm_display,
                         "unit": "mm",
                         "adjustment_status": col_meta["adjustment_status"],
                         "source_file": filename,
@@ -936,12 +1042,38 @@ def parse_ecmwf_workbook_unified(
                         "target_period": col_meta["period_id"],
                         "period_label": col_meta["label"],
                         "old_value": old_val,
+                        "old_value_display": _format_decimal_4(old_dec),
                         "diff": diff_val,
+                        "diff_display": _format_decimal_4(diff_dec),
                         "previous_void_meta": prev_void_meta,
                         "change_type": change_type,
                     })
         else:
             warnings_list.append("Sheet 'EnsMean' tidak ditemukan pada workbook; hanya data Probabilitas yang diproses.")
+
+        # ------------------------------------------------------------------
+        # 2b. CROSS-VALIDATE EXPLICIT DASARIAN FILENAME METADATA VS WORKBOOK HEADERS
+        # ------------------------------------------------------------------
+        if fname_das_meta:
+            exp_m = fname_das_meta["target_month"]
+            exp_d = fname_das_meta["target_dasarian"]
+            all_detected = prob_periods_detected + det_periods_detected
+            if not all_detected:
+                raise ValueError(
+                    f"Berkas '{filename}' menunjukkan target Dasarian {exp_d} bulan {INDONESIAN_MONTHS[exp_m - 1]}, "
+                    f"tetapi tidak ada header periode Dasarian yang valid ditemukan di dalam workbook."
+                )
+            matched_target = any(
+                int(p["target_month"]) == exp_m and int(p["target_dasarian"]) == exp_d
+                for p in all_detected
+            )
+            if not matched_target:
+                found_labels = sorted({p["label"] for p in all_detected})
+                roman_exp = "I" if exp_d == 1 else ("II" if exp_d == 2 else "III")
+                raise ValueError(
+                    f"Konflik periode antara nama file '{filename}' (target: {INDONESIAN_MONTHS[exp_m - 1]} {roman_exp}) "
+                    f"dan isi workbook (terbaca: {', '.join(found_labels)}). Harap periksa kesesuaian nama file dan header kolom."
+                )
 
         # ------------------------------------------------------------------
         # 3. CROSS-CHECK COVERAGE DIFFERENCE (WARNING ONLY — NEVER REJECT OR FILL ZERO)
@@ -1699,8 +1831,10 @@ def get_deterministic_forecast_data(
                 )
                 for r in cur.fetchall():
                     sid = str(r["station_id"]).strip().upper()
+                    r_dec = _normalize_deterministic_decimal(r["value_mm"]) if r["value_mm"] is not None else None
                     station_det_map[sid] = {
-                        "value_mm": float(r["value_mm"]) if r["value_mm"] is not None else None,
+                        "value_mm": float(r_dec) if r_dec is not None else None,
+                        "value_mm_display": _format_decimal_4(r_dec),
                         "unit": r.get("unit") or "mm",
                         "adjustment_status": r.get("adjustment_status") or "REGULAR",
                         "source_column": r.get("source_column"),
@@ -1752,6 +1886,7 @@ def get_deterministic_forecast_data(
             "issue_date": selected_issue if det else None,
             "forecast_variable": "ENSMEAN",
             "value_mm": det["value_mm"] if det else None,
+            "value_mm_display": det["value_mm_display"] if det else None,
             "unit": det["unit"] if det else "mm",
             "adjustment_status": det["adjustment_status"] if det else None,
             "source_column": det["source_column"] if det else None,
@@ -1920,9 +2055,9 @@ def get_deterministic_vintage_detail(
                     "release_group_id": r["release_group_id"],
                     "ingestion_batch_id": r["ingestion_batch_id"],
                     "stations_count": int(r["stations_count"]),
-                    "min_mm": round(float(r["min_mm"]), 2) if r["min_mm"] is not None else None,
-                    "max_mm": round(float(r["max_mm"]), 2) if r["max_mm"] is not None else None,
-                    "avg_mm": round(float(r["avg_mm"]), 2) if r["avg_mm"] is not None else None,
+                    "min_mm": float(_normalize_deterministic_decimal(r["min_mm"])) if r["min_mm"] is not None else None,
+                    "max_mm": float(_normalize_deterministic_decimal(r["max_mm"])) if r["max_mm"] is not None else None,
+                    "avg_mm": float(_normalize_deterministic_decimal(r["avg_mm"])) if r["avg_mm"] is not None else None,
                     "voided_count": int(r["voided_count"] or 0),
                 })
 
@@ -2098,8 +2233,11 @@ def export_deterministic_forecast_data(
             cell = ws.cell(row=1, column=col_idx)
             cell.fill = header_fill
             cell.font = header_font
+        val_col_idx = headers.index("value_mm") + 1
         for r in rows:
             ws.append([r.get(h) for h in headers])
+            if r.get("value_mm") is not None:
+                ws.cell(row=ws.max_row, column=val_col_idx).number_format = "0.0000"
         buf = io.BytesIO()
         wb.save(buf)
         filename = f"DSS_PIK_ENSMEAN_{res_slug}_{period_id}_ver_{iss_slug}.xlsx"
@@ -2113,7 +2251,12 @@ def export_deterministic_forecast_data(
     writer = csv.writer(out)
     writer.writerow(headers)
     for r in rows:
-        writer.writerow(["" if r.get(h) is None else r.get(h) for h in headers])
+        writer.writerow([
+            "" if r.get(h) is None else (
+                r.get("value_mm_display") if (h == "value_mm" and r.get("value_mm_display") is not None) else r.get(h)
+            )
+            for h in headers
+        ])
     filename = f"DSS_PIK_ENSMEAN_{res_slug}_{period_id}_ver_{iss_slug}.csv"
     return out.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8", filename
 

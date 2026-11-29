@@ -29,7 +29,9 @@ from backend.spi_distribution_registry import (
 )
 from backend.spi_calculation_worker import (
     calculate_station_spi_worker,
-    RESOLUTION_CONFIG
+    RESOLUTION_CONFIG,
+    normalize_spi_timescale,
+    format_spi_scale_label,
 )
 from config.paths import (
     PATH_STATION_METADATA,
@@ -89,12 +91,12 @@ def get_generator_readiness_options() -> Dict[str, Any]:
             "stations_reporting": rf_summary["total_stations_reporting"] if rf_summary else 0
         },
         "available_products": [
-            {"resolution": "HARIAN", "label": "SPI Harian (30D)", "timescale": 30, "fit_freq": "D"},
-            {"resolution": "HARIAN", "label": "SPI Harian (90D)", "timescale": 90, "fit_freq": "D"},
-            {"resolution": "DASARIAN", "label": "SPI 3 Dasarian (30D)", "timescale": 30, "fit_freq": "dekad"},
-            {"resolution": "DASARIAN", "label": "SPI 9 Dasarian (90D)", "timescale": 90, "fit_freq": "dekad"},
-            {"resolution": "BULANAN", "label": "SPI 1 Bulan (30D)", "timescale": 30, "fit_freq": "monthly"},
-            {"resolution": "BULANAN", "label": "SPI 3 Bulan (90D)", "timescale": 90, "fit_freq": "monthly"},
+            {"resolution": "HARIAN", "label": "SPI Harian (30D — Rolling 30 Hari)", "timescale": 30, "scale_code": "30D", "accumulation_desc": "Rolling 30 hari kalender", "fit_freq": "D"},
+            {"resolution": "HARIAN", "label": "SPI Harian (90D — Rolling 90 Hari)", "timescale": 90, "scale_code": "90D", "accumulation_desc": "Rolling 90 hari kalender", "fit_freq": "D"},
+            {"resolution": "DASARIAN", "label": "SPI 3 Dasarian (30D — Rolling 30 Hari)", "timescale": 30, "scale_code": "30D", "accumulation_desc": "Rolling 30 hari pada tanggal dasarian", "fit_freq": "dekad"},
+            {"resolution": "DASARIAN", "label": "SPI 9 Dasarian (90D — Rolling 90 Hari)", "timescale": 90, "scale_code": "90D", "accumulation_desc": "Rolling 90 hari pada tanggal dasarian", "fit_freq": "dekad"},
+            {"resolution": "BULANAN", "label": "SPI 1 Bulan (1M — 1 Bulan Kalender)", "timescale": 30, "scale_code": "1M", "accumulation_desc": "Akumulasi 1 bulan kalender", "fit_freq": "monthly"},
+            {"resolution": "BULANAN", "label": "SPI 3 Bulan (3M — 3 Bulan Kalender)", "timescale": 90, "scale_code": "3M", "accumulation_desc": "Akumulasi 3 bulan kalender berturut-turut", "fit_freq": "monthly"},
         ],
         "stations": stn_list
     }
@@ -102,7 +104,7 @@ def get_generator_readiness_options() -> Dict[str, Any]:
 
 def prepare_spi_preview_summary(
     resolution: str,
-    timescale: int,
+    timescale: Any,
     selected_stations: Optional[List[str]] = None,
     output_start_date: Optional[str] = None,
     output_end_date: Optional[str] = None
@@ -112,12 +114,8 @@ def prepare_spi_preview_summary(
     and returns a preview summary before operator triggers calculation.
     """
     res_key = resolution.strip().upper()
-    if res_key not in RESOLUTION_CONFIG:
-        raise ValueError(f"Resolusi '{resolution}' tidak valid. Pilih HARIAN, DASARIAN, atau BULANAN.")
-
-    ts = int(timescale)
-    if ts not in RESOLUTION_CONFIG[res_key]["supported_timescales"]:
-        raise ValueError(f"Timescale {timescale} tidak valid untuk resolusi {resolution}.")
+    ts = normalize_spi_timescale(res_key, timescale)
+    scale_code = format_spi_scale_label(res_key, ts)
 
     # Load distribution registry for this resolution and scale
     dist_info = get_available_distributions_summary(
@@ -177,6 +175,7 @@ def prepare_spi_preview_summary(
     return {
         "resolution": res_key,
         "timescale": ts,
+        "scale_code": scale_code,
         "fit_freq": RESOLUTION_CONFIG[res_key]["fit_freq"],
         "target_parquet_path": str(target_parquet.relative_to(Path(SPI_RAW_DIR).parent.parent)),
         "output_filter": {
@@ -195,7 +194,7 @@ def prepare_spi_preview_summary(
 
 def execute_spi_generation(
     resolution: str,
-    timescale: int,
+    timescale: Any,
     selected_stations: Optional[List[str]] = None,
     output_start_date: Optional[str] = None,
     output_end_date: Optional[str] = None,
@@ -524,9 +523,11 @@ def _commit_spi_generation_session_impl(session_token: str, operator_notes: Opti
     except Exception:
         pass
 
+    scale_label = format_spi_scale_label(session["resolution"], session["timescale"])
     return {
         "status": "SUCCESS",
-        "message": f"Dataset {session['resolution']} {session['timescale']}D berhasil disimpan ke storage kanonikal.",
+        "message": f"Dataset {session['resolution']} {scale_label} berhasil disimpan ke storage kanonikal.",
+        "scale_code": scale_label,
         "target_parquet": str(target_path.name),
         "backup_created": str(backup_path.name) if backup_path else None,
         "committed_records": len(df_new)

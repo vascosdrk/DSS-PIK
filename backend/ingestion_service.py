@@ -1572,6 +1572,11 @@ def parse_probability_excel(
         "data_type": u["data_type"],
         "filename": u["filename"],
         "staging_token": u["staging_token"],
+        "release_group_id": u["release_group_id"],
+        "forecast_issue_date": u["forecast_issue_date"],
+        "forecast_resolution": u["forecast_resolution"],
+        "warnings": u.get("warnings", []),
+        "has_adjust_conflicts": u.get("has_adjust_conflicts", False),
         "summary": {
             "total_rows": len(prob_entries),
             "forecast_type": u["data_type"],
@@ -1579,6 +1584,8 @@ def parse_probability_excel(
             "forecast_issue_date": u["forecast_issue_date"],
             "issue_date_source": u["issue_date_source"],
             "release_group_id": u["release_group_id"],
+            "files_count": 1,
+            "filenames": [u["filename"]],
             "period_columns": [p["period_id"] for p in u["periods_detected"]],
             "total_stations_recognized": s.get("total_stations_recognized", len(recognized_sids)),
             "total_stations_unrecognized": sm.get("unmapped_external_count", 0),
@@ -1606,6 +1613,7 @@ def parse_probability_excel(
         },
         "anomalies": u.get("anomalies", []),
         "diff_samples": u.get("diff_samples", [])[:80],
+        "deterministic_diff_samples": u.get("deterministic_diff_samples", [])[:80],
         "preview_items": prob_entries[:50],
     }
 

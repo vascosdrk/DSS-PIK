@@ -1105,7 +1105,9 @@ export default function DataIngestionModal({
                                   <td className="font-mono text-xs font-semibold">{row.station_id || '—'}</td>
                                   <td className="text-xs truncate max-w-xs">{row.station_name || '—'}</td>
                                   <td className="text-right font-mono text-xs font-bold text-slate-900">
-                                    {row.value_mm !== null && row.value_mm !== undefined ? `${Number(row.value_mm).toFixed(1)} mm` : '—'}
+                                    {row.value_mm !== null && row.value_mm !== undefined
+                                  ? `${row.value_mm_display ?? Number(row.value_mm).toFixed(4)} mm`
+                                  : '—'}
                                   </td>
                                   <td className="text-center">
                                     <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${

@@ -199,11 +199,14 @@ def _resolve_spi_parquet_path(period_type: str, timescale: str) -> Path:
     ts = timescale.strip().upper()
 
     if "BULAN" in pt:
-        filename = "SPI_monthly_90d.parquet" if ("90" in ts or "3" in ts and "BULAN" in ts and "1" not in ts) else "SPI_monthly.parquet"
+        is_3m = (
+            ts in ("3", "3M", "90", "90D")
+            or "3M" in ts
+            or "90" in ts
+            or ("3" in ts and "BULAN" in ts and "1" not in ts)
+        )
+        filename = "SPI_monthly_90d.parquet" if is_3m else "SPI_monthly.parquet"
         target = SPI_RAW_DIR / "bulanan" / filename
-        # If 90d requested but not yet generated, fallback gracefully to SPI_monthly.parquet if 90d doesn't exist
-        if not target.exists() and filename == "SPI_monthly_90d.parquet":
-            target = SPI_RAW_DIR / "bulanan" / "SPI_monthly.parquet"
     elif "DAS" in pt:
         filename = "SPI_all_30d.parquet" if "30" in ts else "SPI_all_90d.parquet"
         target = SPI_RAW_DIR / "dasarian" / filename

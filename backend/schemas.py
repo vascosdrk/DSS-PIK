@@ -772,8 +772,8 @@ class StationSpiTrendResponse(BaseModel):
 
 class IngestionPreviewSummary(BaseModel):
     total_rows: int
-    total_stations_recognized: int
-    total_stations_unrecognized: int
+    total_stations_recognized: int = 0
+    total_stations_unrecognized: int = 0
     stations_recognized: List[str] = Field(default_factory=list)
     unrecognized_stations: List[Any] = Field(default_factory=list)
     date_range: Optional[Dict[str, Optional[str]]] = None
@@ -791,6 +791,11 @@ class IngestionPreviewSummary(BaseModel):
     station_gaps: List[Dict[str, Any]] = Field(default_factory=list)
     counts_by_status: Dict[str, int] = Field(default_factory=dict)
     forecast_issue_date: Optional[str] = None
+    forecast_resolution: Optional[str] = None
+    issue_date_source: Optional[str] = None
+    release_group_id: Optional[str] = None
+    files_count: int = 1
+    filenames: List[str] = Field(default_factory=list)
     forecast_horizon: Optional[str] = None
     forecast_type: Optional[str] = None
     sheet_used: Optional[str] = None
@@ -800,6 +805,9 @@ class IngestionPreviewSummary(BaseModel):
     station_mapping_summary: Optional[Dict[str, Any]] = None
     unmapped_external_stations: List[Any] = Field(default_factory=list)
     duplicate_stations: List[Any] = Field(default_factory=list)
+    deterministic_summary: Optional[Dict[str, Any]] = None
+    warnings: List[str] = Field(default_factory=list)
+    has_adjust_conflicts: bool = False
 
 
 class IngestionPreviewResponse(BaseModel):
@@ -810,7 +818,13 @@ class IngestionPreviewResponse(BaseModel):
     summary: IngestionPreviewSummary
     anomalies: List[Dict[str, Any]] = Field(default_factory=list)
     diff_samples: List[Dict[str, Any]] = Field(default_factory=list)
+    deterministic_diff_samples: List[Dict[str, Any]] = Field(default_factory=list)
     preview_items: List[Dict[str, Any]] = Field(default_factory=list)
+    release_group_id: Optional[str] = None
+    forecast_issue_date: Optional[str] = None
+    forecast_resolution: Optional[str] = None
+    warnings: List[str] = Field(default_factory=list)
+    has_adjust_conflicts: bool = False
 
 
 class IngestionCommitRequest(BaseModel):
@@ -838,6 +852,11 @@ class IngestionCommitResponse(BaseModel):
     storage_consistency: Optional[str] = "CONSISTENT"
     backup_reference: Optional[str] = None
     readiness_sync: Optional[Dict[str, Any]] = None
+    prob_written: int = 0
+    det_written: int = 0
+    det_reactivated: int = 0
+    release_group_id: Optional[str] = None
+    message: Optional[str] = None
 
 
 class IngestionHistoryItem(BaseModel):

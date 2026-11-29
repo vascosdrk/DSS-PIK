@@ -88,6 +88,11 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
   const handleSwitchPeriodType = (newType) => {
     if (newType !== periodType) {
       setPeriodType(newType);
+      if (newType === 'BULANAN') {
+        setTimescale((prev) => (prev === '90D' || prev === '3M' ? '3M' : '1M'));
+      } else {
+        setTimescale((prev) => (prev === '3M' || prev === '90D' ? '90D' : '30D'));
+      }
       setPage(1);
     }
   };
@@ -198,7 +203,10 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
             <span>Standardized Precipitation Index</span>
           </div>
           <h2 className="spi-section-title">
-            Data SPI — {periodType === 'DASARIAN' ? 'Resolusi Dasarian' : periodType === 'DAILY' ? 'Resolusi Harian' : 'Resolusi Bulanan'} {periodType !== 'BULANAN' ? `(${timescale === '30D' ? 'Akumulasi 30 Hari' : 'Akumulasi 90 Hari'})` : '(Akumulasi 1 Bulan)'}
+            Data SPI — {periodType === 'DASARIAN' ? 'Resolusi Dasarian' : periodType === 'DAILY' ? 'Resolusi Harian' : 'Resolusi Bulanan'}{' '}
+            {periodType === 'BULANAN'
+              ? (timescale === '3M' ? '(Akumulasi 3 Bulan / 3M)' : '(Akumulasi 1 Bulan / 1M)')
+              : `(${timescale === '30D' ? 'Akumulasi 30 Hari / 30D' : 'Akumulasi 90 Hari / 90D'})`}
           </h2>
           <p className="spi-section-desc">
             {periodType === 'DASARIAN' && (
@@ -283,9 +291,20 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
           <div className="switch-item">
             <span className="switch-label">Periode Akumulasi:</span>
             {periodType === 'BULANAN' ? (
-              <div className="segmented-switch" role="group" aria-label="Timescale SPI">
-                <button type="button" className="switch-btn active" disabled>
-                  1 Bulan (Standar)
+              <div className="segmented-switch" role="group" aria-label="Timescale SPI Bulanan">
+                <button
+                  type="button"
+                  className={`switch-btn ${timescale !== '3M' ? 'active' : ''}`}
+                  onClick={() => handleSwitchTimescale('1M')}
+                >
+                  1 Bulan (1M)
+                </button>
+                <button
+                  type="button"
+                  className={`switch-btn ${timescale === '3M' ? 'active' : ''}`}
+                  onClick={() => handleSwitchTimescale('3M')}
+                >
+                  3 Bulan (3M)
                 </button>
               </div>
             ) : (

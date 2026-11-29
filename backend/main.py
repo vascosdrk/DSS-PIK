@@ -3007,18 +3007,34 @@ async def preview_ingestion_file(
             forecast_type = "PROBABILITAS_BULANAN" if "BULAN" in detected_type else "PROBABILITAS_DASARIAN"
             if forecast_type == "PROBABILITAS_DASARIAN" and files and len(files) > 1:
                 from backend.ecmwf_forecast_service import parse_ecmwf_dasarian_release
+                from backend.ingestion_service import _STAGING_SESSIONS
                 files_payload = [(filename, file_bytes)]
                 for extra_f in files[1:]:
                     files_payload.append((extra_f.filename or "uploaded_file", await extra_f.read()))
                 rel = parse_ecmwf_dasarian_release(files_payload)
                 s = rel["summary"]
+                sm = rel.get("station_mapping_summary") or {}
+                sess = _STAGING_SESSIONS.get(rel["staging_token"], {})
+                recognized_sids = sorted({e["station_id"] for e in sess.get("entries", []) if e.get("station_id")})
+                det_summary = dict(s.get("deterministic_summary") or {})
+                det_summary.setdefault("sheet_found", det_summary.get("total_records", 0) > 0)
                 return {
                     "status": "SUCCESS",
                     "data_type": rel["data_type"],
                     "filename": rel["filename"],
                     "staging_token": rel["staging_token"],
+                    "release_group_id": rel["release_group_id"],
+                    "forecast_issue_date": rel["forecast_issue_date"],
+                    "forecast_resolution": rel["forecast_resolution"],
+                    "warnings": rel.get("warnings", []),
+                    "has_adjust_conflicts": rel.get("has_adjust_conflicts", False),
                     "summary": {
                         "total_rows": s.get("total_records", 0),
+                        "total_stations_recognized": s.get("total_stations_recognized", len(recognized_sids)),
+                        "total_stations_unrecognized": sm.get("unmapped_external_count", 0),
+                        "stations_recognized": recognized_sids,
+                        "unmapped_external_stations": sm.get("unmapped_details", []),
+                        "duplicate_stations": sm.get("duplicate_details", []),
                         "forecast_type": rel["data_type"],
                         "forecast_resolution": rel["forecast_resolution"],
                         "forecast_issue_date": rel["forecast_issue_date"],
@@ -3026,17 +3042,22 @@ async def preview_ingestion_file(
                         "files_count": s.get("files_count", len(files_payload)),
                         "filenames": s.get("filenames", []),
                         "periods_detected": rel["periods_detected"],
-                        "station_mapping_summary": rel["station_mapping_summary"],
+                        "station_mapping_summary": sm,
+                        "scale_verified": "0-100% (STRICT)",
                         "total_new": s.get("new_records", 0),
                         "total_new_vintage": s.get("new_vintage_records", 0),
                         "total_updated": s.get("updated_records", 0),
                         "total_identical": s.get("identical_records", 0),
+                        "total_duplicate": sm.get("duplicate_stations_count", 0),
+                        "total_ambiguous": sm.get("ambiguous_stations_count", 0),
                         "total_invalid": s.get("rejected_records", 0),
-                        "deterministic_summary": s.get("deterministic_summary", {}),
+                        "deterministic_summary": det_summary,
                         "warnings": rel.get("warnings", []),
+                        "has_adjust_conflicts": rel.get("has_adjust_conflicts", False),
                     },
                     "anomalies": rel.get("anomalies", []),
                     "diff_samples": rel.get("diff_samples", [])[:80],
+                    "deterministic_diff_samples": rel.get("deterministic_diff_samples", [])[:80],
                     "preview_items": rel.get("diff_samples", [])[:50],
                 }
             return parse_probability_excel(file_bytes, filename, forecast_type=forecast_type)
@@ -3047,6 +3068,11 @@ async def preview_ingestion_file(
             )
     except HTTPException:
         raise
+    except ValueError as ve:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(ve)
+        )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -3755,16 +3781,18 @@ def get_sih3_publication_by_id_endpoint(
 # ==============================================================================
 from pydantic import BaseModel
 
+from typing import Union
+
 class SpiGeneratorPreviewRequest(BaseModel):
     resolution: str  # 'HARIAN', 'DASARIAN', 'BULANAN'
-    timescale: int   # 30 or 90
+    timescale: Union[int, str]   # 30 / 90 / '1M' / '3M' / '30D' / '90D'
     selected_stations: Optional[List[str]] = None
     output_start_date: Optional[str] = None
     output_end_date: Optional[str] = None
 
 class SpiGeneratorExecuteRequest(BaseModel):
     resolution: str
-    timescale: int
+    timescale: Union[int, str]
     selected_stations: Optional[List[str]] = None
     output_start_date: Optional[str] = None
     output_end_date: Optional[str] = None

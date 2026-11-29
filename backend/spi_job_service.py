@@ -42,7 +42,11 @@ from backend.spi_calculation_service import (
     _GENERATOR_SESSIONS,
     prepare_spi_preview_summary,
 )
-from backend.spi_calculation_worker import calculate_station_spi_worker
+from backend.spi_calculation_worker import (
+    calculate_station_spi_worker,
+    normalize_spi_timescale,
+    format_spi_scale_label,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -223,10 +227,11 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
         station_series = build_station_numeric_series(rows, target_sids)
 
         n_workers = max(1, min(int(params.get("n_workers") or 4), os.cpu_count() or 2, 4))
+        scale_label = format_spi_scale_label(preview["resolution"], preview["timescale"])
         _update_job_fields(
             job_id,
             heartbeat_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            stage_message=f"Menjalankan kalkulasi si.spi ({preview['resolution']} {preview['timescale']}D, {n_workers} worker)...",
+            stage_message=f"Menjalankan kalkulasi si.spi ({preview['resolution']} {scale_label}, {n_workers} worker)...",
         )
 
         results: List[Dict[str, Any]] = []
@@ -442,7 +447,7 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
 
 def submit_spi_generation_job(
     resolution: str,
-    timescale: int,
+    timescale: Any,
     selected_stations: Optional[List[str]] = None,
     output_start_date: Optional[str] = None,
     output_end_date: Optional[str] = None,
@@ -458,11 +463,8 @@ def submit_spi_generation_job(
     recover_stale_spi_jobs()
 
     res_key = resolution.strip().upper()
-    if res_key not in RESOLUTION_CONFIG:
-        raise ValueError(f"Resolusi '{resolution}' tidak didukung.")
-    ts = int(timescale)
-    if ts not in RESOLUTION_CONFIG[res_key]["supported_timescales"]:
-        raise ValueError(f"Timescale {ts} tidak didukung untuk resolusi {res_key}.")
+    ts = normalize_spi_timescale(res_key, timescale)
+    scale_code = format_spi_scale_label(res_key, ts)
 
     job_key = _build_job_key(res_key, ts, selected_stations, output_start_date, output_end_date)
 
@@ -491,7 +493,7 @@ def submit_spi_generation_job(
                         "stage_message": existing.get("stage_message") or "Job identik sedang berjalan.",
                     }
 
-                job_id = f"SPIJOB_{res_key}_{ts}D_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6].upper()}"
+                job_id = f"SPIJOB_{res_key}_{scale_code}_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6].upper()}"
                 params = {
                     "resolution": res_key,
                     "timescale": ts,
@@ -545,6 +547,7 @@ def get_spi_job_status(job_id: str) -> Dict[str, Any]:
         "status": row["status"],
         "resolution": row["resolution"],
         "timescale": int(row["timescale"]),
+        "scale_code": format_spi_scale_label(row["resolution"], int(row["timescale"])),
         "total_stations": int(row["total_stations"] or 0),
         "completed_stations": int(row["completed_stations"] or 0),
         "success_count": int(row["success_count"] or 0),

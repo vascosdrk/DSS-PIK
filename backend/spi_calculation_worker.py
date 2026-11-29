@@ -61,11 +61,47 @@ RESOLUTION_CONFIG = {
 }
 
 
+def normalize_spi_timescale(resolution: str, timescale: Any) -> int:
+    """
+    Normalizes operator/API timescale input to canonical SPEI integer timescale (30 or 90)
+    without conflating calendar-month scales (1M/3M) with rolling-day scales (30D/90D).
+    - BULANAN: accepts '1M', 1, '30D', 30 -> 30 (1 calendar month via SPEI rolling_monthly);
+               accepts '3M', 3, '90D', 90 -> 90 (3 consecutive calendar months).
+    - HARIAN / DASARIAN: accepts '30D', 30 -> 30 (rolling 30 days);
+                         accepts '90D', 90 -> 90 (rolling 90 days).
+    """
+    res_key = str(resolution or "").strip().upper()
+    if res_key not in RESOLUTION_CONFIG:
+        raise ValueError(f"Resolusi '{resolution}' tidak valid. Pilih HARIAN, DASARIAN, atau BULANAN.")
+
+    raw = str(timescale).strip().upper()
+    if res_key == "BULANAN":
+        mapping = {"1": 30, "1M": 30, "30": 30, "30D": 30, "3": 90, "3M": 90, "90": 90, "90D": 90}
+    else:
+        mapping = {"30": 30, "30D": 30, "90": 90, "90D": 90}
+
+    if raw in mapping:
+        return mapping[raw]
+    raise ValueError(
+        f"Timescale '{timescale}' tidak valid untuk resolusi {res_key}. "
+        + ("Gunakan 1M atau 3M." if res_key == "BULANAN" else "Gunakan 30D atau 90D.")
+    )
+
+
+def format_spi_scale_label(resolution: str, timescale: Any) -> str:
+    """Returns canonical human/API scale code: 1M/3M for BULANAN, 30D/90D for HARIAN/DASARIAN."""
+    res_key = str(resolution or "").strip().upper()
+    ts = normalize_spi_timescale(res_key, timescale)
+    if res_key == "BULANAN":
+        return "1M" if ts == 30 else "3M"
+    return f"{ts}D"
+
+
 def calculate_station_spi_worker(
     station_id: str,
     series_dict: Dict[str, Any],  # {"dates": [...], "values": [...]}
     resolution: str,
-    timescale: int,
+    timescale: Any,
     dist_code: str
 ) -> Dict[str, Any]:
     """
@@ -81,6 +117,10 @@ def calculate_station_spi_worker(
                 "message": "Module spei is not available.",
                 "calculated_series": None
             }
+
+        res_key = str(resolution).strip().upper()
+        ts_int = normalize_spi_timescale(res_key, timescale)
+        scale_code = format_spi_scale_label(res_key, ts_int)
 
         # Distribution lookup
         dist_code = str(dist_code).strip().lower()
@@ -110,16 +150,16 @@ def calculate_station_spi_worker(
         s = s.asfreq("D")
 
         # Check data sufficiency
-        valid_count = s.notna().sum()
-        if valid_count < (timescale * 2):
+        valid_count = int(s.notna().sum())
+        min_required = ts_int * 2
+        if valid_count < min_required:
             return {
                 "station_id": sid,
                 "status": "SKIPPED",
-                "message": f"Jumlah observasi CH tidak mencukupi ({valid_count} hari valid, butuh minimal {timescale * 2}).",
+                "message": f"Jumlah observasi CH tidak mencukupi ({valid_count} hari valid, butuh minimal {min_required} hari untuk skala {scale_code}).",
                 "calculated_series": None
             }
 
-        res_key = resolution.strip().upper()
         fit_freq = RESOLUTION_CONFIG[res_key]["fit_freq"]
 
         # Run authoritative SPEI computation
@@ -127,7 +167,7 @@ def calculate_station_spi_worker(
             s,
             dist=dist_obj,
             prob_zero=True,
-            timescale=int(timescale),
+            timescale=ts_int,
             fit_freq=fit_freq,
             all_zero_policy="stagge",
             fitting_policy="standard",
@@ -144,9 +184,10 @@ def calculate_station_spi_worker(
         return {
             "station_id": sid,
             "status": "SUCCESS",
-            "message": f"Berhasil dihitung ({spi_clean.notna().sum()} record)",
+            "message": f"Berhasil dihitung ({spi_clean.notna().sum()} record, skala {scale_code})",
             "dist_used": dist_code,
-            "timescale": timescale,
+            "timescale": ts_int,
+            "scale_code": scale_code,
             "fit_freq": fit_freq,
             "total_computed": int(spi_clean.notna().sum()),
             "series_data": {

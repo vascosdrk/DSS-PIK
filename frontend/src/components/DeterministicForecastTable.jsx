@@ -507,7 +507,7 @@ export default function DeterministicForecastTable({
                       <td className="col-num">
                         {r.value_mm !== null && r.value_mm !== undefined ? (
                           <span className="ensmean-val-mm">
-                            {Number(r.value_mm).toFixed(1)}
+                            {r.value_mm_display ?? Number(r.value_mm).toFixed(4)}
                             <span className="ensmean-val-unit">{r.unit || 'mm'}</span>
                           </span>
                         ) : (

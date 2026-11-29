@@ -137,9 +137,9 @@ export default function EcmwfForecastInputModal({
       periods,
       periodIds: periods.map((p) => p.period_id),
       probTotal: s.total_records ?? s.total_rows ?? 0,
-      probNew: (s.new_records ?? 0) + (s.new_vintage_records ?? 0),
+      probNew: (s.total_new ?? s.new_records ?? 0) + (s.total_new_vintage ?? s.new_vintage_records ?? 0),
       probUpdated,
-      probIdentical: s.identical_records ?? 0,
+      probIdentical: s.total_identical ?? s.identical_records ?? 0,
       detSheetFound: det.sheet_found ?? (det.total_records ?? 0) > 0,
       detTotal: det.total_records ?? 0,
       detNew: (det.new_records ?? 0) + (det.new_vintage_records ?? 0),
@@ -817,7 +817,9 @@ export default function EcmwfForecastInputModal({
                               <td className="py-1.5 px-2.5 font-mono">{r.period_id || r.target_period || '—'}</td>
                               <td className="py-1.5 px-2.5 truncate max-w-[180px]">{r.station_name || r.station_id}</td>
                               <td className="py-1.5 px-2.5 text-right font-mono font-semibold">
-                                {r.value_mm !== null && r.value_mm !== undefined ? `${Number(r.value_mm).toFixed(1)} mm` : '—'}
+                                {r.value_mm !== null && r.value_mm !== undefined
+                                  ? `${r.value_mm_display ?? Number(r.value_mm).toFixed(4)} mm`
+                                  : '—'}
                               </td>
                               <td className="py-1.5 px-2.5 text-center">
                                 <span
