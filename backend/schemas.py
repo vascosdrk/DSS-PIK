@@ -49,6 +49,7 @@ class CurrentWarningMeta(BaseModel):
     target_period_start: str = "2026-09-11"
     target_period_end: str = "2026-09-20"
     prev_dasarian_label: Optional[str] = "CH Das I Sep (mm)"
+    pdcht_resolution_mode: Optional[str] = "GABUNGAN"
 
 
 class CurrentWarningResponse(BaseModel):
@@ -139,6 +140,7 @@ class StationDetailResponse(BaseModel):
     pdcht_status: Optional[str] = "NORMAL"
     pdcht_level: Optional[int] = 0
     pdcht_reasons: Optional[str] = None
+    pdcht_resolution_mode: Optional[str] = "GABUNGAN"
     trigger_reason: str
     confidence_level: str
     data_quality_status: str
@@ -242,6 +244,7 @@ class HthTableItem(BaseModel):
     pdcht_status: Optional[str] = "NORMAL"
     pdcht_level: Optional[int] = 0
     pdcht_reasons: Optional[str] = None
+    pdcht_resolution_mode: Optional[str] = "GABUNGAN"
     data_quality_status: str = "VALID"
     confidence_level: Optional[str] = "MEDIUM"
     last_observation_date: str
@@ -274,6 +277,7 @@ class HthTableItem(BaseModel):
     prob_month_above300: Optional[float] = None
     prob_month_above400: Optional[float] = None
     prob_month_above500: Optional[float] = None
+    pdcht_resolution_mode: Optional[str] = "GABUNGAN"
     trigger_reason: Optional[str] = None
 
 
@@ -283,6 +287,7 @@ class HthTableMeta(BaseModel):
     period_id: Optional[str] = "2026-09-das2"
     period_label: Optional[str] = "Dasarian II September 2026"
     prev_dasarian_label: Optional[str] = "CH Das I Sep (mm)"
+    pdcht_resolution_mode: Optional[str] = "GABUNGAN"
 
 
 class HthTableResponse(BaseModel):
@@ -1129,6 +1134,7 @@ class SIH3PublicationPreviewRequest(BaseModel):
     valid_until: Optional[str] = None
     min_coverage_pct: float = 50.0
     operator: Optional[str] = None
+    pdcht_resolution: Optional[str] = "GABUNGAN"
 
 
 class SIH3ValidatePayloadRequest(BaseModel):

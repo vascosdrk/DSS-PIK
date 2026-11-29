@@ -363,6 +363,27 @@ def evaluate_pdcht_monthly(
     }
 
 
+VALID_PDCHT_RESOLUTION_MODES = ("DASARIAN", "BULANAN", "GABUNGAN")
+
+
+def normalize_pdcht_resolution_mode(resolution_mode: Optional[str]) -> str:
+    """
+    Normalizes and validates PDCHT evaluation resolution mode:
+      - 'DASARIAN': evaluates PDCHT strictly from Dasarian probabilities (pa150/pa200/pa300 > 50%).
+      - 'BULANAN':  evaluates PDCHT strictly from Monthly probabilities (pm300/pm400/pm500 > 50%).
+      - 'GABUNGAN': evaluates PDCHT from both Dasarian & Monthly (default, preserves existing behavior).
+    """
+    if resolution_mode is None or str(resolution_mode).strip() == "":
+        return "GABUNGAN"
+    norm = str(resolution_mode).strip().upper()
+    if norm not in VALID_PDCHT_RESOLUTION_MODES:
+        raise ValueError(
+            f"Mode resolusi PDCHT '{resolution_mode}' tidak valid. "
+            f"Gunakan salah satu dari: {', '.join(VALID_PDCHT_RESOLUTION_MODES)}."
+        )
+    return norm
+
+
 def evaluate_pdcht_full(
     pa150: Optional[float] = None,
     pa200: Optional[float] = None,
@@ -371,12 +392,18 @@ def evaluate_pdcht_full(
     pm400: Optional[float] = None,
     pm500: Optional[float] = None,
     is_arg: bool = False,
-    target_label: Optional[str] = None
+    target_label: Optional[str] = None,
+    resolution_mode: str = "GABUNGAN",
 ) -> Dict[str, Any]:
     """
-    Evaluasi Lengkap PDCHT:
-      status_pdcht = max(level_dasarian, level_bulanan)
+    Evaluasi Lengkap PDCHT sesuai mode resolusi evaluasi:
+      - GABUNGAN (default): status_pdcht = max(level_dasarian, level_bulanan)
+      - DASARIAN: hanya mengevaluasi parameter Dasarian (pa150, pa200, pa300 > 50%)
+      - BULANAN:  hanya mengevaluasi parameter Bulanan (pm300, pm400, pm500 > 50%)
+    Data NULL / belum diterbitkan TIDAK PERNAH dianggap sebagai nol.
     """
+    mode = normalize_pdcht_resolution_mode(resolution_mode)
+
     if is_arg:
         return {
             "status": "NORMAL",
@@ -386,33 +413,59 @@ def evaluate_pdcht_full(
             "reasons": "PDCHT tidak berlaku untuk stasiun ARG",
             "input_values": {},
             "evaluation_complete": True,
-            "missing_inputs": []
+            "missing_inputs": [],
+            "pdcht_resolution_mode": mode,
         }
 
-    das_res = evaluate_pdcht_dasarian(pa150, pa200, pa300)
-    month_res = evaluate_pdcht_monthly(pm300, pm400, pm500)
-
-    max_lvl = max(das_res["level"], month_res["level"])
-    status = LEVEL_TO_STATUS[max_lvl]
-
-    all_trigs = das_res["reasons"] + month_res["reasons"]
     target_str = f" untuk {target_label}" if target_label else ""
+    mode_suffix = (
+        " [Mode: Dasarian]" if mode == "DASARIAN"
+        else (" [Mode: Bulanan]" if mode == "BULANAN" else "")
+    )
 
-    missing = []
-    if not das_res["valid"]: missing.append("Prob_Dasarian")
-    if not month_res["valid"]: missing.append("Prob_Bulanan")
+    if mode == "DASARIAN":
+        das_res = evaluate_pdcht_dasarian(pa150, pa200, pa300)
+        max_lvl = das_res["level"]
+        status = LEVEL_TO_STATUS[max_lvl]
+        all_trigs = list(das_res["reasons"])
+        missing = [] if das_res["valid"] else ["Prob_Dasarian"]
+        input_values = {"pa150": pa150, "pa200": pa200, "pa300": pa300}
+    elif mode == "BULANAN":
+        month_res = evaluate_pdcht_monthly(pm300, pm400, pm500)
+        max_lvl = month_res["level"]
+        status = LEVEL_TO_STATUS[max_lvl]
+        all_trigs = list(month_res["reasons"])
+        missing = [] if month_res["valid"] else ["Prob_Bulanan"]
+        input_values = {"pm300": pm300, "pm400": pm400, "pm500": pm500}
+    else:
+        # GABUNGAN: preserve exact existing combined PDCHT behavior
+        das_res = evaluate_pdcht_dasarian(pa150, pa200, pa300)
+        month_res = evaluate_pdcht_monthly(pm300, pm400, pm500)
+        max_lvl = max(das_res["level"], month_res["level"])
+        status = LEVEL_TO_STATUS[max_lvl]
+        all_trigs = das_res["reasons"] + month_res["reasons"]
+        missing = []
+        if not das_res["valid"]:
+            missing.append("Prob_Dasarian")
+        if not month_res["valid"]:
+            missing.append("Prob_Bulanan")
+        input_values = {
+            "pa150": pa150, "pa200": pa200, "pa300": pa300,
+            "pm300": pm300, "pm400": pm400, "pm500": pm500,
+        }
+
     complete = len(missing) == 0
 
     if all_trigs:
-        r_text = f"PDCHT {status}{target_str}: " + "; ".join(all_trigs)
+        r_text = f"PDCHT {status}{target_str}{mode_suffix}: " + "; ".join(all_trigs)
         if not complete:
             r_text += f" (Evaluasi Parsial: input {', '.join(missing)} belum tersedia)"
     else:
         if not complete:
             status = "INCOMPLETE"
-            r_text = f"PDCHT Data Tidak Lengkap{target_str}: Parameter curah hujan tinggi ({', '.join(missing)}) tidak tersedia"
+            r_text = f"PDCHT Data Tidak Lengkap{target_str}{mode_suffix}: Parameter curah hujan tinggi ({', '.join(missing)}) tidak tersedia"
         else:
-            r_text = f"PDCHT AMAN{target_str}: Peluang curah hujan tinggi berada di bawah ambang 50%"
+            r_text = f"PDCHT AMAN{target_str}{mode_suffix}: Peluang curah hujan tinggi berada di bawah ambang 50%"
 
     return {
         "status": status,
@@ -420,12 +473,10 @@ def evaluate_pdcht_full(
         "color": STATUS_TO_COLOR[status],
         "triggered_indicators": all_trigs,
         "reasons": r_text,
-        "input_values": {
-            "pa150": pa150, "pa200": pa200, "pa300": pa300,
-            "pm300": pm300, "pm400": pm400, "pm500": pm500
-        },
+        "input_values": input_values,
         "evaluation_complete": complete,
-        "missing_inputs": missing
+        "missing_inputs": missing,
+        "pdcht_resolution_mode": mode,
     }
 
 

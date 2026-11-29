@@ -17,6 +17,7 @@ import StationSpiTrendChart from './StationSpiTrendChart';
 export default function StationDetailDrawer({
   stationId,
   periodId = '2026-09-das2',
+  pdchtResolution = 'GABUNGAN',
   onClose,
 }) {
   const [detail, setDetail] = useState(null);
@@ -36,7 +37,7 @@ export default function StationDetailDrawer({
     setActiveTab('current');
 
     // 1. Fetch Station Detail (Includes nearest_stations)
-    authFetch(API_ENDPOINTS.STATION_DETAIL(stationId, periodId))
+    authFetch(API_ENDPOINTS.STATION_DETAIL(stationId, periodId, pdchtResolution))
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Gagal memuat data stasiun`);
         return res.json();
@@ -73,7 +74,7 @@ export default function StationDetailDrawer({
     return () => {
       isMounted = false;
     };
-  }, [stationId, periodId]);
+  }, [stationId, periodId, pdchtResolution]);
 
   const handleApplyRange = (startDate, endDate) => {
     if (!stationId) return;

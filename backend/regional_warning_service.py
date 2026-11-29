@@ -41,6 +41,7 @@ from backend.decision_engine import (
     evaluate_pdkm_full,
     evaluate_pdcht_full,
     arbitrate_final_synthesis,
+    normalize_pdcht_resolution_mode,
     LEVEL_TO_STATUS,
     STATUS_TO_LEVEL,
 )
@@ -496,11 +497,16 @@ def _normalize_warning_level(raw_level: Optional[str]) -> str:
     return "INSUFFICIENT_DATA"
 
 
-def evaluate_station_hazards_item(stn_item: Dict[str, Any], period_label: str) -> Dict[str, Any]:
+def evaluate_station_hazards_item(
+    stn_item: Dict[str, Any],
+    period_label: str,
+    pdcht_resolution: str = "GABUNGAN",
+) -> Dict[str, Any]:
     """
     Evaluates a single station item from a period snapshot for PDKM and PDCHT independently
     using the authoritative Decision Engine, preserving detailed indicator trace.
     """
+    mode = normalize_pdcht_resolution_mode(pdcht_resolution)
     sid = str(stn_item.get("station_id", "")).strip().upper()
     is_arg = bool(stn_item.get("is_arg", False) or sid in ARG_STATION_IDS or sid.endswith("B"))
     hth_days = stn_item.get("hth_days") if "hth_days" in stn_item else stn_item.get("hth_days_current")
@@ -532,6 +538,7 @@ def evaluate_station_hazards_item(stn_item: Dict[str, Any], period_label: str) -
         pm500=pm500,
         is_arg=is_arg,
         target_label=period_label,
+        resolution_mode=mode,
     )
 
     # Determine station validity per hazard:
@@ -774,19 +781,21 @@ def compute_regional_recommendations(
     period_id: Optional[str] = None,
     snap_override: Optional[Dict[str, Any]] = None,
     min_coverage_pct: float = DEFAULT_MIN_COVERAGE_PCT,
+    pdcht_resolution: str = "GABUNGAN",
 ) -> Dict[str, Any]:
     """
     Computes regional recommendations for all 7 Kabupaten/Kota of Kepulauan Riau,
     merging with any saved operator decisions for that period.
     """
     ensure_regional_warning_tables()
+    mode = normalize_pdcht_resolution_mode(pdcht_resolution)
 
     if snap_override is not None:
         snap = snap_override
         pid = snap.get("period_id", period_id or "2026-09-das2")
     else:
         from backend.main import get_period_snapshot
-        snap = get_period_snapshot(period_id)
+        snap = get_period_snapshot(period_id, pdcht_resolution=mode)
         pid = snap.get("period_id", period_id or "2026-09-das2")
 
     period_label = snap.get("label") or snap.get("meta", {}).get("period_label") or pid
@@ -817,7 +826,7 @@ def compute_regional_recommendations(
         r["region_code"]: [] for r in CANONICAL_REGIONS
     }
     for stn_raw in snap.get("items", []):
-        eval_stn = evaluate_station_hazards_item(stn_raw, period_label)
+        eval_stn = evaluate_station_hazards_item(stn_raw, period_label, pdcht_resolution=mode)
         reg = resolve_canonical_region(stn_raw.get("kabupaten", "")) or resolve_region_by_station_id_prefix(
             eval_stn["station_id"]
         )
@@ -1066,6 +1075,7 @@ def compute_regional_recommendations(
     return {
         "period_id": pid,
         "evaluation_period": period_label,
+        "pdcht_resolution_mode": mode,
         "observation_cutoff_date": cutoff_date,
         "forecast_issue_date": forecast_issue,
         "spi_reference_date": spi_ref_date,
@@ -1098,6 +1108,7 @@ def compute_kecamatan_recommendations(
     period_id: Optional[str] = None,
     snap_override: Optional[Dict[str, Any]] = None,
     min_coverage_pct: float = DEFAULT_MIN_COVERAGE_PCT,
+    pdcht_resolution: str = "GABUNGAN",
 ) -> Dict[str, Any]:
     """
     Computes recommendations at KECAMATAN level (59 kecamatan across Kepulauan Riau).
@@ -1106,10 +1117,12 @@ def compute_kecamatan_recommendations(
     2. If stations exist in that kecamatan, aggregates PDKM & PDCHT based on station alerts.
     3. If no station exists in that kecamatan, inherits the baseline recommendation of its parent Kabupaten/Kota.
     """
+    mode = normalize_pdcht_resolution_mode(pdcht_resolution)
     reg_bundle = compute_regional_recommendations(
         period_id=period_id,
         snap_override=snap_override,
         min_coverage_pct=min_coverage_pct,
+        pdcht_resolution=mode,
     )
 
     parent_by_kabkot = {}
@@ -1235,6 +1248,7 @@ def compute_kecamatan_recommendations(
     return {
         "period_id": reg_bundle["period_id"],
         "evaluation_period": period_label,
+        "pdcht_resolution_mode": mode,
         "total_kecamatan": len(kecamatan_output),
         "kecamatan": kecamatan_output,
         "regions": reg_bundle["regions"],
@@ -2200,14 +2214,24 @@ def build_sih3_publication_json(
     published_at_iso: Optional[str] = None,
     revision_reason: Optional[str] = None,
     snap_override: Optional[Dict[str, Any]] = None,
+    pdcht_resolution: str = "GABUNGAN",
 ) -> Dict[str, Any]:
     """
     Constructs the standardized Decision-Based SIH3 Warning JSON payload across
     all 59 Kecamatan and 7 Kabupaten/Kota of Kepulauan Riau.
     Reads actual publication metadata from cews_sih3_publications when not explicitly supplied.
     """
-    rec_bundle = compute_regional_recommendations(period_id=period_id, snap_override=snap_override)
-    kec_bundle = compute_kecamatan_recommendations(period_id=rec_bundle["period_id"], snap_override=snap_override)
+    mode = normalize_pdcht_resolution_mode(pdcht_resolution)
+    rec_bundle = compute_regional_recommendations(
+        period_id=period_id,
+        snap_override=snap_override,
+        pdcht_resolution=mode,
+    )
+    kec_bundle = compute_kecamatan_recommendations(
+        period_id=rec_bundle["period_id"],
+        snap_override=snap_override,
+        pdcht_resolution=mode,
+    )
     pid = rec_bundle["period_id"]
     now_iso = get_current_server_time_wib().isoformat(timespec="seconds")
 

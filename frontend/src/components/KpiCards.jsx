@@ -10,12 +10,20 @@ import {
   Layers
 } from 'lucide-react';
 
+const PDCHT_RESOLUTION_OPTIONS = [
+  { id: 'DASARIAN', label: 'Dasarian', title: 'Evaluasi PDCHT hanya dari probabilitas Dasarian (>150 / >200 / >300 mm)' },
+  { id: 'BULANAN', label: 'Bulanan', title: 'Evaluasi PDCHT hanya dari probabilitas Bulanan (>300 / >400 / >500 mm)' },
+  { id: 'GABUNGAN', label: 'Gabungan', title: 'Evaluasi PDCHT gabungan Dasarian dan Bulanan (status tertinggi)' },
+];
+
 export default function KpiCards({ 
   counts, 
   pdkmCounts, 
   pdchtCounts, 
   activeHazardTab = 'PDKM', // 'PDKM' | 'PDCHT'
   onSelectHazardTab,
+  pdchtResolution = 'GABUNGAN', // 'DASARIAN' | 'BULANAN' | 'GABUNGAN'
+  onSelectPdchtResolution,
   selectedFilter, 
   onSelectFilter 
 }) {
@@ -92,7 +100,7 @@ export default function KpiCards({
           </span>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
@@ -126,6 +134,34 @@ export default function KpiCards({
               {(pdcht.WASPADA || 0) + (pdcht.SIAGA || 0) + (pdcht.AWAS || 0)} Peringatan
             </span>
           </button>
+
+          {activeHazardTab === 'PDCHT' && (
+            <div
+              className="inline-flex items-center rounded-lg border border-blue-200 bg-slate-100 p-0.5 shadow-2xs"
+              role="group"
+              aria-label="Resolusi Evaluasi PDCHT"
+            >
+              {PDCHT_RESOLUTION_OPTIONS.map((opt) => {
+                const isSelected = pdchtResolution === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onSelectPdchtResolution && onSelectPdchtResolution(opt.id)}
+                    aria-pressed={isSelected}
+                    title={opt.title}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all ${
+                      isSelected
+                        ? 'bg-blue-700 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 

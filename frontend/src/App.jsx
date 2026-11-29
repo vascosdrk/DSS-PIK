@@ -58,6 +58,8 @@ export default function App() {
   // Selected Station for Detail Drawer
   const [selectedStationId, setSelectedStationId] = useState(null);
   const [activeHazardTab, setActiveHazardTab] = useState('PDKM'); // 'PDKM' | 'PDCHT'
+  const [pdchtResolution, setPdchtResolution] = useState('GABUNGAN'); // 'DASARIAN' | 'BULANAN' | 'GABUNGAN'
+  const fetchSeqRef = React.useRef(0);
 
   // 0. Verify active session on mount with resilient retry
   useEffect(() => {
@@ -167,9 +169,10 @@ export default function App() {
     };
   }, [currentUser, fetchReadiness]);
 
-  // 2. Fetch enriched warning & HTH data for the selected period with graceful opening UX
-  const fetchData = useCallback(async (periodId = selectedPeriodId, isManualRetry = false) => {
+  // 2. Fetch enriched warning & HTH data for the selected period & PDCHT evaluation resolution
+  const fetchData = useCallback(async (periodId = selectedPeriodId, isManualRetry = false, resolutionMode = pdchtResolution) => {
     if (!currentUser) return;
+    const reqSeq = ++fetchSeqRef.current;
     setLoading(true);
     setError(null);
     setConnectionStatus('connecting');
@@ -195,10 +198,12 @@ export default function App() {
         setConnectionStepNum(2);
         setConnectionDetailText('Memeriksa kesiapan basis data dan status layanan...');
 
-        // Fetch period snapshot data
+        // Fetch period snapshot data for the active PDCHT evaluation resolution
         setConnectionStepNum(3);
         setConnectionDetailText('Memuat data indikator dan status peringatan dini dasarian...');
-        const res = await authFetch(API_ENDPOINTS.HTH_TABLE(periodId));
+        const res = await authFetch(API_ENDPOINTS.HTH_TABLE(periodId, resolutionMode));
+
+        if (reqSeq !== fetchSeqRef.current) return;
 
         if (res.status === 401) {
           setStoredAuthToken(null);
@@ -211,6 +216,7 @@ export default function App() {
         }
 
         const json = await res.json();
+        if (reqSeq !== fetchSeqRef.current) return;
         setStations(json.data || []);
         setMeta(json.meta || null);
         success = true;
@@ -224,6 +230,8 @@ export default function App() {
         attempt++;
       }
     }
+
+    if (reqSeq !== fetchSeqRef.current) return;
 
     if (!success) {
       // Gather diagnostic info from /health
@@ -249,13 +257,13 @@ export default function App() {
     }
 
     setLoading(false);
-  }, [selectedPeriodId, currentUser]);
+  }, [selectedPeriodId, currentUser, pdchtResolution]);
 
   useEffect(() => {
     if (currentUser) {
-      fetchData(selectedPeriodId);
+      fetchData(selectedPeriodId, false, pdchtResolution);
     }
-  }, [selectedPeriodId, currentUser]);
+  }, [selectedPeriodId, currentUser, pdchtResolution]);
 
   const handleLogout = async () => {
     try {
@@ -673,6 +681,8 @@ export default function App() {
                   pdchtCounts={pdchtCounts}
                   activeHazardTab={activeHazardTab}
                   onSelectHazardTab={setActiveHazardTab}
+                  pdchtResolution={pdchtResolution}
+                  onSelectPdchtResolution={setPdchtResolution}
                   selectedFilter={selectedWarningLevel}
                   onSelectFilter={handleKpiFilterSelect}
                 />
@@ -707,6 +717,7 @@ export default function App() {
                         activeHazard={activeHazardTab}
                         onSelectHazard={setActiveHazardTab}
                         periodId={selectedPeriodId}
+                        pdchtResolution={pdchtResolution}
                       />
                     </div>
 
@@ -716,6 +727,7 @@ export default function App() {
                         <StationDetailDrawer
                           stationId={selectedStationId}
                           periodId={selectedPeriodId}
+                          pdchtResolution={pdchtResolution}
                           onClose={() => setSelectedStationId(null)}
                         />
                       ) : (

@@ -21,6 +21,7 @@ export default function MapLeaflet({
   activeHazard = 'PDKM', // 'PDKM' | 'PDCHT'
   onSelectHazard,
   periodId = null,
+  pdchtResolution = 'GABUNGAN',
 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -45,7 +46,10 @@ export default function MapLeaflet({
         const res = await authFetch(API_ENDPOINTS.SIH3_PUBLICATION_PREVIEW, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ period_id: periodId || null }),
+          body: JSON.stringify({
+            period_id: periodId || null,
+            pdcht_resolution: pdchtResolution || 'GABUNGAN',
+          }),
         });
         if (res.ok) {
           const json = await res.json();
@@ -61,7 +65,7 @@ export default function MapLeaflet({
     return () => {
       isMounted = false;
     };
-  }, [periodId]);
+  }, [periodId, pdchtResolution]);
 
   const regionDecisionByKey = useMemo(() => {
     const map = {};

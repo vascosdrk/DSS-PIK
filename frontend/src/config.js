@@ -79,11 +79,34 @@ export const API_ENDPOINTS = {
   LOGOUT: `${API_BASE_URL}/api/v1/auth/logout`,
   AUTH_ME: `${API_BASE_URL}/api/v1/auth/me`,
   PERIODS: `${API_BASE_URL}/api/v1/periods`,
-  CURRENT_WARNING: (periodId) => `${API_BASE_URL}/api/v1/current-warning${periodId ? `?period_id=${encodeURIComponent(periodId)}` : ''}`,
-  HTH_TABLE: (periodId) => `${API_BASE_URL}/api/v1/hth${periodId ? `?period_id=${encodeURIComponent(periodId)}` : ''}`,
-  EARLY_WARNING_TABLE: (periodId) => `${API_BASE_URL}/api/v1/early-warning-table${periodId ? `?period_id=${encodeURIComponent(periodId)}` : ''}`,
-  STATION_DETAIL: (stationId, periodId) =>
-    `${API_BASE_URL}/api/v1/stations/${encodeURIComponent(stationId)}/detail${periodId ? `?period_id=${encodeURIComponent(periodId)}` : ''}`,
+  CURRENT_WARNING: (periodId, pdchtResolution) => {
+    const q = new URLSearchParams();
+    if (periodId) q.append('period_id', periodId);
+    if (pdchtResolution) q.append('pdcht_resolution', pdchtResolution);
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/v1/current-warning${qs ? `?${qs}` : ''}`;
+  },
+  HTH_TABLE: (periodId, pdchtResolution) => {
+    const q = new URLSearchParams();
+    if (periodId) q.append('period_id', periodId);
+    if (pdchtResolution) q.append('pdcht_resolution', pdchtResolution);
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/v1/hth${qs ? `?${qs}` : ''}`;
+  },
+  EARLY_WARNING_TABLE: (periodId, pdchtResolution) => {
+    const q = new URLSearchParams();
+    if (periodId) q.append('period_id', periodId);
+    if (pdchtResolution) q.append('pdcht_resolution', pdchtResolution);
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/v1/early-warning-table${qs ? `?${qs}` : ''}`;
+  },
+  STATION_DETAIL: (stationId, periodId, pdchtResolution) => {
+    const q = new URLSearchParams();
+    if (periodId) q.append('period_id', periodId);
+    if (pdchtResolution) q.append('pdcht_resolution', pdchtResolution);
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/v1/stations/${encodeURIComponent(stationId)}/detail${qs ? `?${qs}` : ''}`;
+  },
   STATION_HISTORY: (stationId) =>
     `${API_BASE_URL}/api/v1/stations/${encodeURIComponent(stationId)}/history`,
   STATION_EVALUATION: (stationId, periodId) =>

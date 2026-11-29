@@ -6,6 +6,7 @@ Serving Historical 10-Dasarian Snapshots & Operational Warnings via MariaDB / JS
 import re
 import os
 import sys
+import copy
 import json
 import threading
 from datetime import datetime, date, timedelta
@@ -17,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 
 from backend.database import get_db, check_db_health
+from backend.decision_engine import normalize_pdcht_resolution_mode
 from backend.auth import (
     authenticate_user,
     create_session_token,
@@ -186,14 +188,20 @@ def get_spi_target_date_for_period(period_id: str) -> Optional[str]:
     return None
 
 
-def enrich_snapshot_with_parquet_spi(snap: Dict[str, Any]) -> Dict[str, Any]:
+def enrich_snapshot_with_parquet_spi(
+    snap: Dict[str, Any],
+    pdcht_resolution: str = "GABUNGAN",
+) -> Dict[str, Any]:
     """
     Enriches in-memory snapshot with active operational SPI 30D and 90D Parquet data
-    using the mandated temporal mapping.
+    using the mandated temporal mapping and the selected PDCHT evaluation resolution mode.
+    Always deep-copies `snap` so different PDCHT resolution modes never contaminate each other.
     Maintains 5 ARG stations strictly as null / None (no zero-fill).
-    SPI 30D serves as the authoritative input to the Decision Engine (PDKM).
-    SPI 90D is an informative companion indicator.
     """
+    mode = normalize_pdcht_resolution_mode(pdcht_resolution)
+    snap = copy.deepcopy(snap)
+    snap["pdcht_resolution_mode"] = mode
+
     pid = snap.get("period_id", "")
     target_date = get_spi_target_date_for_period(pid)
     if not target_date:
@@ -260,6 +268,7 @@ def enrich_snapshot_with_parquet_spi(snap: Dict[str, Any]) -> Dict[str, Any]:
             )
             it["pdkm_level"] = d_res["status"]
             it["pdcht_level"] = "NORMAL"
+            it["pdcht_resolution_mode"] = mode
             it["hazard_type"] = "DROUGHT" if d_res["level"] > 0 else "NORMAL"
             it["warning_level"] = d_res["status"]
             it["warning_reasons"] = d_res["reasons"]
@@ -322,7 +331,8 @@ def enrich_snapshot_with_parquet_spi(snap: Dict[str, Any]) -> Dict[str, Any]:
             pm400=it.get("monthly_pa400"),
             pm500=it.get("monthly_pa500"),
             is_arg=is_arg,
-            target_label=target_label
+            target_label=target_label,
+            resolution_mode=mode,
         )
         synth = arbitrate_final_synthesis(d_res, r_res)
 
@@ -335,6 +345,7 @@ def enrich_snapshot_with_parquet_spi(snap: Dict[str, Any]) -> Dict[str, Any]:
         it["pdcht_status"] = r_res["status"]
         it["pdcht_level"] = r_res["level"]
         it["pdcht_reasons"] = r_res["reasons"]
+        it["pdcht_resolution_mode"] = mode
         it["hazard_type"] = synth["hazard_type"]
         it["warning_level"] = synth["final_status"]
         it["warning_reasons"] = synth["reason"]
@@ -376,24 +387,36 @@ def get_periods_manifest() -> List[Dict[str, Any]]:
     return _PERIODS_MANIFEST
 
 
-def get_period_snapshot(period_id: Optional[str] = None) -> Dict[str, Any]:
+def get_period_snapshot(
+    period_id: Optional[str] = None,
+    pdcht_resolution: Optional[str] = None,
+) -> Dict[str, Any]:
     global _SNAPSHOTS_CACHE
+    try:
+        mode = normalize_pdcht_resolution_mode(pdcht_resolution)
+    except ValueError as ve:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(ve),
+        )
+
     if not period_id or not isinstance(period_id, str):
         active_info = get_active_period()
         pid = active_info["period_id"]
     else:
         pid = period_id.strip()
 
-    if pid in _SNAPSHOTS_CACHE:
-        return _SNAPSHOTS_CACHE[pid]
+    cache_key = f"{pid}::{mode}"
+    if cache_key in _SNAPSHOTS_CACHE:
+        return _SNAPSHOTS_CACHE[cache_key]
 
     target_file = SNAPSHOTS_DIR / f"{pid}.json"
     if target_file.exists():
         try:
             with open(target_file, "r", encoding="utf-8") as f:
                 snap = json.load(f)
-                enriched = enrich_snapshot_with_parquet_spi(snap)
-                _SNAPSHOTS_CACHE[pid] = enriched
+                enriched = enrich_snapshot_with_parquet_spi(snap, pdcht_resolution=mode)
+                _SNAPSHOTS_CACHE[cache_key] = enriched
                 return enriched
         except Exception as e:
             print(f"[Error] Failed to read snapshot {target_file}: {e}")
@@ -401,8 +424,8 @@ def get_period_snapshot(period_id: Optional[str] = None) -> Dict[str, Any]:
     # Honest dynamic evaluation for unsnapshotted period (no fake data copying)
     try:
         snap = generate_dynamic_snapshot_for_period(pid)
-        enriched = enrich_snapshot_with_parquet_spi(snap)
-        _SNAPSHOTS_CACHE[pid] = enriched
+        enriched = enrich_snapshot_with_parquet_spi(snap, pdcht_resolution=mode)
+        _SNAPSHOTS_CACHE[cache_key] = enriched
         return enriched
     except Exception as e:
         print(f"[Error] Failed to generate dynamic snapshot for {pid}: {e}")
@@ -835,8 +858,9 @@ def get_current_warning_map(
     kabupaten: Optional[str] = Query(None, description="Filter by Kabupaten / Kota"),
     warning_level: Optional[str] = Query(None, description="Filter by Warning Level: NORMAL, WASPADA, SIAGA, AWAS"),
     hazard_type: Optional[str] = Query(None, description="Filter by Hazard Type: NORMAL, DROUGHT, HEAVY_RAIN"),
+    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
 ):
-    snap = get_period_snapshot(period_id)
+    snap = get_period_snapshot(period_id, pdcht_resolution=pdcht_resolution)
     raw_items = snap.get("items", [])
 
     items = []
@@ -898,6 +922,7 @@ def get_current_warning_map(
         target_period_start=snap["target_start"],
         target_period_end=snap["target_end"],
         prev_dasarian_label=snap.get("prev_dasarian_label"),
+        pdcht_resolution_mode=snap.get("pdcht_resolution_mode", "GABUNGAN"),
     )
 
     return CurrentWarningResponse(meta=meta, data=items)
@@ -915,9 +940,10 @@ def get_current_warning_map(
 def get_station_detail(
     station_id: str,
     period_id: Optional[str] = Query(None, description="Evaluation Period ID e.g. 2026-09-das2"),
+    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
 ):
     sid = station_id.strip().upper()
-    snap = get_period_snapshot(period_id)
+    snap = get_period_snapshot(period_id, pdcht_resolution=pdcht_resolution)
 
     stn_item = None
     for it in snap.get("items", []):
@@ -1098,6 +1124,7 @@ def get_station_detail(
         pdcht_status=stn_item.get("pdcht_status", "NORMAL"),
         pdcht_level=stn_item.get("pdcht_level", 0),
         pdcht_reasons=stn_item.get("pdcht_reasons"),
+        pdcht_resolution_mode=stn_item.get("pdcht_resolution_mode", snap.get("pdcht_resolution_mode", "GABUNGAN")),
         trigger_reason=trigger_reason,
         confidence_level=stn_item.get("confidence_level", "HIGH"),
         data_quality_status=stn_item.get("data_quality_status", "VALID"),
@@ -1251,8 +1278,9 @@ def get_hth_table(
     period_id: Optional[str] = Query(None, description="Evaluation Period ID e.g. 2026-09-das2"),
     kabupaten: Optional[str] = Query(None, description="Filter by Kabupaten"),
     warning_level: Optional[str] = Query(None, description="Filter by Warning Level"),
+    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
 ):
-    snap = get_period_snapshot(period_id)
+    snap = get_period_snapshot(period_id, pdcht_resolution=pdcht_resolution)
     raw_items = snap.get("items", [])
 
     items = []
@@ -1337,6 +1365,7 @@ def get_hth_table(
             prob_month_above300=m_pa300,
             prob_month_above400=m_pa400,
             prob_month_above500=m_pa500,
+            pdcht_resolution_mode=it.get("pdcht_resolution_mode", snap.get("pdcht_resolution_mode", "GABUNGAN")),
             trigger_reason=reason_text,
         ))
 
@@ -1349,6 +1378,7 @@ def get_hth_table(
             period_id=snap["period_id"],
             period_label=snap["label"],
             prev_dasarian_label=snap.get("prev_dasarian_label"),
+            pdcht_resolution_mode=snap.get("pdcht_resolution_mode", "GABUNGAN"),
         ),
         data=items
     )
@@ -1365,8 +1395,9 @@ def get_early_warning_table(
     period_id: Optional[str] = Query(None, description="Evaluation Period ID e.g. 2026-09-das2"),
     kabupaten: Optional[str] = Query(None, description="Filter by Kabupaten"),
     warning_level: Optional[str] = Query(None, description="Filter by Warning Level"),
+    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
 ):
-    return get_hth_table(period_id=period_id, kabupaten=kabupaten, warning_level=warning_level)
+    return get_hth_table(period_id=period_id, kabupaten=kabupaten, warning_level=warning_level, pdcht_resolution=pdcht_resolution)
 
 
 @app.get(
@@ -1380,8 +1411,9 @@ def get_hth_table_alias(
     period_id: Optional[str] = Query(None, description="Evaluation Period ID e.g. 2026-09-das2"),
     kabupaten: Optional[str] = Query(None, description="Filter by Kabupaten"),
     warning_level: Optional[str] = Query(None, description="Filter by Warning Level"),
+    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
 ):
-    return get_hth_table(period_id=period_id, kabupaten=kabupaten, warning_level=warning_level)
+    return get_hth_table(period_id=period_id, kabupaten=kabupaten, warning_level=warning_level, pdcht_resolution=pdcht_resolution)
 
 
 # ==============================================================================
@@ -3403,12 +3435,19 @@ def get_regional_station_mapping_endpoint():
 def get_regional_recommendations_endpoint(
     period_id: Optional[str] = Query(None, description="Target Dasarian period ID, e.g. 2026-09-das2"),
     min_coverage_pct: float = Query(50.0, ge=0.0, le=100.0, description="Minimum station coverage percentage"),
+    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
 ):
     from backend.regional_warning_service import compute_regional_recommendations
     try:
         return compute_regional_recommendations(
             period_id=period_id,
             min_coverage_pct=min_coverage_pct,
+            pdcht_resolution=pdcht_resolution or "GABUNGAN",
+        )
+    except ValueError as ve:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(ve),
         )
     except Exception as e:
         raise HTTPException(
@@ -3425,12 +3464,19 @@ def get_regional_recommendations_endpoint(
 def get_kecamatan_recommendations_endpoint(
     period_id: Optional[str] = Query(None, description="Target Dasarian period ID, e.g. 2026-09-das2"),
     min_coverage_pct: float = Query(50.0, ge=0.0, le=100.0, description="Minimum station coverage percentage"),
+    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
 ):
     from backend.regional_warning_service import compute_kecamatan_recommendations
     try:
         return compute_kecamatan_recommendations(
             period_id=period_id,
             min_coverage_pct=min_coverage_pct,
+            pdcht_resolution=pdcht_resolution or "GABUNGAN",
+        )
+    except ValueError as ve:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(ve),
         )
     except Exception as e:
         raise HTTPException(
@@ -3593,6 +3639,7 @@ def preview_sih3_publication_endpoint(payload: SIH3PublicationPreviewRequest):
         pub_status = latest_pub["status"] if latest_pub else "Aktif"
         rev = int(latest_pub["revision"]) if latest_pub else 1
 
+        mode = normalize_pdcht_resolution_mode(payload.pdcht_resolution)
         json_doc = build_sih3_publication_json(
             period_id=payload.period_id,
             valid_from=payload.valid_from or (latest_pub["valid_from"] if latest_pub else None),
@@ -3604,14 +3651,21 @@ def preview_sih3_publication_endpoint(payload: SIH3PublicationPreviewRequest):
             published_by=payload.operator or (latest_pub.get("published_by") if latest_pub else None),
             published_at_iso=latest_pub.get("published_at") if latest_pub else None,
             revision_reason=latest_pub.get("revision_reason") if latest_pub else None,
+            pdcht_resolution=mode,
         )
         validation = validate_sih3_json_payload(json_doc)
         return {
             "status": "SUCCESS",
             "period_id": json_doc["source"]["period_id"],
+            "pdcht_resolution_mode": mode,
             "validation": validation,
             "payload": json_doc,
         }
+    except ValueError as ve:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(ve),
+        )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
