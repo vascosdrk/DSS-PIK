@@ -39,11 +39,13 @@ scratch/
 tambahan/
 vendor/
 
-# VCS, IDE & documentation
+# VCS, IDE & documentation (keep runtime JSON schemas in docs/schemas/)
 .git/
 .gitignore
 .agents/
-docs/
+docs/*
+!docs/schemas
+!docs/schemas/**
 *.md
 test_*.py
 DSS-PIK.bat
