@@ -5,7 +5,6 @@ import {
   Download,
   AlertTriangle,
   CheckCircle2,
-  FileText,
   Sparkles,
   Loader2,
   ShieldCheck,
@@ -18,20 +17,10 @@ import {
   Search,
   Layers,
   ArrowUp,
-  CheckSquare
+  CheckSquare,
+  Save
 } from 'lucide-react';
 import { API_BASE_URL, API_ENDPOINTS, INSTITUTION_NAME, authFetch } from '../config';
-
-export const KABKOT_TABS = [
-  { id: 'ALL', name: 'Semua', count: 59 },
-  { id: 'BATAM', name: 'Batam', count: 12 },
-  { id: 'BINTAN', name: 'Bintan', count: 10 },
-  { id: 'KARIMUN', name: 'Karimun', count: 9 },
-  { id: 'KEPULAUAN ANAMBAS', name: 'Anambas', count: 7 },
-  { id: 'LINGGA', name: 'Lingga', count: 5 },
-  { id: 'NATUNA', name: 'Natuna', count: 12 },
-  { id: 'TANJUNGPINANG', name: 'Tanjungpinang', count: 4 },
-];
 
 export const REGENCY_LIST = [
   { id: 'BINTAN', name: 'Kabupaten Bintan', code: '21.01' },
@@ -43,114 +32,74 @@ export const REGENCY_LIST = [
   { id: 'NATUNA', name: 'Kabupaten Natuna', code: '21.03' },
 ];
 
-export const KECAMATAN_LIST = [
-  { id: 'BATAM_BATAM_KOTA', name: 'BATAM KOTA', kabkot: 'BATAM' },
-  { id: 'BATAM_BATU_AJI', name: 'BATU AJI', kabkot: 'BATAM' },
-  { id: 'BATAM_BATU_AMPAR', name: 'BATU AMPAR', kabkot: 'BATAM' },
-  { id: 'BATAM_BELAKANGPADANG', name: 'BELAKANGPADANG', kabkot: 'BATAM' },
-  { id: 'BATAM_BENGKONG', name: 'BENGKONG', kabkot: 'BATAM' },
-  { id: 'BATAM_BULANG', name: 'BULANG', kabkot: 'BATAM' },
-  { id: 'BATAM_GALANG', name: 'GALANG', kabkot: 'BATAM' },
-  { id: 'BATAM_LUBUK_BAJA', name: 'LUBUK BAJA', kabkot: 'BATAM' },
-  { id: 'BATAM_NONGSA', name: 'NONGSA', kabkot: 'BATAM' },
-  { id: 'BATAM_SAGULUNG', name: 'SAGULUNG', kabkot: 'BATAM' },
-  { id: 'BATAM_SEI_BEDUK', name: 'SEI BEDUK', kabkot: 'BATAM' },
-  { id: 'BATAM_SEKUPANG', name: 'SEKUPANG', kabkot: 'BATAM' },
-  { id: 'BINTAN_BINTAN_PESISIR', name: 'BINTAN PESISIR', kabkot: 'BINTAN' },
-  { id: 'BINTAN_BINTAN_TIMUR', name: 'BINTAN TIMUR', kabkot: 'BINTAN' },
-  { id: 'BINTAN_BINTAN_UTARA', name: 'BINTAN UTARA', kabkot: 'BINTAN' },
-  { id: 'BINTAN_GUNUNG_KIJANG', name: 'GUNUNG KIJANG', kabkot: 'BINTAN' },
-  { id: 'BINTAN_MANTANG', name: 'MANTANG', kabkot: 'BINTAN' },
-  { id: 'BINTAN_SERI_KUALA_LOBAM', name: 'SERI KUALA LOBAM', kabkot: 'BINTAN' },
-  { id: 'BINTAN_TAMBELAN', name: 'TAMBELAN', kabkot: 'BINTAN' },
-  { id: 'BINTAN_TELUK_BINTAN', name: 'TELUK BINTAN', kabkot: 'BINTAN' },
-  { id: 'BINTAN_TELUK_SEBONG', name: 'TELUK SEBONG', kabkot: 'BINTAN' },
-  { id: 'BINTAN_TOAPAYA', name: 'TOAPAYA', kabkot: 'BINTAN' },
-  { id: 'KARIMUN_BURU', name: 'BURU', kabkot: 'KARIMUN' },
-  { id: 'KARIMUN_DURAI', name: 'DURAI', kabkot: 'KARIMUN' },
-  { id: 'KARIMUN_KARIMUN', name: 'KARIMUN', kabkot: 'KARIMUN' },
-  { id: 'KARIMUN_KUNDUR', name: 'KUNDUR', kabkot: 'KARIMUN' },
-  { id: 'KARIMUN_KUNDUR_BARAT', name: 'KUNDUR BARAT', kabkot: 'KARIMUN' },
-  { id: 'KARIMUN_KUNDUR_UTARA', name: 'KUNDUR UTARA', kabkot: 'KARIMUN' },
-  { id: 'KARIMUN_MERAL', name: 'MERAL', kabkot: 'KARIMUN' },
-  { id: 'KARIMUN_MORO', name: 'MORO', kabkot: 'KARIMUN' },
-  { id: 'KARIMUN_TEBING', name: 'TEBING', kabkot: 'KARIMUN' },
-  { id: 'KEPULAUAN_ANAMBAS_JEMAJA', name: 'JEMAJA', kabkot: 'KEPULAUAN ANAMBAS' },
-  { id: 'KEPULAUAN_ANAMBAS_JEMAJA_TIMUR', name: 'JEMAJA TIMUR', kabkot: 'KEPULAUAN ANAMBAS' },
-  { id: 'KEPULAUAN_ANAMBAS_PALMATAK', name: 'PALMATAK', kabkot: 'KEPULAUAN ANAMBAS' },
-  { id: 'KEPULAUAN_ANAMBAS_SIANTAN', name: 'SIANTAN', kabkot: 'KEPULAUAN ANAMBAS' },
-  { id: 'KEPULAUAN_ANAMBAS_SIANTAN_SELATAN', name: 'SIANTAN SELATAN', kabkot: 'KEPULAUAN ANAMBAS' },
-  { id: 'KEPULAUAN_ANAMBAS_SIANTAN_TENGAH', name: 'SIANTAN TENGAH', kabkot: 'KEPULAUAN ANAMBAS' },
-  { id: 'KEPULAUAN_ANAMBAS_SIANTAN_TIMUR', name: 'SIANTAN TIMUR', kabkot: 'KEPULAUAN ANAMBAS' },
-  { id: 'LINGGA_LINGGA', name: 'LINGGA', kabkot: 'LINGGA' },
-  { id: 'LINGGA_LINGGA_UTARA', name: 'LINGGA UTARA', kabkot: 'LINGGA' },
-  { id: 'LINGGA_SENAYANG', name: 'SENAYANG', kabkot: 'LINGGA' },
-  { id: 'LINGGA_SINGKEP', name: 'SINGKEP', kabkot: 'LINGGA' },
-  { id: 'LINGGA_SINGKEP_BARAT', name: 'SINGKEP BARAT', kabkot: 'LINGGA' },
-  { id: 'NATUNA_BUNGURAN_BARAT', name: 'BUNGURAN BARAT', kabkot: 'NATUNA' },
-  { id: 'NATUNA_BUNGURAN_SELATAN', name: 'BUNGURAN SELATAN', kabkot: 'NATUNA' },
-  { id: 'NATUNA_BUNGURAN_TENGAH', name: 'BUNGURAN TENGAH', kabkot: 'NATUNA' },
-  { id: 'NATUNA_BUNGURAN_TIMUR', name: 'BUNGURAN TIMUR', kabkot: 'NATUNA' },
-  { id: 'NATUNA_BUNGURAN_TIMUR_LAUT', name: 'BUNGURAN TIMUR LAUT', kabkot: 'NATUNA' },
-  { id: 'NATUNA_BUNGURAN_UTARA', name: 'BUNGURAN UTARA', kabkot: 'NATUNA' },
-  { id: 'NATUNA_MIDAI', name: 'MIDAI', kabkot: 'NATUNA' },
-  { id: 'NATUNA_PULAU_LAUT', name: 'PULAU LAUT', kabkot: 'NATUNA' },
-  { id: 'NATUNA_PULAU_TIGA', name: 'PULAU TIGA', kabkot: 'NATUNA' },
-  { id: 'NATUNA_SERASAN', name: 'SERASAN', kabkot: 'NATUNA' },
-  { id: 'NATUNA_SERASAN_TIMUR', name: 'SERASAN TIMUR', kabkot: 'NATUNA' },
-  { id: 'NATUNA_SUBI', name: 'SUBI', kabkot: 'NATUNA' },
-  { id: 'TANJUNGPINANG_BUKIT_BESTARI', name: 'BUKIT BESTARI', kabkot: 'TANJUNGPINANG' },
-  { id: 'TANJUNGPINANG_TANJUNGPINANG_BARAT', name: 'TANJUNGPINANG BARAT', kabkot: 'TANJUNGPINANG' },
-  { id: 'TANJUNGPINANG_TANJUNGPINANG_KOTA', name: 'TANJUNGPINANG KOTA', kabkot: 'TANJUNGPINANG' },
-  { id: 'TANJUNGPINANG_TANJUNGPINANG_TIMUR', name: 'TANJUNGPINANG TIMUR', kabkot: 'TANJUNGPINANG' }
-];
+const KABKOT_SHORT_LABELS = {
+  'BATAM': 'Batam',
+  'KOTA BATAM': 'Batam',
+  'BINTAN': 'Bintan',
+  'KARIMUN': 'Karimun',
+  'KEPULAUAN ANAMBAS': 'Anambas',
+  'LINGGA': 'Lingga',
+  'NATUNA': 'Natuna',
+  'TANJUNGPINANG': 'Tanjungpinang',
+  'KOTA TANJUNGPINANG': 'Tanjungpinang',
+};
 
 export default function OfficialMapModal({
   isOpen,
   onClose,
-  initialMapType = 'UNIFIED',
   periodId = '2026-09-das2',
   periodLabel = 'Dasarian II September 2026',
+  activeHazardTab = 'PDKM', // Live filter context from Peringatan Dini ('PDKM' | 'PDCHT')
+  pdchtResolution = 'DASARIAN', // Live PDCHT resolution ('DASARIAN' | 'BULANAN' | 'DASARIAN+BULANAN')
   stations = [],
   currentUser,
+  onResultSaved,
 }) {
-  // Modal body scroll container ref for programmatic scrolling
   const bodyScrollRef = useRef(null);
 
-  // Per-kecamatan decision state: 59 items
-  const [decisions, setDecisions] = useState({});
-
-  // Confirmed status per Kabupaten/Kota (track whether operator verified/confirmed the regency)
-  // confirmedKabkot[kabkot] = true | false
-  const [confirmedKabkot, setConfirmedKabkot] = useState({});
-
-  // Recommendations data
+  // Dynamic 80 official kecamatan recommendations (PDCHT strictly DASARIAN for JPG)
   const [kecamatanRecs, setKecamatanRecs] = useState(null);
   const [loadingRecs, setLoadingRecs] = useState(false);
 
-  // Active Tab for Kabkot
-  const [activeTab, setActiveTab] = useState('ALL');
+  // Per-kecamatan forecaster decisions (all 80 official kecamatan)
+  const [decisions, setDecisions] = useState({});
+  const [manualEditedIds, setManualEditedIds] = useState(() => new Set());
+  const [confirmedKabkot, setConfirmedKabkot] = useState({});
+  const [finalNarrative, setFinalNarrative] = useState('');
+  const [changeNotes, setChangeNotes] = useState('');
 
-  // Filter States
-  const [filterStatus, setFilterStatus] = useState('ALL'); // ALL, WASPADA, SIAGA, AWAS, AMAN, UNSELECTED
+  // Filter & bulk controls
+  const [activeKabkotTab, setActiveKabkotTab] = useState('ALL');
+  const [filterStatus, setFilterStatus] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
-
-  // Bulk Apply Controls
   const [bulkStatus, setBulkStatus] = useState('AMAN');
 
-  // Map Generation State
-  const [generatingMap, setGeneratingMap] = useState(null);
+  // 1 & 2. Staged JPG Generation State (Generate PDKM / Generate PDCHT -> JPG only, NOT saved)
+  const [generatingJpgHazard, setGeneratingJpgHazard] = useState(null); // 'PDKM' | 'PDCHT' | null
   const [generateError, setGenerateError] = useState(null);
-  const [generatedResult, setGeneratedResult] = useState(null);
+  const [stagedJpgResult, setStagedJpgResult] = useState(null);
+  const [stagedJpgBlobUrl, setStagedJpgBlobUrl] = useState(null);
 
-  // JSON SIH3 Export State
-  const [jsonPreviewOpen, setJsonPreviewOpen] = useState(false);
+  // Explicit Save State (Simpan Hasil — only available after JPG preview exists)
+  const [savingResult, setSavingResult] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const [savedConfirmation, setSavedConfirmation] = useState(null);
+
+  // 3. Context-Aware Generate JSON State (follows live activeHazardTab + pdchtResolution; NO dropdown)
   const [generatingJson, setGeneratingJson] = useState(false);
-  const [jsonResult, setJsonResult] = useState(null);
   const [jsonError, setJsonError] = useState(null);
+  const [jsonResult, setJsonResult] = useState(null);
+  const [jsonPreviewOpen, setJsonPreviewOpen] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
 
-  // Handle ESC key
+  // Cleanup preview object URL
+  useEffect(() => {
+    return () => {
+      if (stagedJpgBlobUrl) URL.revokeObjectURL(stagedJpgBlobUrl);
+    };
+  }, [stagedJpgBlobUrl]);
+
+  // ESC key handler
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
@@ -166,79 +115,160 @@ export default function OfficialMapModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, jsonPreviewOpen, onClose]);
 
-  // Quick lookup of backend recommendation object per kecamatan ID
+  // Dynamic official 80-kecamatan list from backend GDB-backed API
+  const kecamatanList = useMemo(() => {
+    const raw = kecamatanRecs?.kecamatan || [];
+    return raw.map((k) => ({
+      id: k.kecamatan_id,
+      name: k.kecamatan_name || k.kecamatan_id,
+      kabkot: String(k.kabkot || k.parent_region_name || '').toUpperCase(),
+      kdcpum: k.kdcpum || '',
+      stationsCount: Number(k.stations_count || 0),
+    }));
+  }, [kecamatanRecs]);
+
+  // Dynamic Kab/Kota tabs (Total = 80 official kecamatan)
+  const kabkotTabs = useMemo(() => {
+    const countsByKab = {};
+    kecamatanList.forEach((k) => {
+      countsByKab[k.kabkot] = (countsByKab[k.kabkot] || 0) + 1;
+    });
+    const sortedKabs = Object.keys(countsByKab).sort();
+    return [
+      { id: 'ALL', name: 'Semua', count: kecamatanList.length },
+      ...sortedKabs.map((kab) => ({
+        id: kab,
+        name: KABKOT_SHORT_LABELS[kab] || kab,
+        count: countsByKab[kab],
+      })),
+    ];
+  }, [kecamatanList]);
+
   const kecamatanRecMap = useMemo(() => {
-    if (!kecamatanRecs || !kecamatanRecs.kecamatan) return {};
     const map = {};
-    kecamatanRecs.kecamatan.forEach((k) => {
+    (kecamatanRecs?.kecamatan || []).forEach((k) => {
       map[k.kecamatan_id] = k;
     });
     return map;
   }, [kecamatanRecs]);
 
-  // Fetch authoritative DSS recommendations at KECAMATAN level
+  // Helper: fetch authenticated blob URL for JPG preview
+  const loadAuthenticatedImageBlob = useCallback(async (url) => {
+    if (!url) return null;
+    try {
+      const fullUrl = url.startsWith('http') ? url : `${API_BASE_URL}${url}`;
+      const res = await authFetch(fullUrl);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      return URL.createObjectURL(blob);
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Helper: authenticated JPG download
+  const triggerAuthenticatedDownload = useCallback(async (url, fallbackFilename) => {
+    if (!url) return;
+    try {
+      const fullUrl = url.startsWith('http') ? url : `${API_BASE_URL}${url}`;
+      const res = await authFetch(fullUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = fallbackFilename || 'peta_dss_pik.jpg';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+    } catch (err) {
+      alert(`Gagal mengunduh file: ${err.message}`);
+    }
+  }, []);
+
+  // Helper: direct browser JSON download from memory
+  const triggerJsonObjectDownload = useCallback((geojsonObj, filename) => {
+    const blob = new Blob([JSON.stringify(geojsonObj, null, 2)], { type: 'application/json' });
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = filename || 'output_dss_pik.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+  }, []);
+
+  const buildDecisionsFromDss = useCallback((recData) => {
+    const init = {};
+    (recData?.kecamatan || []).forEach((recObj) => {
+      const pdkmLvl = String(recObj?.pdkm?.recommended_level || 'INSUFFICIENT_DATA').toUpperCase();
+      const pdchtLvl = String(recObj?.pdcht?.recommended_level || 'INSUFFICIENT_DATA').toUpperCase();
+      const pdkmActive = ['WASPADA', 'SIAGA', 'AWAS'].includes(pdkmLvl);
+      const pdchtActive = ['WASPADA', 'SIAGA', 'AWAS'].includes(pdchtLvl);
+
+      if (pdkmActive && !pdchtActive) {
+        init[recObj.kecamatan_id] = { warningType: 'PDKM', classification: pdkmLvl, overrideReason: '' };
+      } else if (pdchtActive && !pdkmActive) {
+        init[recObj.kecamatan_id] = { warningType: 'PDCHT', classification: pdchtLvl, overrideReason: '' };
+      } else if (pdkmActive && pdchtActive) {
+        init[recObj.kecamatan_id] = { warningType: 'PDKM', classification: pdkmLvl, overrideReason: '' };
+      } else if (pdkmLvl === 'INSUFFICIENT_DATA' && pdchtLvl === 'INSUFFICIENT_DATA') {
+        init[recObj.kecamatan_id] = { warningType: 'NONE', classification: 'INSUFFICIENT_DATA', overrideReason: '' };
+      } else {
+        init[recObj.kecamatan_id] = { warningType: 'NONE', classification: 'AMAN', overrideReason: '' };
+      }
+    });
+    return init;
+  }, []);
+
+  // Load 80 official kecamatan DSS recommendations (PDCHT strictly DASARIAN)
   const fetchRecommendations = useCallback(async () => {
     if (!periodId) return;
     setLoadingRecs(true);
     try {
-      const url = API_ENDPOINTS.KECAMATAN_WARNINGS_RECOMMENDATIONS(periodId);
-      const res = await authFetch(url);
+      const res = await authFetch(
+        API_ENDPOINTS.KECAMATAN_WARNINGS_RECOMMENDATIONS(periodId, 50.0, 'DASARIAN')
+      );
       if (res.ok) {
-        const data = await res.json();
-        setKecamatanRecs(data);
-
-        // Pre-populate decisions based on DSS recommendations
-        const initialDecisions = {};
-        KECAMATAN_LIST.forEach((item) => {
-          const recObj = data.kecamatan?.find((k) => k.kecamatan_id === item.id);
-          const pdkmLvl = recObj?.pdkm?.recommended_level || 'AMAN';
-          const pdchtLvl = recObj?.pdcht?.recommended_level || 'AMAN';
-
-          const pdkmActive = ['WASPADA', 'SIAGA', 'AWAS'].includes(pdkmLvl);
-          const pdchtActive = ['WASPADA', 'SIAGA', 'AWAS'].includes(pdchtLvl);
-
-          if (pdkmActive && !pdchtActive) {
-            initialDecisions[item.id] = { warningType: 'PDKM', classification: pdkmLvl, overrideReason: '' };
-          } else if (pdchtActive && !pdkmActive) {
-            initialDecisions[item.id] = { warningType: 'PDCHT', classification: pdchtLvl, overrideReason: '' };
-          } else if (pdkmActive && pdchtActive) {
-            initialDecisions[item.id] = { warningType: 'PDKM', classification: pdkmLvl, overrideReason: '' };
-          } else if (pdkmLvl === 'INSUFFICIENT_DATA' && pdchtLvl === 'INSUFFICIENT_DATA') {
-            initialDecisions[item.id] = { warningType: 'NONE', classification: 'INSUFFICIENT_DATA', overrideReason: '' };
-          } else {
-            initialDecisions[item.id] = { warningType: 'NONE', classification: 'AMAN', overrideReason: '' };
-          }
-        });
-
-        setDecisions((prev) => {
-          const hasAny = Object.keys(prev).length > 0 && Object.values(prev).some((d) => d.warningType !== '');
-          return hasAny ? prev : initialDecisions;
-        });
+        const recData = await res.json();
+        setKecamatanRecs(recData);
+        setDecisions(buildDecisionsFromDss(recData));
       }
     } catch (err) {
-      console.warn('Gagal memuat rekomendasi peringatan kecamatan:', err);
+      console.warn('Gagal memuat rekomendasi 80 kecamatan:', err);
     } finally {
       setLoadingRecs(false);
     }
-  }, [periodId]);
+  }, [periodId, buildDecisionsFromDss]);
 
   useEffect(() => {
     if (isOpen) {
-      setGeneratedResult(null);
+      setStagedJpgResult(null);
       setGenerateError(null);
+      setSaveError(null);
+      setSavedConfirmation(null);
       setJsonResult(null);
       setJsonError(null);
       setConfirmedKabkot({});
+      setManualEditedIds(new Set());
+      setFinalNarrative('');
+      setChangeNotes('');
       fetchRecommendations();
     }
   }, [isOpen, periodId, fetchRecommendations]);
 
-  // Single Quick Setter for a Kecamatan
+  // Single kecamatan setter
   const handleQuickStatusSet = (kecId, unifiedValue) => {
+    setManualEditedIds((prev) => {
+      const next = new Set(prev);
+      next.add(kecId);
+      return next;
+    });
     setDecisions((prev) => {
       let wType = 'NONE';
       let classification = 'AMAN';
-
       if (unifiedValue === 'AMAN') {
         wType = 'NONE';
         classification = 'AMAN';
@@ -252,171 +282,109 @@ export default function OfficialMapModal({
         wType = 'PDCHT';
         classification = unifiedValue.replace('PDCHT_', '');
       }
-
       return {
         ...prev,
         [kecId]: {
           ...(prev[kecId] || {}),
           warningType: wType,
-          classification: classification,
+          classification,
         },
       };
     });
   };
 
-  // Toggle Confirm for a Kabkot
-  const handleToggleConfirmKabkot = (kabkotId) => {
-    setConfirmedKabkot((prev) => ({
-      ...prev,
-      [kabkotId]: !prev[kabkotId],
-    }));
+  const handleBulkApply = () => {
+    const targetItems = activeKabkotTab === 'ALL'
+      ? kecamatanList
+      : kecamatanList.filter((k) => k.kabkot === activeKabkotTab);
+
+    setManualEditedIds((prev) => {
+      const next = new Set(prev);
+      targetItems.forEach((item) => next.add(item.id));
+      return next;
+    });
+    setDecisions((prev) => {
+      const next = { ...prev };
+      targetItems.forEach((item) => {
+        if (bulkStatus === 'AMAN') {
+          next[item.id] = { ...(next[item.id] || {}), warningType: 'NONE', classification: 'AMAN' };
+        } else if (bulkStatus === 'INSUFFICIENT_DATA') {
+          next[item.id] = { ...(next[item.id] || {}), warningType: 'NONE', classification: 'INSUFFICIENT_DATA' };
+        } else if (bulkStatus.startsWith('PDKM_')) {
+          next[item.id] = { ...(next[item.id] || {}), warningType: 'PDKM', classification: bulkStatus.replace('PDKM_', '') };
+        } else if (bulkStatus.startsWith('PDCHT_')) {
+          next[item.id] = { ...(next[item.id] || {}), warningType: 'PDCHT', classification: bulkStatus.replace('PDCHT_', '') };
+        }
+      });
+      return next;
+    });
   };
 
-  // Reset all 59 kecamatan to DSS recommendations
   const handleApplyAllRecommendations = () => {
-    if (!kecamatanRecs || !kecamatanRecs.kecamatan) return;
-    const next = {};
-    KECAMATAN_LIST.forEach((item) => {
-      const recObj = kecamatanRecMap[item.id];
-      const pdkmLvl = recObj?.pdkm?.recommended_level || 'AMAN';
-      const pdchtLvl = recObj?.pdcht?.recommended_level || 'AMAN';
-
-      const pdkmActive = ['WASPADA', 'SIAGA', 'AWAS'].includes(pdkmLvl);
-      const pdchtActive = ['WASPADA', 'SIAGA', 'AWAS'].includes(pdchtLvl);
-
-      if (pdkmActive && !pdchtActive) {
-        next[item.id] = { warningType: 'PDKM', classification: pdkmLvl, overrideReason: '' };
-      } else if (pdchtActive && !pdkmActive) {
-        next[item.id] = { warningType: 'PDCHT', classification: pdchtLvl, overrideReason: '' };
-      } else if (pdkmActive && pdchtActive) {
-        next[item.id] = { warningType: 'PDKM', classification: pdkmLvl, overrideReason: '' };
-      } else {
-        next[item.id] = { warningType: 'NONE', classification: 'AMAN', overrideReason: '' };
-      }
-    });
-    setDecisions(next);
+    if (!kecamatanRecs) return;
+    setDecisions(buildDecisionsFromDss(kecamatanRecs));
+    setManualEditedIds(new Set());
     setConfirmedKabkot({});
   };
 
-  // Bulk Apply to Current Active Tab (or all)
-  const handleBulkApply = () => {
-    let wType = 'NONE';
-    let classification = 'AMAN';
-
-    if (bulkStatus === 'AMAN') {
-      wType = 'NONE';
-      classification = 'AMAN';
-    } else if (bulkStatus.startsWith('PDKM_')) {
-      wType = 'PDKM';
-      classification = bulkStatus.replace('PDKM_', '');
-    } else if (bulkStatus.startsWith('PDCHT_')) {
-      wType = 'PDCHT';
-      classification = bulkStatus.replace('PDCHT_', '');
-    }
-
-    setDecisions((prev) => {
-      const updated = { ...prev };
-      const targets = activeTab === 'ALL'
-        ? KECAMATAN_LIST
-        : KECAMATAN_LIST.filter((k) => k.kabkot === activeTab);
-
-      targets.forEach((k) => {
-        updated[k.id] = {
-          warningType: wType,
-          classification: classification,
-          overrideReason: `Penetapan seragam ${activeTab === 'ALL' ? 'seluruh wilayah' : activeTab}.`,
-        };
-      });
-      return updated;
-    });
+  const handleToggleConfirmKabkot = (kabId) => {
+    setConfirmedKabkot((prev) => ({ ...prev, [kabId]: !prev[kabId] }));
   };
 
-  // Scroll to Top Helper
   const handleScrollToTop = () => {
     if (bodyScrollRef.current) {
       bodyScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  // Check if kecamatan has manual override from DSS
   const checkKecamatanOverride = useCallback((kecId) => {
-    const dec = decisions[kecId];
-    if (!dec || !dec.warningType) return false;
     const recObj = kecamatanRecMap[kecId];
-    if (!recObj) return false;
-
-    if (dec.warningType === 'PDKM') {
-      const rec = recObj.pdkm?.recommended_level || 'AMAN';
-      return dec.classification !== rec;
-    } else if (dec.warningType === 'PDCHT') {
-      const rec = recObj.pdcht?.recommended_level || 'AMAN';
-      return dec.classification !== rec;
-    } else if (dec.warningType === 'NONE') {
-      const pdkmRec = recObj.pdkm?.recommended_level || 'AMAN';
-      const pdchtRec = recObj.pdcht?.recommended_level || 'AMAN';
-      return ['WASPADA', 'SIAGA', 'AWAS'].includes(pdkmRec) || ['WASPADA', 'SIAGA', 'AWAS'].includes(pdchtRec);
+    const dec = decisions[kecId];
+    if (!recObj || !dec) return false;
+    const pdkmRec = String(recObj?.pdkm?.recommended_level || 'INSUFFICIENT_DATA').toUpperCase();
+    const pdchtRec = String(recObj?.pdcht?.recommended_level || 'INSUFFICIENT_DATA').toUpperCase();
+    if (dec.warningType === 'PDKM') return dec.classification !== pdkmRec;
+    if (dec.warningType === 'PDCHT') return dec.classification !== pdchtRec;
+    if (dec.classification === 'INSUFFICIENT_DATA') {
+      return !(pdkmRec === 'INSUFFICIENT_DATA' && pdchtRec === 'INSUFFICIENT_DATA');
     }
-    return false;
-  }, [decisions, kecamatanRecMap]);
+    return ['WASPADA', 'SIAGA', 'AWAS'].includes(pdkmRec) || ['WASPADA', 'SIAGA', 'AWAS'].includes(pdchtRec);
+  }, [kecamatanRecMap, decisions]);
 
-  // Filtered Kecamatan List
   const filteredKecamatanList = useMemo(() => {
-    return KECAMATAN_LIST.filter((item) => {
-      // 1. Tab Kabkot
-      if (activeTab !== 'ALL' && item.kabkot !== activeTab) {
-        return false;
-      }
-
-      const dec = decisions[item.id] || { warningType: '', classification: 'AMAN' };
-
-      // 2. Status Pill Filter
+    const q = searchTerm.trim().toLowerCase();
+    return kecamatanList.filter((item) => {
+      if (activeKabkotTab !== 'ALL' && item.kabkot !== activeKabkotTab) return false;
+      if (q && !item.name.toLowerCase().includes(q) && !item.kabkot.toLowerCase().includes(q)) return false;
       if (filterStatus !== 'ALL') {
-        if (filterStatus === 'UNSELECTED') {
-          if (dec.warningType && dec.warningType !== '') return false;
-        } else if (filterStatus === 'AMAN') {
-          if (dec.warningType !== 'NONE' && dec.classification !== 'AMAN') return false;
-        } else {
-          // WASPADA, SIAGA, AWAS
-          if (dec.warningType === 'NONE' || dec.classification !== filterStatus) return false;
+        const dec = decisions[item.id] || { warningType: 'NONE', classification: 'AMAN' };
+        if (filterStatus === 'INSUFFICIENT_DATA') {
+          return dec.classification === 'INSUFFICIENT_DATA';
         }
+        if (filterStatus === 'AMAN') {
+          return dec.warningType === 'NONE' && dec.classification === 'AMAN';
+        }
+        return dec.warningType !== 'NONE' && dec.classification === filterStatus;
       }
-
-      // 3. Search query
-      if (searchTerm.trim() !== '') {
-        const q = searchTerm.toLowerCase();
-        const matchesName = item.name.toLowerCase().includes(q);
-        const matchesKab = item.kabkot.toLowerCase().includes(q);
-        if (!matchesName && !matchesKab) return false;
-      }
-
       return true;
     });
-  }, [activeTab, filterStatus, searchTerm, decisions]);
+  }, [kecamatanList, activeKabkotTab, searchTerm, filterStatus, decisions]);
 
-  // Validation: count of unassigned kecamatan
-  const unassignedCount = useMemo(() => {
-    return KECAMATAN_LIST.filter((item) => {
-      const dec = decisions[item.id];
-      return !dec || !dec.warningType;
-    }).length;
-  }, [decisions]);
-
-  // Metrics for active tab
   const statusCounts = useMemo(() => {
     let waspada = 0;
     let siaga = 0;
     let awas = 0;
     let aman = 0;
-    let unassigned = 0;
+    let insufficient = 0;
 
-    const targetList = activeTab === 'ALL'
-      ? KECAMATAN_LIST
-      : KECAMATAN_LIST.filter((k) => k.kabkot === activeTab);
+    const targetList = activeKabkotTab === 'ALL'
+      ? kecamatanList
+      : kecamatanList.filter((k) => k.kabkot === activeKabkotTab);
 
     targetList.forEach((item) => {
       const dec = decisions[item.id];
-      if (!dec || !dec.warningType) {
-        unassigned++;
+      if (!dec || dec.classification === 'INSUFFICIENT_DATA') {
+        insufficient++;
       } else if (dec.warningType === 'NONE' || dec.classification === 'AMAN') {
         aman++;
       } else if (dec.classification === 'WASPADA') {
@@ -428,145 +396,181 @@ export default function OfficialMapModal({
       }
     });
 
-    return { waspada, siaga, awas, aman, unassigned, total: targetList.length };
-  }, [decisions, activeTab]);
+    return { waspada, siaga, awas, aman, insufficient, total: targetList.length };
+  }, [kecamatanList, decisions, activeKabkotTab]);
 
-  // Build unified payload
-  const buildUnifiedPayload = useCallback((targetMapType = 'PDKM') => {
+  // Build 80-kecamatan payload
+  const buildKecamatanDecisionsPayload = useCallback(() => {
     const kecamatanDecisionsMap = {};
     const regencyDecisionsMap = {};
-    const regencyStatusMap = {};
 
-    KECAMATAN_LIST.forEach((item) => {
+    kecamatanList.forEach((item) => {
       const dec = decisions[item.id] || {};
-      let finalLevel = dec.classification || 'AMAN';
+      let finalLevel = dec.classification || 'INSUFFICIENT_DATA';
       let finalType = dec.warningType || null;
-
       if (dec.warningType === 'NONE' || !dec.warningType) {
         finalLevel = dec.classification === 'INSUFFICIENT_DATA' ? 'INSUFFICIENT_DATA' : 'AMAN';
         finalType = null;
       }
-
       kecamatanDecisionsMap[item.id] = {
         warning_type: finalType,
         classification: finalLevel,
+        level: finalLevel,
         override_reason: dec.overrideReason?.trim() || null,
       };
     });
 
-    const levelOrder = { 'AMAN': 0, 'WASPADA': 1, 'SIAGA': 2, 'AWAS': 3 };
+    const levelOrder = { INSUFFICIENT_DATA: -1, AMAN: 0, WASPADA: 1, SIAGA: 2, AWAS: 3 };
     REGENCY_LIST.forEach((r) => {
       const regKab = r.id === 'KOTA BATAM' ? 'BATAM' : (r.id === 'KOTA TANJUNGPINANG' ? 'TANJUNGPINANG' : r.id);
-      const kecsInReg = KECAMATAN_LIST.filter((k) => k.kabkot === regKab);
-
+      const kecsInReg = kecamatanList.filter((k) => k.kabkot === regKab || k.kabkot === r.id);
       let maxLvlNum = 0;
       let dominantType = null;
-
       kecsInReg.forEach((k) => {
         const kDec = kecamatanDecisionsMap[k.id];
         if (kDec && kDec.warning_type) {
-          const lvlNum = levelOrder[kDec.classification] || 0;
+          const lvlNum = levelOrder[kDec.classification] ?? 0;
           if (lvlNum > maxLvlNum) {
             maxLvlNum = lvlNum;
             dominantType = kDec.warning_type;
           }
         }
       });
-
-      const maxLvl = ['AMAN', 'WASPADA', 'SIAGA', 'AWAS'][maxLvlNum];
-      regencyDecisionsMap[r.id] = {
-        warning_type: dominantType,
-        classification: maxLvl,
-        override_reason: null,
-      };
-      regencyStatusMap[r.id] = maxLvl;
+      const maxLvl = ['AMAN', 'WASPADA', 'SIAGA', 'AWAS'][Math.max(0, maxLvlNum)];
+      regencyDecisionsMap[r.id] = { warning_type: dominantType, classification: maxLvl, override_reason: null };
     });
 
-    return {
-      period_id: periodId,
-      period_label: periodLabel,
-      map_type: targetMapType,
-      scope: targetMapType,
-      kecamatan_decisions: kecamatanDecisionsMap,
-      regency_decisions: regencyDecisionsMap,
-      regency_status: regencyStatusMap,
-      operator_name: currentUser?.username || 'Petugas Operasional',
-      notes: `Peta Resmi BMKG ${targetMapType} tingkat kecamatan diterbitkan melalui DSS-PIK.`,
-      publish: false,
-    };
-  }, [decisions, periodId, periodLabel, currentUser]);
+    return { kecamatanDecisionsMap, regencyDecisionsMap };
+  }, [kecamatanList, decisions]);
 
-  // Action: Generate Map (JPG)
-  const handleGenerateMap = async (targetMapType = 'PDKM') => {
-    if (unassignedCount > 0) {
-      setGenerateError(`Harap tentukan status untuk seluruh 59 kecamatan (${unassignedCount} belum dipilih).`);
+  // ACTION 1 & 2: Generate PDKM or Generate PDCHT (JPG ONLY — NOT saved automatically!)
+  const handleGenerateJpg = async (targetHazard = 'PDKM') => {
+    if (kecamatanList.length === 0) {
+      setGenerateError('Daftar 80 kecamatan resmi belum termuat.');
       return;
     }
 
-    setGeneratingMap(targetMapType);
+    setGeneratingJpgHazard(targetHazard);
     setGenerateError(null);
-    setGeneratedResult(null);
+    setSaveError(null);
+    setSavedConfirmation(null);
+    setStagedJpgResult(null);
+    if (stagedJpgBlobUrl) {
+      URL.revokeObjectURL(stagedJpgBlobUrl);
+      setStagedJpgBlobUrl(null);
+    }
 
     try {
-      const payload = buildUnifiedPayload(targetMapType);
-      const res = await authFetch(API_ENDPOINTS.MAP_GENERATE, {
+      const { kecamatanDecisionsMap, regencyDecisionsMap } = buildKecamatanDecisionsPayload();
+      const res = await authFetch(API_ENDPOINTS.GENERATOR_OUTPUT_GENERATE_JPG, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          period_id: periodId,
+          hazard_type: targetHazard,
+          period_title: periodLabel,
+          kecamatan_decisions: kecamatanDecisionsMap,
+          regency_decisions: regencyDecisionsMap,
+          final_narrative: finalNarrative.trim() || undefined,
+          change_notes: changeNotes.trim() || undefined,
+        }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.detail || `Gagal menghasilkan peta resmi ${targetMapType} (HTTP ${res.status})`);
+        throw new Error(data.detail || `Gagal menghasilkan peta ${targetHazard} (HTTP ${res.status})`);
       }
 
-      const data = await res.json();
-      setGeneratedResult(data);
+      setStagedJpgResult(data);
+      if (data.preview_url) {
+        const blobUrl = await loadAuthenticatedImageBlob(data.preview_url);
+        setStagedJpgBlobUrl(blobUrl);
+      }
     } catch (err) {
-      console.error('Map generation error:', err);
-      setGenerateError(err.message || `Terjadi kesalahan sistem saat me-render peta resmi ${targetMapType} JPG.`);
+      console.error('Generate JPG error:', err);
+      setGenerateError(err.message || `Terjadi kesalahan saat menghasilkan peta JPG ${targetHazard}.`);
     } finally {
-      setGeneratingMap(null);
+      setGeneratingJpgHazard(null);
     }
   };
 
-  // Action: Generate JSON
-  const handleGenerateJson = async () => {
-    if (unassignedCount > 0) {
-      setJsonError(`Ekspor JSON memerlukan penetapan status seluruh 59 kecamatan (${unassignedCount} belum dipilih).`);
-      return;
+  // EXPLICIT SAVE: Simpan Hasil (persists exact approved generation_id as FINAL without recalculating!)
+  const handleSaveGeneratedResult = async () => {
+    if (!stagedJpgResult?.generation_id || savingResult) return;
+
+    setSavingResult(true);
+    setSaveError(null);
+    try {
+      const res = await authFetch(API_ENDPOINTS.GENERATOR_OUTPUT_SAVE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          generation_id: stagedJpgResult.generation_id,
+          final_narrative: finalNarrative.trim() || undefined,
+          change_notes: changeNotes.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `Gagal menyimpan hasil (HTTP ${res.status})`);
+      }
+
+      setSavedConfirmation(data);
+      if (onResultSaved) onResultSaved(data);
+    } catch (err) {
+      console.error('Save result error:', err);
+      setSaveError(err.message || 'Gagal menyimpan hasil peringatan dini.');
+    } finally {
+      setSavingResult(false);
     }
+  };
+
+  // ACTION 3: Context-Aware Generate JSON (follows live Peringatan Dini activeHazardTab + pdchtResolution; NO dropdown!)
+  const handleGenerateJson = async () => {
+    const contextHazard = activeHazardTab === 'PDCHT' ? 'PDCHT' : 'PDKM';
+    const contextPdchtResolution = contextHazard === 'PDCHT' ? (pdchtResolution || 'DASARIAN') : 'DASARIAN';
 
     setGeneratingJson(true);
     setJsonError(null);
-
     try {
-      const payload = buildUnifiedPayload('GABUNGAN');
-      const res = await authFetch(API_ENDPOINTS.MAP_GENERATE_JSON, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+      // Only pass explicitly edited kecamatan overrides so backend evaluates the exact live context
+      // (PDKM, PDCHT Dasarian, PDCHT Bulanan, or PDCHT Dasarian+Bulanan) without stale state overwrite
+      const { kecamatanDecisionsMap } = buildKecamatanDecisionsPayload();
+      const manualOverridesOnly = {};
+      manualEditedIds.forEach((kid) => {
+        if (kecamatanDecisionsMap[kid]) {
+          manualOverridesOnly[kid] = kecamatanDecisionsMap[kid];
+        }
       });
 
+      const res = await authFetch(API_ENDPOINTS.GENERATOR_OUTPUT_GENERATE_JSON, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          period_id: periodId,
+          hazard_type: contextHazard,
+          pdcht_resolution: contextPdchtResolution,
+          period_title: periodLabel,
+          kecamatan_decisions: manualOverridesOnly,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.detail || `Gagal membuat data JSON (HTTP ${res.status})`);
+        throw new Error(data.detail || `Gagal menghasilkan JSON ${contextHazard} (HTTP ${res.status})`);
       }
-
-      const data = await res.json();
       setJsonResult(data);
       setJsonPreviewOpen(true);
     } catch (err) {
-      console.error('JSON generate error:', err);
-      setJsonError(err.message || 'Gagal menghasilkan output data JSON.');
+      console.error('Generate JSON error:', err);
+      setJsonError(err.message || `Gagal menghasilkan JSON ${contextHazard}.`);
     } finally {
       setGeneratingJson(false);
     }
   };
 
   const handleCopyJson = () => {
-    if (!jsonResult?.payload) return;
-    navigator.clipboard.writeText(JSON.stringify(jsonResult.payload, null, 2));
+    if (!jsonResult?.geojson) return;
+    navigator.clipboard.writeText(JSON.stringify(jsonResult.geojson, null, 2));
     setCopiedJson(true);
     setTimeout(() => setCopiedJson(false), 2000);
   };
@@ -584,7 +588,7 @@ export default function OfficialMapModal({
             </div>
             <div>
               <h3 className="official-map-title">
-                Penetapan Peringatan Dini & Peta Resmi (59 Kecamatan)
+                Generator Output ({kecamatanList.length || 80} Kecamatan)
               </h3>
               <p className="official-map-subtitle">
                 {INSTITUTION_NAME} &bull; Periode: <strong>{periodLabel}</strong> ({periodId})
@@ -597,7 +601,7 @@ export default function OfficialMapModal({
               type="button"
               className="btn-apply-recommendation-clean"
               onClick={handleApplyAllRecommendations}
-              title="Isi otomatis 59 kecamatan berdasarkan rekomendasi Decision Engine DSS-PIK"
+              title="Reset seluruh 80 kecamatan ke rekomendasi awal DSS-PIK"
               disabled={loadingRecs}
             >
               <Sparkles size={13} />
@@ -614,18 +618,18 @@ export default function OfficialMapModal({
           </div>
         </div>
 
-        {/* Modal Body with explicit scroll container */}
+        {/* Body */}
         <div className="official-map-body-compact" ref={bodyScrollRef}>
-          {/* TAB BAR: KABUPATEN / KOTA */}
+          {/* Dynamic Kab/Kota Tabs (80 official kecamatan) */}
           <div className="kabkot-nav-tabs">
-            {KABKOT_TABS.map((tab) => {
+            {kabkotTabs.map((tab) => {
               const isConfirmed = tab.id !== 'ALL' && confirmedKabkot[tab.id];
               return (
                 <button
                   key={tab.id}
                   type="button"
-                  className={`kabkot-tab-btn ${activeTab === tab.id ? 'active' : ''} ${isConfirmed ? 'confirmed' : ''}`}
-                  onClick={() => setActiveTab(tab.id)}
+                  className={`kabkot-tab-btn ${activeKabkotTab === tab.id ? 'active' : ''} ${isConfirmed ? 'confirmed' : ''}`}
+                  onClick={() => setActiveKabkotTab(tab.id)}
                 >
                   <span>{tab.name}</span>
                   <span className="tab-count-badge">{tab.count}</span>
@@ -639,49 +643,48 @@ export default function OfficialMapModal({
             })}
           </div>
 
-          {/* CONFIRMATION STRIP PER KABUPATEN/KOTA */}
-          {activeTab !== 'ALL' && (
-            <div className={`kabkot-confirm-banner ${confirmedKabkot[activeTab] ? 'status-confirmed' : 'status-unconfirmed'}`}>
+          {/* Confirmation Strip per Kab/Kota */}
+          {activeKabkotTab !== 'ALL' && (
+            <div className={`kabkot-confirm-banner ${confirmedKabkot[activeKabkotTab] ? 'status-confirmed' : 'status-unconfirmed'}`}>
               <div className="confirm-banner-left">
-                {confirmedKabkot[activeTab] ? (
+                {confirmedKabkot[activeKabkotTab] ? (
                   <>
                     <CheckCircle2 size={16} className="text-emerald shrink-0" />
                     <span>
-                      Status <strong>{statusCounts.total} Kecamatan di {activeTab}</strong> telah <strong>DIKONFIRMASI</strong> oleh petugas.
+                      Status <strong>{statusCounts.total} Kecamatan di {activeKabkotTab}</strong> telah <strong>DIKONFIRMASI</strong>.
                     </span>
                   </>
                 ) : (
                   <>
                     <AlertCircle size={16} className="text-amber shrink-0" />
                     <span>
-                      Periksa dan tentukan status seluruh kecamatan di <strong>{activeTab}</strong>, lalu tekan tombol konfirmasi.
+                      Periksa dan sesuaikan status kecamatan di <strong>{activeKabkotTab}</strong> bila diperlukan.
                     </span>
                   </>
                 )}
               </div>
               <button
                 type="button"
-                className={`btn-confirm-kabkot ${confirmedKabkot[activeTab] ? 'btn-unconfirm' : ''}`}
-                onClick={() => handleToggleConfirmKabkot(activeTab)}
+                className={`btn-confirm-kabkot ${confirmedKabkot[activeKabkotTab] ? 'btn-unconfirm' : ''}`}
+                onClick={() => handleToggleConfirmKabkot(activeKabkotTab)}
               >
-                {confirmedKabkot[activeTab] ? (
+                {confirmedKabkot[activeKabkotTab] ? (
                   <>
                     <CheckSquare size={13} />
-                    <span>Batal Konfirmasi ({activeTab})</span>
+                    <span>Batal Konfirmasi</span>
                   </>
                 ) : (
                   <>
                     <Check size={13} />
-                    <span>Konfirmasi Status {activeTab}</span>
+                    <span>Konfirmasi {activeKabkotTab}</span>
                   </>
                 )}
               </button>
             </div>
           )}
 
-          {/* UNIFIED CONTROL BAR: Filter Status, Search, and Bulk Action in 1 Row */}
+          {/* Unified Filter, Search, and Bulk Set Bar */}
           <div className="unified-filter-action-bar">
-            {/* Left: Quick Status Filter Pills */}
             <div className="filter-pills-cluster">
               <button
                 type="button"
@@ -722,9 +725,15 @@ export default function OfficialMapModal({
                 <span className="dot dot-aman"></span>
                 Aman ({statusCounts.aman})
               </button>
+              <button
+                type="button"
+                className={`compact-pill-btn ${filterStatus === 'INSUFFICIENT_DATA' ? 'active' : ''}`}
+                onClick={() => setFilterStatus('INSUFFICIENT_DATA')}
+              >
+                Data Kurang ({statusCounts.insufficient})
+              </button>
             </div>
 
-            {/* Middle: Fast Search */}
             <div className="compact-search-box">
               <Search size={13} className="compact-search-icon" />
               <input
@@ -741,7 +750,6 @@ export default function OfficialMapModal({
               )}
             </div>
 
-            {/* Right: Quick Bulk Set for Current Selection */}
             <div className="fast-bulk-set-box">
               <Layers size={13} className="text-forest" />
               <span className="fast-bulk-label">Set Semua:</span>
@@ -751,6 +759,7 @@ export default function OfficialMapModal({
                 className="fast-bulk-select"
               >
                 <option value="AMAN">Aman (Hijau)</option>
+                <option value="INSUFFICIENT_DATA">Data Tidak Cukup (Putih)</option>
                 <option value="PDKM_WASPADA">PDKM - Waspada (Kuning)</option>
                 <option value="PDKM_SIAGA">PDKM - Siaga (Oranye)</option>
                 <option value="PDKM_AWAS">PDKM - Awas (Merah)</option>
@@ -762,28 +771,32 @@ export default function OfficialMapModal({
                 type="button"
                 className="btn-apply-fast-bulk"
                 onClick={handleBulkApply}
-                title={`Terapkan status terpilih ke seluruh kecamatan di tab ${activeTab}`}
+                title={`Terapkan status terpilih ke seluruh kecamatan di tab ${activeKabkotTab}`}
               >
                 Terapkan
               </button>
             </div>
           </div>
 
-          {/* KECAMATAN STREAMLINED LIST */}
+          {/* 80 Official Kecamatan List */}
           <div className="streamlined-kecamatan-list">
-            {filteredKecamatanList.length === 0 ? (
+            {loadingRecs ? (
+              <div className="empty-kecamatan-notice">
+                <Loader2 size={16} className="spin text-emerald-700" />
+                <span>Memuat daftar 80 kecamatan &amp; rekomendasi DSS-PIK...</span>
+              </div>
+            ) : filteredKecamatanList.length === 0 ? (
               <div className="empty-kecamatan-notice">
                 <Info size={16} className="text-slate-400" />
                 <span>Tidak ada kecamatan yang cocok dengan kriteria filter saat ini.</span>
               </div>
             ) : (
               filteredKecamatanList.map((item) => {
-                const dec = decisions[item.id] || { warningType: 'NONE', classification: 'AMAN' };
+                const dec = decisions[item.id] || { warningType: 'NONE', classification: 'INSUFFICIENT_DATA' };
                 const recObj = kecamatanRecMap[item.id];
-                const pdkmRec = recObj?.pdkm?.recommended_level || 'AMAN';
-                const pdchtRec = recObj?.pdcht?.recommended_level || 'AMAN';
+                const pdkmRec = recObj?.pdkm?.recommended_level || 'INSUFFICIENT_DATA';
+                const pdchtRec = recObj?.pdcht?.recommended_level || 'INSUFFICIENT_DATA';
                 const stnCount = recObj?.stations_count || 0;
-                const isInherited = recObj?.inherited_from_parent;
                 const isOverride = checkKecamatanOverride(item.id);
 
                 const currentUnifiedVal = dec.warningType === 'NONE' || !dec.warningType
@@ -792,16 +805,15 @@ export default function OfficialMapModal({
 
                 return (
                   <div key={item.id} className="streamlined-kecamatan-row">
-                    {/* Left: Name and Tags */}
                     <div className="streamlined-info-side">
                       <div className="streamlined-name-line">
                         <span className="kecamatan-name-text">{item.name}</span>
-                        {activeTab === 'ALL' && (
+                        {activeKabkotTab === 'ALL' && (
                           <span className="kecamatan-kabkot-pill">{item.kabkot}</span>
                         )}
                         {isOverride && (
-                          <span className="pill-override-indicator" title="Status ini telah disesuaikan manual oleh petugas">
-                            Disesuaikan
+                          <span className="pill-override-indicator" title="Status disesuaikan oleh forecaster">
+                            Intervensi
                           </span>
                         )}
                       </div>
@@ -811,20 +823,25 @@ export default function OfficialMapModal({
                         </span>
                         <span className="bullet-sep">&bull;</span>
                         <span className="pos-count-text">
-                          {isInherited ? 'Mengikuti Kab/Kota' : `${stnCount} Pos Pengamatan`}
+                          {stnCount === 0 ? '0 Pos (Data Tidak Cukup)' : `${stnCount} Pos`}
                         </span>
                       </div>
                     </div>
 
-                    {/* Right: 1 Single Simple Dropdown for Instant Selection */}
                     <div className="streamlined-select-side">
                       <select
-                        className={`streamlined-status-select status-style-${dec.warningType === 'NONE' ? 'aman' : dec.classification.toLowerCase()}`}
+                        className={`streamlined-status-select status-style-${
+                          dec.classification === 'INSUFFICIENT_DATA'
+                            ? 'insufficient'
+                            : dec.warningType === 'NONE'
+                            ? 'aman'
+                            : dec.classification.toLowerCase()
+                        }`}
                         value={currentUnifiedVal}
                         onChange={(e) => handleQuickStatusSet(item.id, e.target.value)}
                       >
                         <option value="AMAN">AMAN (Tidak Ada Peringatan)</option>
-                        <option value="INSUFFICIENT_DATA">DATA TIDAK CUKUP (Insufficient Data)</option>
+                        <option value="INSUFFICIENT_DATA">DATA TIDAK CUKUP</option>
                         <optgroup label="PDKM (Kekeringan)">
                           <option value="PDKM_WASPADA">PDKM — WASPADA (Kuning)</option>
                           <option value="PDKM_SIAGA">PDKM — SIAGA (Oranye)</option>
@@ -843,7 +860,35 @@ export default function OfficialMapModal({
             )}
           </div>
 
-          {/* Validation / Error Messages */}
+          {/* Optional Narrative & Notes */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-3 mb-2">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Narasi Forecaster (opsional)
+              </label>
+              <input
+                type="text"
+                value={finalNarrative}
+                onChange={(e) => setFinalNarrative(e.target.value)}
+                placeholder={`Ringkasan peringatan dini ${periodLabel}...`}
+                className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Catatan Perubahan (opsional)
+              </label>
+              <input
+                type="text"
+                value={changeNotes}
+                onChange={(e) => setChangeNotes(e.target.value)}
+                placeholder="Catatan intervensi atau penyesuaian..."
+                className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+            </div>
+          </div>
+
+          {/* Error Messages */}
           {generateError && (
             <div className="map-error-banner">
               <AlertTriangle size={16} />
@@ -857,29 +902,24 @@ export default function OfficialMapModal({
             </div>
           )}
 
-          {/* Action Output Strip */}
+          {/* 3 Primary Output Functions: Generate PDKM | Generate PDCHT | Generate JSON */}
           <div className="dual-output-action-strip">
-            <div className="dual-output-desc">
-              <strong>Keluaran Peringatan Dini:</strong> Pilih format output untuk me-render peta resmi atau mengekspor JSON level kecamatan.
-            </div>
-
-            <div className="dual-output-btn-group">
+            <div className="dual-output-btn-group flex-wrap">
               <button
                 type="button"
                 className="btn-dual-generate-map btn-peta-pdkm"
-                onClick={() => handleGenerateMap('PDKM')}
-                disabled={Boolean(generatingMap) || generatingJson}
-                title="Render Peta Resmi PDKM (Kekeringan) level 59 Kecamatan (JPG 150 DPI)"
+                onClick={() => handleGenerateJpg('PDKM')}
+                disabled={Boolean(generatingJpgHazard) || generatingJson || loadingRecs}
               >
-                {generatingMap === 'PDKM' ? (
+                {generatingJpgHazard === 'PDKM' ? (
                   <>
                     <Loader2 size={15} className="spin" />
-                    <span>Me-render Peta PDKM...</span>
+                    <span>Memproses PDKM...</span>
                   </>
                 ) : (
                   <>
                     <Map size={15} />
-                    <span>Generate Peta PDKM (JPG)</span>
+                    <span>Generate PDKM</span>
                   </>
                 )}
               </button>
@@ -887,19 +927,18 @@ export default function OfficialMapModal({
               <button
                 type="button"
                 className="btn-dual-generate-map btn-peta-pdcht"
-                onClick={() => handleGenerateMap('PDCHT')}
-                disabled={Boolean(generatingMap) || generatingJson}
-                title="Render Peta Resmi PDCHT (Curah Hujan Tinggi) level 59 Kecamatan (JPG 150 DPI)"
+                onClick={() => handleGenerateJpg('PDCHT')}
+                disabled={Boolean(generatingJpgHazard) || generatingJson || loadingRecs}
               >
-                {generatingMap === 'PDCHT' ? (
+                {generatingJpgHazard === 'PDCHT' ? (
                   <>
                     <Loader2 size={15} className="spin" />
-                    <span>Me-render Peta PDCHT...</span>
+                    <span>Memproses PDCHT...</span>
                   </>
                 ) : (
                   <>
                     <Map size={15} />
-                    <span>Generate Peta PDCHT (JPG)</span>
+                    <span>Generate PDCHT</span>
                   </>
                 )}
               </button>
@@ -908,34 +947,31 @@ export default function OfficialMapModal({
                 type="button"
                 className="btn-dual-generate-json"
                 onClick={handleGenerateJson}
-                disabled={Boolean(generatingMap) || generatingJson}
-                title="Bentuk dan unduh dokumen JSON terstandar level 59 kecamatan"
+                disabled={Boolean(generatingJpgHazard) || generatingJson || loadingRecs}
               >
                 {generatingJson ? (
                   <>
-                    <Loader2 size={15} className="spin" />
-                    <span>Mengekspor JSON...</span>
+                    <Loader2 size={14} className="spin" />
+                    <span>Memproses JSON...</span>
                   </>
                 ) : (
                   <>
-                    <Code2 size={15} />
-                    <span>Ekspor JSON (Kecamatan)</span>
+                    <Code2 size={14} />
+                    <span>Generate JSON</span>
                   </>
                 )}
               </button>
             </div>
           </div>
 
-          {/* Generated Result Preview */}
-          {generatedResult && (
+          {/* JPG Preview + Explicit Simpan Hasil Action (ONLY visible after JPG generated) */}
+          {stagedJpgResult && (
             <div className="generated-map-result-card">
               <div className="result-card-header">
                 <div className="flex-align gap-2">
                   <CheckCircle2 size={16} className="text-emerald" />
                   <span className="result-card-title">
-                    {generatedResult.map_type === 'PDKM'
-                      ? 'Peta Resmi BMKG PDKM (Kekeringan) Level Kecamatan Berhasil Dibuat'
-                      : 'Peta Resmi BMKG PDCHT (Curah Hujan Tinggi) Level Kecamatan Berhasil Dibuat'}
+                    Pratinjau Peta {stagedJpgResult.hazard_type} — {stagedJpgResult.period_label}
                   </span>
                 </div>
                 <div className="result-download-actions">
@@ -943,196 +979,147 @@ export default function OfficialMapModal({
                     type="button"
                     className="btn-scroll-top-banner"
                     onClick={handleScrollToTop}
-                    title="Gulir ke atas untuk merevisi pilihan status kecamatan"
                   >
                     <ArrowUp size={13} />
-                    <span>Revisi / Gulir Ke Atas</span>
+                    <span>Revisi</span>
                   </button>
-                  <a
-                    href={`${API_BASE_URL}${generatedResult.jpg_url || generatedResult.download_jpg_url}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    download={generatedResult.jpg_filename}
+                  <button
+                    type="button"
+                    onClick={() => triggerAuthenticatedDownload(stagedJpgResult.download_url, stagedJpgResult.jpg_filename)}
                     className="btn-download-map btn-jpg"
                   >
                     <Download size={13} />
-                    <span>Unduh Peta JPG (1653&times;1170)</span>
-                  </a>
-                  {generatedResult.pdf_url && (
-                    <a
-                      href={`${API_BASE_URL}${generatedResult.pdf_url || generatedResult.download_pdf_url}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      download={generatedResult.pdf_filename}
-                      className="btn-download-map btn-pdf"
-                    >
-                      <FileText size={13} />
-                      <span>Unduh Dokumen PDF</span>
-                    </a>
-                  )}
+                    <span>Unduh JPG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveGeneratedResult}
+                    disabled={savingResult}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-xs transition disabled:opacity-60"
+                  >
+                    {savingResult ? (
+                      <>
+                        <Loader2 size={13} className="spin" />
+                        <span>Menyimpan...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save size={13} />
+                        <span>Simpan Hasil</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
 
-              <div className="result-preview-viewport">
-                <img
-                  src={`${API_BASE_URL}${generatedResult.jpg_url || generatedResult.png_url}`}
-                  alt="Pratinjau Peta Resmi BMKG Level Kecamatan"
-                  className="result-preview-img"
-                />
-              </div>
+              {saveError && (
+                <div className="map-error-banner mx-3 mt-2">
+                  <AlertTriangle size={15} />
+                  <span>{saveError}</span>
+                </div>
+              )}
+
+              {savedConfirmation?.snapshot && (
+                <div className="mx-3 mt-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 flex items-center gap-2">
+                  <CheckCircle2 size={15} className="text-emerald-700 shrink-0" />
+                  <span>
+                    <strong>{savedConfirmation.message}</strong> ({savedConfirmation.snapshot.saved_by} &bull; {savedConfirmation.snapshot.saved_at} WIB)
+                  </span>
+                </div>
+              )}
+
+              {stagedJpgBlobUrl && (
+                <div className="result-preview-viewport">
+                  <img
+                    src={stagedJpgBlobUrl}
+                    alt={`Pratinjau Peta ${stagedJpgResult.hazard_type}`}
+                    className="result-preview-img"
+                  />
+                </div>
+              )}
 
               <div className="result-meta-footer font-mono text-xs">
-                <span>File: {generatedResult.jpg_filename}</span>
-                <span>Resolusi: 1653 &times; 1170 px (A4 Landscape Standar BMKG, 150 DPI)</span>
-                <span>Segmentasi: 59 Kecamatan Terwarnai Presisi</span>
+                <span>File: {stagedJpgResult.jpg_filename}</span>
+                <span>Intervensi: {stagedJpgResult.interventions_count} kec.</span>
+                <span>Status: {savedConfirmation?.snapshot ? `Tersimpan (FINAL v${savedConfirmation.snapshot.version_number})` : 'Belum disimpan'}</span>
               </div>
             </div>
           )}
         </div>
 
-        {/* Modal Footer */}
+        {/* Footer */}
         <div className="official-map-footer">
           <div className="footer-left-info">
             <ShieldCheck size={14} className="text-forest" />
-            <span>Operator: <strong>{currentUser?.username || 'klimatkepri'}</strong></span>
-            <span className="footer-pipe-sep">|</span>
-            <span>Standar: <strong>Peta Resmi BMKG &bull; JSON SIH3 Level Kecamatan</strong></span>
+            <span>Forecaster: <strong>{currentUser?.username || 'klimatkepri'}</strong></span>
           </div>
 
           <div className="footer-right-actions">
-            {generatedResult && (
-              <button
-                type="button"
-                className="btn-scroll-top-banner"
-                onClick={handleScrollToTop}
-                title="Gulir ke atas untuk merevisi pilihan kecamatan"
-              >
-                <ArrowUp size={13} />
-                <span>Gulir Ke Atas (Revisi)</span>
-              </button>
-            )}
             <button
               type="button"
               className="btn-secondary-compact"
               onClick={onClose}
-              disabled={Boolean(generatingMap) || generatingJson}
+              disabled={Boolean(generatingJpgHazard) || generatingJson || savingResult}
             >
               Tutup
             </button>
           </div>
         </div>
 
-        {/* In-Modal JSON Preview Dialog */}
-        {jsonPreviewOpen && jsonResult && (
+        {/* Separate JSON Preview & Download Dialog */}
+        {jsonPreviewOpen && jsonResult?.geojson && (
           <div className="json-preview-overlay" onClick={() => setJsonPreviewOpen(false)}>
             <div className="json-preview-modal" onClick={(e) => e.stopPropagation()}>
               <div className="json-preview-header">
                 <div className="flex-align gap-2">
                   <FileCode size={18} className="text-forest" />
                   <div>
-                    <h4 className="json-preview-title">Pratinjau Data JSON Peringatan Dini (Level Kecamatan)</h4>
+                    <h4 className="json-preview-title">
+                      Output JSON {jsonResult.hazard_type} ({jsonResult.total_kecamatan || 80} Kecamatan)
+                    </h4>
                     <span className="json-preview-subtitle">
-                      ID: <strong className="font-mono">{jsonResult.publication_id}</strong> &bull; Lingkup: <strong>59 Kecamatan &bull; 7 Kabupaten/Kota</strong>
+                      Periode: <strong>{jsonResult.period_label}</strong> ({jsonResult.period_id})
+                      {jsonResult.pdcht_resolution_mode ? ` • Resolusi: ${jsonResult.pdcht_resolution_mode}` : ''}
+                      {' • Sumber: '}
+                      <strong>
+                        {jsonResult.is_final
+                          ? `Hasil FINAL Tersimpan (${jsonResult.decision_source})`
+                          : 'Preview Evaluasi Aktif (Belum Final)'}
+                      </strong>
                     </span>
                   </div>
                 </div>
-
-                <div className="flex-align gap-2">
-                  <span className="badge-validation-valid">
-                    <CheckCircle2 size={13} />
-                    <span>59 Kecamatan Terstruktur</span>
-                  </span>
-                  <button
-                    type="button"
-                    className="btn-close-compact"
-                    onClick={() => setJsonPreviewOpen(false)}
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="btn-close-compact"
+                  onClick={() => setJsonPreviewOpen(false)}
+                >
+                  <X size={16} />
+                </button>
               </div>
-
-              {/* JSON Summary Metrics (reading standardized overall_status, overall_region_status, data_coverage & publication.status) */}
-              <div className="json-summary-strip">
-                <div className="summary-pill">
-                  <span className="pill-label">Status Publikasi</span>
-                  <span className="pill-val font-mono text-xs">
-                    {jsonResult.payload?.publication?.status || 'Aktif'} (Rev {jsonResult.payload?.publication?.revision || 1})
-                  </span>
-                </div>
-                <div className="summary-pill">
-                  <span className="pill-label">Kecamatan</span>
-                  <span className="pill-val">{jsonResult.payload?.kecamatan?.length || 59}</span>
-                </div>
-                <div className="summary-pill">
-                  <span className="pill-label">WASPADA</span>
-                  <span className="pill-val text-amber">
-                    {jsonResult.payload?.kecamatan?.filter((k) => (k.overall_status || k.final_decision?.level) === 'WASPADA').length || 0}
-                  </span>
-                </div>
-                <div className="summary-pill">
-                  <span className="pill-label">SIAGA</span>
-                  <span className="pill-val text-orange-600">
-                    {jsonResult.payload?.kecamatan?.filter((k) => (k.overall_status || k.final_decision?.level) === 'SIAGA').length || 0}
-                  </span>
-                </div>
-                <div className="summary-pill">
-                  <span className="pill-label">AWAS</span>
-                  <span className="pill-val text-red-600">
-                    {jsonResult.payload?.kecamatan?.filter((k) => (k.overall_status || k.final_decision?.level) === 'AWAS').length || 0}
-                  </span>
-                </div>
-                <div className="summary-pill">
-                  <span className="pill-label">AMAN</span>
-                  <span className="pill-val text-emerald">
-                    {jsonResult.payload?.kecamatan?.filter((k) => (k.overall_status || k.final_decision?.level) === 'AMAN').length || 0}
-                  </span>
-                </div>
-                <div className="summary-pill">
-                  <span className="pill-label">DATA KURANG</span>
-                  <span className="pill-val text-slate-600">
-                    {jsonResult.payload?.kecamatan?.filter((k) => (k.overall_status || k.final_decision?.level) === 'INSUFFICIENT_DATA').length || 0}
-                  </span>
-                </div>
-              </div>
-
-              {/* Formatted JSON Code Viewer */}
               <div className="json-code-viewport">
                 <pre className="json-code-block font-mono text-xs">
-                  {JSON.stringify(jsonResult.payload, null, 2)}
+                  {JSON.stringify(jsonResult.geojson, null, 2)}
                 </pre>
               </div>
-
-              {/* Footer Actions */}
               <div className="json-preview-footer">
                 <div className="flex-align gap-2">
+                  <button type="button" className="btn-json-action" onClick={handleCopyJson}>
+                    {copiedJson ? <Check size={13} className="text-emerald" /> : <Copy size={13} />}
+                    <span>{copiedJson ? 'Disalin' : 'Salin JSON'}</span>
+                  </button>
                   <button
                     type="button"
-                    className="btn-json-action"
-                    onClick={handleCopyJson}
-                  >
-                    {copiedJson ? <Check size={13} className="text-emerald" /> : <Copy size={13} />}
-                    <span>{copiedJson ? 'Disalin ke Clipboard' : 'Salin JSON'}</span>
-                  </button>
-                  <a
-                    href={`${API_BASE_URL}${jsonResult.json_url || `/api/v1/maps/download/${jsonResult.download_filename}`}`}
-                    download={jsonResult.download_filename}
+                    onClick={() => triggerJsonObjectDownload(jsonResult.geojson, jsonResult.filename)}
                     className="btn-json-action"
                   >
                     <Download size={13} />
-                    <span>Unduh File JSON ({jsonResult.download_filename})</span>
-                  </a>
-                </div>
-
-                <div className="flex-align gap-2">
-                  <button
-                    type="button"
-                    className="btn-secondary-compact"
-                    onClick={() => setJsonPreviewOpen(false)}
-                  >
-                    Tutup Pratinjau
+                    <span>Unduh JSON ({jsonResult.filename})</span>
                   </button>
                 </div>
+                <button type="button" className="btn-secondary-compact" onClick={() => setJsonPreviewOpen(false)}>
+                  Tutup
+                </button>
               </div>
             </div>
           </div>

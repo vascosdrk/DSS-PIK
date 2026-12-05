@@ -18,6 +18,7 @@ WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    fonts-dejavu-core \
     libexpat1 \
     libfreetype6 \
     libpng16-16 \
@@ -32,12 +33,13 @@ RUN groupadd --gid 1000 dsspik \
 
 COPY backend/ ./backend/
 COPY config/ ./config/
+COPY docs/schemas/ ./docs/schemas/
 COPY SPEI/src/ ./SPEI/src/
 COPY pipeline/ ./pipeline/
 COPY scripts/ ./scripts/
 COPY pytest.ini ./
 
-RUN mkdir -p /app/data/raw /app/data/reference /app/data/processed /app/data/operational/maps /app/data/historical /app/data/output /app/logs/runtime /app/outputs /app/reports \
+RUN mkdir -p /app/data/raw /app/data/reference/boundaries /app/data/reference/stations /app/data/processed /app/data/operational/maps/archive /app/data/operational/maps/staging /app/data/historical /app/data/output /app/logs/runtime /app/outputs /app/reports \
     && chown -R dsspik:dsspik /app
 
 USER dsspik

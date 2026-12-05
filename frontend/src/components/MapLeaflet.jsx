@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import L from 'leaflet';
-import { Maximize2, Layers } from 'lucide-react';
+import { Maximize2, MapPin, Map as MapIcon, Loader2, AlertCircle } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 
 function normalizeWarningLevel(raw) {
@@ -12,23 +12,58 @@ function normalizeWarningLevel(raw) {
   return 'NORMAL';
 }
 
+const EMPTY_SAVED_MAP_MESSAGE = 'Belum ada peta peringatan dini yang disimpan untuk periode ini.';
+
 export default function MapLeaflet({
   stations = [],
   selectedStation,
   onSelectStation,
   active = true,
   focusTrigger = 0,
-  activeHazard = 'PDKM', // 'PDKM' | 'PDCHT'
-  onSelectHazard,
+  activeHazard = 'PDKM', // Drives station marker status coloring in Titik Pos Hujan mode
   periodId = null,
-  pdchtResolution = 'GABUNGAN',
+  periodLabel = null,
+  pdchtResolution = 'DASARIAN',
+  savedMapRefreshKey = 0,
+  // Controlled shared state for synchronized left map + right Daftar Status Kecamatan panel
+  mapViewMode: controlledMapViewMode,
+  onChangeMapViewMode,
+  historicalData: controlledHistoricalData,
+  historicalLoading: controlledHistoricalLoading,
+  historicalError: controlledHistoricalError,
+  selectedSavedHazard: controlledSelectedSavedHazard,
+  onSelectSavedHazard,
+  selectedHistoricalKecId = null,
+  historicalFocusNonce = 0,
+  onSelectHistoricalKecamatan,
 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersLayerRef = useRef(null);
 
-  // Vector Boundary & ZOM Layer State
-  const [showKabkot, setShowKabkot] = useState(true);
+  const isControlledHistorical = typeof onChangeMapViewMode === 'function';
+
+  // Internal fallback state (used only if component is rendered standalone without App.jsx controller)
+  const [internalMapViewMode, setInternalMapViewMode] = useState('stations');
+  const [internalHistoricalData, setInternalHistoricalData] = useState(null);
+  const [internalHistoricalLoading, setInternalHistoricalLoading] = useState(false);
+  const [internalHistoricalError, setInternalHistoricalError] = useState(null);
+  const [internalSelectedSavedHazard, setInternalSelectedSavedHazard] = useState(null);
+  const historicalSeqRef = useRef(0);
+  const historicalAbortRef = useRef(null);
+
+  const mapViewMode = isControlledHistorical ? (controlledMapViewMode || 'stations') : internalMapViewMode;
+  const setMapViewMode = isControlledHistorical ? onChangeMapViewMode : setInternalMapViewMode;
+  const historicalData = isControlledHistorical ? controlledHistoricalData : internalHistoricalData;
+  const historicalLoading = isControlledHistorical ? Boolean(controlledHistoricalLoading) : internalHistoricalLoading;
+  const historicalError = isControlledHistorical ? controlledHistoricalError : internalHistoricalError;
+  const selectedSavedHazard = isControlledHistorical ? controlledSelectedSavedHazard : internalSelectedSavedHazard;
+  const setSelectedSavedHazard = isControlledHistorical
+    ? (val) => onSelectSavedHazard && onSelectSavedHazard(val)
+    : setInternalSelectedSavedHazard;
+
+  // Vector Boundary & ZOM Layer State (used in Titik Pos Hujan mode)
+  const [showKabkot, setShowKabkot] = useState(false);
   const [showKecamatan, setShowKecamatan] = useState(false);
   const [showZom, setShowZom] = useState(false);
   const [decisionPayload, setDecisionPayload] = useState(null);
@@ -36,10 +71,94 @@ export default function MapLeaflet({
   const kabkotLayerRef = useRef(null);
   const kecamatanLayerRef = useRef(null);
   const zomLayerRef = useRef(null);
+  const historicalWarningLayerRef = useRef(null);
+  const historicalLayerByIdRef = useRef({});
+  const highlightTimerRef = useRef(null);
   const geoCacheRef = useRef({});
 
-  // Fetch standardized decision-based JSON for WebGIS Kab/Kota & Kecamatan layers
+  // Clear old historical map layer whenever periodId changes (and reset internal state if uncontrolled)
   useEffect(() => {
+    if (!isControlledHistorical) {
+      if (historicalAbortRef.current) {
+        historicalAbortRef.current.abort();
+        historicalAbortRef.current = null;
+      }
+      historicalSeqRef.current += 1;
+      setInternalMapViewMode('stations');
+      setInternalHistoricalData(null);
+      setInternalHistoricalError(null);
+      setInternalHistoricalLoading(false);
+      setInternalSelectedSavedHazard(null);
+    }
+
+    const map = mapInstanceRef.current;
+    if (map && historicalWarningLayerRef.current && map.hasLayer(historicalWarningLayerRef.current)) {
+      map.removeLayer(historicalWarningLayerRef.current);
+      historicalWarningLayerRef.current = null;
+    }
+    historicalLayerByIdRef.current = {};
+  }, [periodId, isControlledHistorical]);
+
+  // Standalone fallback fetch when uncontrolled
+  const loadHistoricalWarningMaps = useCallback(async (targetPeriodId) => {
+    if (isControlledHistorical) return;
+    if (!targetPeriodId) {
+      setInternalHistoricalData(null);
+      setInternalSelectedSavedHazard(null);
+      return;
+    }
+    if (historicalAbortRef.current) {
+      historicalAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    historicalAbortRef.current = controller;
+    const reqSeq = ++historicalSeqRef.current;
+
+    setInternalHistoricalLoading(true);
+    setInternalHistoricalError(null);
+    setInternalHistoricalData(null);
+    setInternalSelectedSavedHazard(null);
+
+    try {
+      const res = await authFetch(API_ENDPOINTS.GENERATOR_OUTPUT_HISTORICAL_MAP(targetPeriodId), {
+        signal: controller.signal,
+      });
+      if (reqSeq !== historicalSeqRef.current) return;
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.detail || `Gagal memuat peta tersimpan (HTTP ${res.status})`);
+      }
+      const data = await res.json();
+      if (reqSeq !== historicalSeqRef.current) return;
+      if (data.period_id && String(data.period_id) !== String(targetPeriodId)) return;
+
+      setInternalHistoricalData(data);
+      const avail = Array.isArray(data.available_hazards) ? data.available_hazards : [];
+      if (avail.length > 0) {
+        setInternalSelectedSavedHazard((prev) => (prev && avail.includes(prev) ? prev : avail[0]));
+      } else {
+        setInternalSelectedSavedHazard(null);
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      if (reqSeq !== historicalSeqRef.current) return;
+      setInternalHistoricalError(err.message || 'Gagal memuat peta peringatan dini tersimpan.');
+    } finally {
+      if (reqSeq === historicalSeqRef.current) {
+        setInternalHistoricalLoading(false);
+      }
+    }
+  }, [isControlledHistorical]);
+
+  useEffect(() => {
+    if (!isControlledHistorical && mapViewMode === 'warning_map' && periodId) {
+      loadHistoricalWarningMaps(periodId);
+    }
+  }, [isControlledHistorical, mapViewMode, periodId, savedMapRefreshKey, loadHistoricalWarningMaps]);
+
+  // Fetch standardized decision JSON only when optional Kab/Kota or Kecamatan overlays are toggled in Titik Pos Hujan mode
+  useEffect(() => {
+    if (mapViewMode !== 'stations' || (!showKabkot && !showKecamatan)) return;
     let isMounted = true;
     const loadDecisionJson = async () => {
       try {
@@ -48,7 +167,7 @@ export default function MapLeaflet({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             period_id: periodId || null,
-            pdcht_resolution: pdchtResolution || 'GABUNGAN',
+            pdcht_resolution: pdchtResolution || 'DASARIAN',
           }),
         });
         if (res.ok) {
@@ -58,14 +177,14 @@ export default function MapLeaflet({
           }
         }
       } catch (err) {
-        console.warn('Gagal memuat JSON keputusan standar untuk layer WebGIS:', err);
+        console.warn('Gagal memuat JSON keputusan standar untuk layer overlay:', err);
       }
     };
     loadDecisionJson();
     return () => {
       isMounted = false;
     };
-  }, [periodId, pdchtResolution]);
+  }, [mapViewMode, showKabkot, showKecamatan, periodId, pdchtResolution]);
 
   const regionDecisionByKey = useMemo(() => {
     const map = {};
@@ -109,10 +228,10 @@ export default function MapLeaflet({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Precise Bounding Box of Kepulauan Riau (Lingga to Natuna, Karimun to Serasan)
+  // Precise Bounding Box of Kepulauan Riau
   const KEPRI_BOUNDS = [
-    [-0.65, 103.20], // Southernmost Lingga/Singkep with padding
-    [4.85, 109.15],  // Northernmost Natuna with balanced ocean margin
+    [-0.65, 103.20],
+    [4.85, 109.15],
   ];
 
   // Initialize Leaflet Map once
@@ -126,20 +245,15 @@ export default function MapLeaflet({
       zoomControl: false,
     });
 
-    // Fit exact Kepri bounds preventing Lingga cutoff and excessive north ocean void
     map.fitBounds(KEPRI_BOUNDS, { padding: [20, 20] });
-
-    // Add Zoom Control at top right
     L.control.zoom({ position: 'topright' }).addTo(map);
 
-    // Standard OpenStreetMap tiles
     const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | DSS-PIK BMKG Kepri',
     });
     osmLayer.addTo(map);
 
-    // LayerGroup for markers
     const markersLayer = L.layerGroup().addTo(map);
     markersLayerRef.current = markersLayer;
     mapInstanceRef.current = map;
@@ -150,7 +264,157 @@ export default function MapLeaflet({
     };
   }, []);
 
-  // Handle Batas Kabupaten / Kota Layer (Default Active) — enriched with standardized regions[] decision JSON
+  // Render SAVED HISTORICAL FINAL WARNING MAP (Polygon-Fill-Only, 80 official GDB kecamatan, NO recalculation)
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+    if (historicalWarningLayerRef.current && map.hasLayer(historicalWarningLayerRef.current)) {
+      map.removeLayer(historicalWarningLayerRef.current);
+      historicalWarningLayerRef.current = null;
+    }
+    historicalLayerByIdRef.current = {};
+
+    if (mapViewMode !== 'warning_map' || !selectedSavedHazard || !historicalData?.maps?.[selectedSavedHazard]) {
+      return;
+    }
+
+    const savedEntry = historicalData.maps[selectedSavedHazard];
+    const geojson = savedEntry?.geojson;
+    if (!geojson || !Array.isArray(geojson.features)) return;
+
+    const layerMap = {};
+    const layer = L.geoJSON(geojson, {
+      style: (feature) => {
+        const props = feature.properties || {};
+        // Strictly polygon-fill-only (no stroke, weight 0, no duplicate boundary overlay)
+        return {
+          stroke: false,
+          weight: 0,
+          fill: true,
+          fillColor: props.fillColor || '#94A3B8',
+          fillOpacity: props.fillOpacity ?? 0.58,
+        };
+      },
+      onEachFeature: (feature, l) => {
+        const p = feature.properties || {};
+        const kid = p.kecamatan_id || '';
+        const kecName = p.kecamatan_name || kid || 'Kecamatan';
+        const kabName = p.kabkot || p.region_name || '';
+        const lvl = p.warning_level || 'INSUFFICIENT_DATA';
+        const lvlLabel = lvl === 'INSUFFICIENT_DATA' ? 'Data Tidak Cukup' : lvl;
+        const hz = p.hazard_type || selectedSavedHazard;
+        const ver = p.version_number || 1;
+        const savedBy = p.saved_by || '-';
+        const savedAt = p.saved_at || '-';
+        const reasonHtml = p.override_reason
+          ? `<div><strong>Catatan Forecaster:</strong> ${p.override_reason}</div>`
+          : '';
+
+        if (kid) {
+          layerMap[kid] = l;
+        }
+
+        l.bindTooltip(
+          `<strong>Kec. ${kecName}</strong> (${kabName}) &bull; ${hz}: <strong>${lvlLabel}</strong>`,
+          { sticky: true }
+        );
+        l.bindPopup(
+          `<div style="font-size:12px;line-height:1.45;color:#1e293b;">
+            <div style="font-weight:700;font-size:13px;border-bottom:1px solid #cbd5e1;padding-bottom:3px;margin-bottom:5px;">
+              Kec. ${kecName} &bull; ${kabName}
+            </div>
+            <div><strong>Peta Final (${hz}):</strong> ${lvlLabel}</div>
+            <div><strong>Versi Tersimpan:</strong> FINAL v${ver}</div>
+            <div><strong>Forecaster:</strong> ${savedBy}</div>
+            <div><strong>Waktu Simpan:</strong> ${savedAt} WIB</div>
+            ${reasonHtml}
+          </div>`,
+          { maxWidth: 280 }
+        );
+        l.on('click', () => {
+          if (onSelectHistoricalKecamatan && kid) {
+            onSelectHistoricalKecamatan(kid, false);
+          }
+        });
+      },
+    });
+
+    historicalWarningLayerRef.current = layer;
+    historicalLayerByIdRef.current = layerMap;
+    layer.addTo(map);
+  }, [mapViewMode, historicalData, selectedSavedHazard, onSelectHistoricalKecamatan]);
+
+  // Bidirectional focus & temporary highlight when user clicks a kecamatan in Daftar Status Kecamatan
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || mapViewMode !== 'warning_map' || !selectedHistoricalKecId || historicalFocusNonce <= 0) {
+      return;
+    }
+    const targetLayer = historicalLayerByIdRef.current[selectedHistoricalKecId];
+    if (!targetLayer) return;
+
+    try {
+      const bounds = targetLayer.getBounds();
+      if (bounds && bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 11, animate: true });
+      }
+      // Reset any previous styles to strict polygon-fill-only first
+      if (historicalWarningLayerRef.current) {
+        historicalWarningLayerRef.current.eachLayer((lyr) => {
+          const p = lyr.feature?.properties || {};
+          lyr.setStyle({
+            stroke: false,
+            weight: 0,
+            fill: true,
+            fillColor: p.fillColor || '#94A3B8',
+            fillOpacity: p.fillOpacity ?? 0.58,
+          });
+        });
+      }
+      // Temporary highlight on focused kecamatan polygon + open popup
+      const props = targetLayer.feature?.properties || {};
+      targetLayer.setStyle({
+        stroke: true,
+        color: '#0f172a',
+        weight: 3,
+        fill: true,
+        fillColor: props.fillColor || '#94A3B8',
+        fillOpacity: 0.78,
+      });
+      if (typeof targetLayer.bringToFront === 'function') {
+        targetLayer.bringToFront();
+      }
+      if (bounds && bounds.isValid()) {
+        targetLayer.openPopup(bounds.getCenter());
+      } else {
+        targetLayer.openPopup();
+      }
+
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = setTimeout(() => {
+        try {
+          targetLayer.setStyle({
+            stroke: false,
+            weight: 0,
+            fill: true,
+            fillColor: props.fillColor || '#94A3B8',
+            fillOpacity: props.fillOpacity ?? 0.58,
+          });
+        } catch {
+          // Layer may have been removed on period change
+        }
+      }, 2600);
+    } catch (err) {
+      console.warn('Gagal memfokuskan kecamatan pada peta:', err);
+    }
+  }, [mapViewMode, selectedHistoricalKecId, historicalFocusNonce]);
+
+  // Handle Batas Kabupaten / Kota Layer (only in Titik Pos Hujan mode)
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -160,7 +424,7 @@ export default function MapLeaflet({
       kabkotLayerRef.current = null;
     }
 
-    if (showKabkot) {
+    if (mapViewMode === 'stations' && showKabkot) {
       const fetchKabkot = async () => {
         try {
           let data = geoCacheRef.current['kabkot'];
@@ -204,7 +468,6 @@ export default function MapLeaflet({
                       <div><strong>PDKM:</strong> ${pdkmFin} (Rek: ${regDec.hazard_assessments?.PDKM?.recommended_level || '—'})</div>
                       <div><strong>PDCHT:</strong> ${pdchtFin} (Rek: ${regDec.hazard_assessments?.PDCHT?.recommended_level || '—'})</div>
                       <div><strong>Cakupan Data:</strong> ${regDec.data_coverage?.valid_stations ?? 0}/${regDec.data_coverage?.total_stations ?? 0} pos (${covPct}%)</div>
-                      <div><strong>Sumber Keputusan:</strong> ${regDec.operator_decision?.decision_source || 'DSS_RECOMMENDATION'}</div>
                     </div>`,
                     { maxWidth: 280 }
                   );
@@ -222,9 +485,9 @@ export default function MapLeaflet({
       };
       fetchKabkot();
     }
-  }, [showKabkot, regionDecisionByKey]);
+  }, [mapViewMode, showKabkot, regionDecisionByKey]);
 
-  // Handle Batas Kecamatan Layer — enriched with standardized kecamatan[] decision JSON
+  // Handle Batas Kecamatan Layer (optional overlay in Titik Pos Hujan mode)
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -234,7 +497,7 @@ export default function MapLeaflet({
       kecamatanLayerRef.current = null;
     }
 
-    if (showKecamatan) {
+    if (mapViewMode === 'stations' && showKecamatan) {
       const fetchKec = async () => {
         try {
           let data = geoCacheRef.current['kecamatan'];
@@ -250,46 +513,32 @@ export default function MapLeaflet({
               style: (feature) => {
                 const kab = String(feature.properties?.KABKOT || '').trim().toUpperCase();
                 const kec = String(feature.properties?.KECAMATAN || '').trim().toUpperCase();
-                const kid = `${kab}_${kec}`.replace(/\s+/g, '_');
+                const kid = feature.properties?.kecamatan_id || `${kab}_${kec}`.replace(/\s+/g, '_');
                 const kDec = kecamatanDecisionById[kid];
-                const st = kDec?.overall_status || 'AMAN';
+                const st = activeHazard === 'PDCHT'
+                  ? (kDec?.hazard_assessments?.PDCHT?.final_level || kDec?.overall_status || 'AMAN')
+                  : (kDec?.hazard_assessments?.PDKM?.final_level || kDec?.overall_status || 'AMAN');
                 const fillColor = st === 'AWAS' ? '#ef4444' : st === 'SIAGA' ? '#f97316' : st === 'WASPADA' ? '#eab308' : st === 'INSUFFICIENT_DATA' ? '#94a3b8' : '#22c55e';
                 return {
-                  color: '#475569',
-                  weight: 1,
-                  dashArray: '3, 4',
+                  stroke: false,
+                  weight: 0,
+                  fill: true,
                   fillColor,
-                  fillOpacity: kDec ? 0.16 : 0,
-                  opacity: 0.7,
+                  fillOpacity: kDec ? 0.42 : 0.08,
                 };
               },
               onEachFeature: (feature, l) => {
                 const kec = feature.properties?.KECAMATAN || 'Kecamatan';
                 const kabRaw = feature.properties?.KABKOT || '';
                 const kabLabel = feature.properties?.region_name || kabRaw;
-                const kid = `${String(kabRaw).trim().toUpperCase()}_${String(kec).trim().toUpperCase()}`.replace(/\s+/g, '_');
+                const kid = feature.properties?.kecamatan_id || `${String(kabRaw).trim().toUpperCase()}_${String(kec).trim().toUpperCase()}`.replace(/\s+/g, '_');
                 const kDec = kecamatanDecisionById[kid];
 
                 if (kDec) {
                   const ov = kDec.overall_status || kDec.final_decision?.level || 'AMAN';
-                  const pdkmFin = kDec.hazard_assessments?.PDKM?.final_level || 'AMAN';
-                  const pdchtFin = kDec.hazard_assessments?.PDCHT?.final_level || 'AMAN';
                   l.bindTooltip(
                     `<strong>Kec. ${kDec.kecamatan_name}</strong> (${kDec.kabkot}) &bull; <strong>${ov}</strong>`,
                     { sticky: true }
-                  );
-                  l.bindPopup(
-                    `<div style="font-size:12px;line-height:1.45;color:#1e293b;">
-                      <div style="font-weight:700;font-size:13px;border-bottom:1px solid #cbd5e1;padding-bottom:3px;margin-bottom:5px;">
-                        Kec. ${kDec.kecamatan_name} &bull; ${kDec.kabkot}
-                      </div>
-                      <div><strong>Status Akhir:</strong> ${ov}</div>
-                      <div><strong>PDKM:</strong> ${pdkmFin} (Rek: ${kDec.recommendations?.PDKM?.level || '—'})</div>
-                      <div><strong>PDCHT:</strong> ${pdchtFin} (Rek: ${kDec.recommendations?.PDCHT?.level || '—'})</div>
-                      <div><strong>Pos Terkait:</strong> ${kDec.stations_count} pos ${kDec.inherited_from_parent ? '(Mewarisi Kab/Kota)' : ''}</div>
-                      <div><strong>Keputusan:</strong> ${kDec.final_decision?.is_override ? 'Override Operator' : 'Rekomendasi DSS'} (${kDec.final_decision?.operator || 'DSS-PIK'})</div>
-                    </div>`,
-                    { maxWidth: 280 }
                   );
                 } else {
                   l.bindTooltip(`Kec. ${kec} (${kabLabel})`, { sticky: true });
@@ -300,19 +549,19 @@ export default function MapLeaflet({
             layer.addTo(mapInstanceRef.current);
           }
         } catch (err) {
-          console.warn('Gagal memuat layer batas kecamatan:', err);
+          console.warn('Gagal memuat layer kecamatan:', err);
         }
       };
       fetchKec();
     }
-  }, [showKecamatan, kecamatanDecisionById]);
+  }, [mapViewMode, showKecamatan, kecamatanDecisionById, activeHazard]);
 
-  // Handle Zona Musim (ZOM) Layer
+  // Handle Zona Musim (ZOM) Layer (only in Titik Pos Hujan mode)
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
-    if (showZom) {
+    if (mapViewMode === 'stations' && showZom) {
       if (zomLayerRef.current) {
         if (!map.hasLayer(zomLayerRef.current)) {
           zomLayerRef.current.addTo(map);
@@ -358,32 +607,7 @@ export default function MapLeaflet({
                   const zomCode = p.NO_ZOM || 'ZOM';
                   const zomType = p.ZOM || '';
                   const stats = zomStatsMap[zomCode];
-
                   l.bindTooltip(`<strong>${zomCode}</strong> (${zomType}) &bull; ${stats ? `${stats.station_count} pos` : ''}`, { sticky: true });
-
-                  let stnListHtml = '';
-                  if (stats && stats.stations && stats.stations.length > 0) {
-                    const stnPreview = stats.stations.slice(0, 4).map((s) => `${s.station_name} (${s.hth_days != null ? `${s.hth_days} hr` : '—'})`).join(', ');
-                    stnListHtml = `
-                      <div style="margin-top: 4px; padding-top: 4px; border-top: 1px dashed #ddd6fe; font-size: 11px;">
-                        <strong>Pos Terpetakan (${stats.station_count}):</strong> ${stnPreview}${stats.stations.length > 4 ? ` (+${stats.stations.length - 4} pos)` : ''}
-                      </div>
-                      ${stats.hth_statistics?.avg_hth != null ? `<div style="font-size: 11px; color: #475569;">Rata-rata HTH: <strong>${stats.hth_statistics.avg_hth} hari</strong> (Maks: ${stats.hth_statistics.max_hth} hari)</div>` : ''}
-                    `;
-                  }
-
-                  const popupHtml = `
-                    <div style="font-family: inherit; font-size: 12px; line-height: 1.4; color: #1e293b; padding: 2px;">
-                      <div style="font-weight: 700; font-size: 13px; color: #6b21a8; border-bottom: 1px solid #e9d5ff; padding-bottom: 3px; margin-bottom: 5px;">
-                        ${zomCode} &bull; ${zomType}
-                      </div>
-                      <div style="margin-bottom: 2px;"><strong>Awal Musim Hujan (AMH):</strong> ${p.AMH || '—'} (Puncak: ${p.PUNCAK_MH || '—'})</div>
-                      <div style="margin-bottom: 2px;"><strong>Awal Musim Kemarau (AMK):</strong> ${p.AMK || '—'} (Puncak: ${p.PUNCAK_MK || '—'})</div>
-                      <div><strong>Sifat MH:</strong> ${p.SIFAT_MH || '—'} &bull; <strong>Sifat MK:</strong> ${p.SIFAT_MK || '—'}</div>
-                      ${stnListHtml}
-                    </div>
-                  `;
-                  l.bindPopup(popupHtml, { maxWidth: 300 });
                 },
               });
               zomLayerRef.current = layer;
@@ -400,15 +624,18 @@ export default function MapLeaflet({
         map.removeLayer(zomLayerRef.current);
       }
     }
-  }, [showZom]);
+  }, [mapViewMode, showZom]);
 
-  // Update Markers when stations or selectedStation change
+  // Update Station Markers (ONLY visible in Titik Pos Hujan mode — hidden in Peta Peringatan Dini mode)
   useEffect(() => {
     const map = mapInstanceRef.current;
     const markersLayer = markersLayerRef.current;
     if (!map || !markersLayer) return;
 
     markersLayer.clearLayers();
+    if (mapViewMode !== 'stations') {
+      return;
+    }
 
     const bounds = [];
 
@@ -419,22 +646,17 @@ export default function MapLeaflet({
       bounds.push([lat, lng]);
 
       const isSelected = selectedStation && selectedStation.station_id === station.station_id;
-      const isArg = station.is_arg || ['21010603B', '21010802B', '21020402B', '21040101B', '21710501B'].includes(station.station_id);
-      
-      const rawStatus = activeHazard === 'PDCHT' 
-        ? (station.pdcht_status || 'NORMAL') 
+      const rawStatus = activeHazard === 'PDCHT'
+        ? (station.pdcht_status || 'NORMAL')
         : (station.pdkm_status || 'NORMAL');
-        
+
       const isIncomplete = rawStatus === 'INCOMPLETE' || rawStatus === 'INSUFFICIENT_DATA';
       const level = normalizeWarningLevel(rawStatus);
 
-      // Custom DivIcon based on Warning Level & Evaluation Completeness
       let iconHtml = '';
       let iconSize = [18, 18];
       let iconAnchor = [9, 9];
       let zIndex = 100;
-
-      const argTagHtml = '';
 
       if (level === 'AWAS') {
         iconSize = [32, 32];
@@ -444,7 +666,6 @@ export default function MapLeaflet({
           <div class="custom-marker awas-marker ${isSelected ? 'selected' : ''}" title="${station.station_name} (AWAS)">
             <div class="pulse-ring awas-ring"></div>
             <div class="marker-core awas-core">!</div>
-            ${argTagHtml}
           </div>
         `;
       } else if (level === 'SIAGA') {
@@ -455,7 +676,6 @@ export default function MapLeaflet({
           <div class="custom-marker siaga-marker ${isSelected ? 'selected' : ''}" title="${station.station_name} (SIAGA)">
             <div class="pulse-ring siaga-ring"></div>
             <div class="marker-core siaga-core">▲</div>
-            ${argTagHtml}
           </div>
         `;
       } else if (level === 'WASPADA') {
@@ -466,29 +686,24 @@ export default function MapLeaflet({
           <div class="custom-marker waspada-marker ${isSelected ? 'selected' : ''}" title="${station.station_name} (WASPADA)">
             <div class="pulse-ring waspada-ring"></div>
             <div class="marker-core waspada-core">!</div>
-            ${argTagHtml}
           </div>
         `;
       } else if (isIncomplete) {
-        // INCOMPLETE / PARSIAL: Neutral styling
         iconSize = [22, 22];
         iconAnchor = [11, 11];
         zIndex = 60;
         iconHtml = `
           <div class="custom-marker incomplete-marker ${isSelected ? 'selected' : ''}" title="${station.station_name} (Evaluasi Tidak Lengkap)">
             <div class="marker-core incomplete-core">?</div>
-            ${argTagHtml}
           </div>
         `;
       } else {
-        // NORMAL / AMAN
         iconSize = [18, 18];
         iconAnchor = [9, 9];
         zIndex = 100;
         iconHtml = `
           <div class="custom-marker normal-marker ${isSelected ? 'selected' : ''}" title="${station.station_name} (NORMAL / AMAN)">
             <div class="marker-core normal-core"></div>
-            ${argTagHtml}
           </div>
         `;
       }
@@ -496,8 +711,8 @@ export default function MapLeaflet({
       const customIcon = L.divIcon({
         html: iconHtml,
         className: 'dsspik-leaflet-div-icon',
-        iconSize: iconSize,
-        iconAnchor: iconAnchor,
+        iconSize,
+        iconAnchor,
         popupAnchor: [0, -iconAnchor[1] - 4],
       });
 
@@ -507,10 +722,8 @@ export default function MapLeaflet({
         zIndexOffset: zIndex + (isSelected ? 500 : 0),
       });
 
-      // Build popup content
       const displayStatus = isIncomplete ? 'TIDAK LENGKAP' : level;
       const badgeClass = isIncomplete ? 'popup-badge level-incomplete' : `popup-badge level-${level.toLowerCase()}`;
-      const popupArgBadge = '';
 
       const popupContent = document.createElement('div');
       popupContent.className = 'marker-popup-content';
@@ -518,7 +731,6 @@ export default function MapLeaflet({
         <div class="popup-header">
           <div class="popup-header-tags">
             <span class="${badgeClass}">${displayStatus}</span>
-            ${popupArgBadge}
           </div>
           <span class="popup-hazard">${isIncomplete ? 'DATA PARSIAL' : (activeHazard === 'PDCHT' ? 'PDCHT — Curah Hujan Tinggi' : 'PDKM — Kekeringan')}</span>
         </div>
@@ -544,7 +756,6 @@ export default function MapLeaflet({
             <span class="popup-k">HTH Terpantau:</span>
             <span class="popup-v font-mono bold">${station.hth_days_current != null ? `${station.hth_days_current} hari` : '—'}</span>
           </div>
-          
           <div class="popup-row">
             <span class="popup-k">Target:</span>
             <span class="popup-v text-xs">${station.target_period_start || ''} s/d ${station.target_period_end || ''}</span>
@@ -555,7 +766,6 @@ export default function MapLeaflet({
         </button>
       `;
 
-      // Attach button click inside popup
       popupContent.querySelector(`#btn-detail-${station.station_id}`).addEventListener('click', (e) => {
         e.stopPropagation();
         onSelectStation(station);
@@ -574,24 +784,23 @@ export default function MapLeaflet({
       marker.addTo(markersLayer);
     });
 
-    // Auto-fit if there are filtered stations
     if (bounds.length > 0 && stations.length < 57) {
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 10 });
     }
-  }, [stations, selectedStation, onSelectStation, activeHazard]);
+  }, [mapViewMode, stations, selectedStation, onSelectStation, activeHazard]);
 
-  // Center on selected station if it changes
+  // Center on selected station
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !selectedStation) return;
+    if (!map || !selectedStation || mapViewMode !== 'stations') return;
     if (selectedStation.latitude != null && selectedStation.longitude != null) {
       map.flyTo([selectedStation.latitude, selectedStation.longitude], Math.max(map.getZoom(), 9), {
         duration: 1.0,
       });
     }
-  }, [selectedStation]);
+  }, [selectedStation, mapViewMode]);
 
-  // Recenter to full Kepri extent when focusTrigger updates (e.g. clicking "Total Stasiun" KPI card)
+  // Recenter on focusTrigger
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (focusTrigger > 0 && map) {
@@ -602,72 +811,114 @@ export default function MapLeaflet({
   const handleRecenter = () => {
     const map = mapInstanceRef.current;
     if (!map) return;
-    // Bounding box of all 57 Kepri stations (Lingga to Natuna, Karimun to Serasan)
     map.fitBounds(KEPRI_BOUNDS, { padding: [20, 20], animate: true, duration: 0.8 });
   };
+
+  const availableSavedHazards = historicalData?.available_hazards || [];
+  const activeSavedMeta = selectedSavedHazard
+    ? historicalData?.maps?.[selectedSavedHazard]?.snapshot
+    : null;
 
   return (
     <div className="map-wrapper">
       <div ref={mapContainerRef} className="leaflet-map-element" id="dsspik-map" />
 
-      {/* Map Control Overlay */}
+      {/* Top Map Control Overlay */}
       <div className="map-floating-controls">
-        {/* Dual Hazard Mode Switcher */}
+        {/* Primary 2-Mode Switcher: Titik Pos Hujan | Peta Peringatan Dini */}
         <div className="map-hazard-mode-selector bg-white/95 backdrop-blur-xs p-1 rounded-lg border border-slate-300 shadow-md flex items-center space-x-1">
           <button
             type="button"
             className={`px-2.5 py-1 rounded text-xs font-bold transition flex items-center space-x-1.5 ${
-              activeHazard === 'PDKM'
-                ? 'bg-amber-600 text-white shadow-xs'
+              mapViewMode === 'stations'
+                ? 'bg-emerald-700 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
-            onClick={() => onSelectHazard && onSelectHazard('PDKM')}
-            title="Tampilkan peta layer PDKM (Kekeringan Meteorologis)"
+            onClick={() => setMapViewMode('stations')}
+            title="Tampilkan titik lokasi pos pengamatan hujan dan status masing-masing pos"
           >
-            <span>☀️ PDKM</span>
+            <MapPin size={13} />
+            <span>Titik Pos Hujan</span>
           </button>
           <button
             type="button"
             className={`px-2.5 py-1 rounded text-xs font-bold transition flex items-center space-x-1.5 ${
-              activeHazard === 'PDCHT'
-                ? 'bg-blue-600 text-white shadow-xs'
+              mapViewMode === 'warning_map'
+                ? 'bg-slate-800 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
-            onClick={() => onSelectHazard && onSelectHazard('PDCHT')}
-            title="Tampilkan peta layer PDCHT (Curah Hujan Tinggi)"
+            onClick={() => setMapViewMode('warning_map')}
+            title="Tampilkan peta peringatan dini final yang telah disimpan oleh forecaster untuk periode ini"
           >
-            <span>🌧️ PDCHT</span>
+            <MapIcon size={13} />
+            <span>Peta Peringatan Dini</span>
           </button>
         </div>
 
-        <div className="map-layer-toggles">
-          <label className="layer-toggle-label" title="Tampilkan batas administratif Kabupaten/Kota (resmi KEPRI.shp)">
-            <input
-              type="checkbox"
-              checked={showKabkot}
-              onChange={(e) => setShowKabkot(e.target.checked)}
-            />
-            <span>Kab/Kota</span>
-          </label>
-          <label className="layer-toggle-label" title="Tampilkan batas administratif Kecamatan">
-            <input
-              type="checkbox"
-              checked={showKecamatan}
-              onChange={(e) => setShowKecamatan(e.target.checked)}
-            />
-            <span>Kecamatan</span>
-          </label>
-          <label className="layer-toggle-label" title="Tampilkan poligon Zona Musim (ZOM BMKG)">
-            <input
-              type="checkbox"
-              checked={showZom}
-              onChange={(e) => setShowZom(e.target.checked)}
-            />
-            <span>Zona Musim (ZOM)</span>
-          </label>
-        </div>
+        {/* Sub-controls depending on active mode */}
+        {mapViewMode === 'stations' ? (
+          <div className="map-layer-toggles">
+            <label className="layer-toggle-label" title="Tampilkan batas administratif Kabupaten/Kota (turunan resmi BATASWILAYAH_KECAMATAN.gdb)">
+              <input
+                type="checkbox"
+                checked={showKabkot}
+                onChange={(e) => setShowKabkot(e.target.checked)}
+              />
+              <span>Kab/Kota</span>
+            </label>
+            <label className="layer-toggle-label" title="Tampilkan layer Kecamatan">
+              <input
+                type="checkbox"
+                checked={showKecamatan}
+                onChange={(e) => setShowKecamatan(e.target.checked)}
+              />
+              <span>Kecamatan</span>
+            </label>
+            <label className="layer-toggle-label" title="Tampilkan poligon Zona Musim (ZOM BMKG)">
+              <input
+                type="checkbox"
+                checked={showZom}
+                onChange={(e) => setShowZom(e.target.checked)}
+              />
+              <span>Zona Musim (ZOM)</span>
+            </label>
+          </div>
+        ) : (
+          /* Peta Peringatan Dini: Dynamic PDKM / PDCHT selector strictly based on saved FINAL availability */
+          !historicalLoading && availableSavedHazards.length > 0 && (
+            <div className="bg-white/95 backdrop-blur-xs p-1 rounded-lg border border-slate-300 shadow-md flex items-center space-x-1">
+              {availableSavedHazards.includes('PDKM') && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSavedHazard('PDKM')}
+                  className={`px-2.5 py-1 rounded text-xs font-bold transition ${
+                    selectedSavedHazard === 'PDKM'
+                      ? 'bg-amber-600 text-white shadow-xs'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  PDKM
+                </button>
+              )}
+              {availableSavedHazards.includes('PDCHT') && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSavedHazard('PDCHT')}
+                  className={`px-2.5 py-1 rounded text-xs font-bold transition ${
+                    selectedSavedHazard === 'PDCHT'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  PDCHT
+                </button>
+              )}
+            </div>
+          )
+        )}
 
         <button
+          type="button"
           className="btn-map-control"
           onClick={handleRecenter}
           title="Fokuskan kembali ke seluruh wilayah Kepulauan Riau"
@@ -676,6 +927,64 @@ export default function MapLeaflet({
           <span>Fokus Kepri</span>
         </button>
       </div>
+
+      {/* Loading / Error / Empty State Overlay for Peta Peringatan Dini */}
+      {mapViewMode === 'warning_map' && historicalLoading && (
+        <div className="absolute inset-0 z-[500] flex items-center justify-center bg-slate-900/20 backdrop-blur-[1px] pointer-events-none">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg px-4 py-3 flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <Loader2 size={16} className="spin text-emerald-700" />
+            <span>Memuat peta peringatan dini tersimpan...</span>
+          </div>
+        </div>
+      )}
+
+      {mapViewMode === 'warning_map' && !historicalLoading && historicalError && (
+        <div className="absolute inset-0 z-[500] flex items-center justify-center pointer-events-none p-4">
+          <div className="bg-rose-50 border border-rose-300 text-rose-900 rounded-xl shadow-lg px-4 py-3 max-w-sm text-xs flex items-center gap-2 pointer-events-auto">
+            <AlertCircle size={16} className="shrink-0 text-rose-600" />
+            <span>{historicalError}</span>
+          </div>
+        </div>
+      )}
+
+      {mapViewMode === 'warning_map' && !historicalLoading && !historicalError && historicalData && availableSavedHazards.length === 0 && (
+        <div className="absolute inset-0 z-[500] flex items-center justify-center pointer-events-none p-4">
+          <div className="bg-white/95 border border-amber-300 text-slate-800 rounded-xl shadow-lg px-5 py-4 max-w-sm text-center pointer-events-auto">
+            <div className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-amber-100 text-amber-700 mb-2">
+              <MapIcon size={18} />
+            </div>
+            <p className="text-xs font-bold text-slate-900">
+              {historicalData.empty_message || EMPTY_SAVED_MAP_MESSAGE}
+            </p>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Periode: {periodLabel || periodId}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Floating Metadata & Legend Pill when viewing saved FINAL warning map */}
+      {mapViewMode === 'warning_map' && !historicalLoading && activeSavedMeta && (
+        <div className="absolute bottom-3 left-3 right-3 z-[450] pointer-events-none flex flex-wrap items-end justify-between gap-2">
+          <div className="bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg shadow-md px-3 py-1.5 text-[11px] text-slate-700 pointer-events-auto">
+            <strong className="text-slate-900">
+              Peta Final {activeSavedMeta.hazard_type} (v{activeSavedMeta.version_number})
+            </strong>
+            <span className="mx-1.5 text-slate-400">&bull;</span>
+            <span>{activeSavedMeta.saved_by}</span>
+            <span className="mx-1.5 text-slate-400">&bull;</span>
+            <span className="font-mono">{activeSavedMeta.saved_at} WIB</span>
+          </div>
+
+          <div className="bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg shadow-md px-2.5 py-1.5 flex items-center gap-2.5 text-[10px] font-semibold text-slate-700 pointer-events-auto">
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: '#FF0000' }} />Awas</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: '#E69138' }} />Siaga</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: '#FFFF00', border: '1px solid #cbd5e1' }} />Waspada</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: '#33FF00' }} />Aman</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: '#94A3B8' }} />Data Kurang</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

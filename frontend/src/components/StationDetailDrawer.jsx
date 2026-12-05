@@ -17,7 +17,7 @@ import StationSpiTrendChart from './StationSpiTrendChart';
 export default function StationDetailDrawer({
   stationId,
   periodId = '2026-09-das2',
-  pdchtResolution = 'GABUNGAN',
+  pdchtResolution = 'DASARIAN',
   onClose,
 }) {
   const [detail, setDetail] = useState(null);
@@ -152,7 +152,7 @@ export default function StationDetailDrawer({
             <span className="badge-station-id font-mono">{stationId}</span>
             {detail && (
               <div className="flex items-center space-x-1.5 flex-wrap gap-y-1">
-                
+
                 <span className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
                   detail.pdkm_status === 'AWAS' ? 'bg-red-100 text-red-900 border-red-300 font-extrabold' :
                   detail.pdkm_status === 'SIAGA' ? 'bg-orange-100 text-orange-900 border-orange-300 font-extrabold' :

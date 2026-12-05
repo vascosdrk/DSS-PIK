@@ -51,6 +51,35 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
+        mkdir -p /app/data/operational/maps/archive /app/data/operational/maps/staging /app/data/reference/boundaries /app/data/reference/stations
+        python - <<'PY'
+        import json, os, shutil
+        from pathlib import Path
+        assets = Path("/app/backend/assets/geospatial")
+        targets = [
+            (assets / "kepri_kecamatan.geojson", Path("/app/data/reference/boundaries/kepri_kecamatan.geojson"), True),
+            (assets / "kepri_kabkot.geojson", Path("/app/data/reference/boundaries/kepri_kabkot.geojson"), False),
+            (assets / "station_kecamatan_mapping.json", Path("/app/data/reference/stations/station_kecamatan_mapping.json"), False),
+        ]
+        # Upgrade reference geospatial files inside dss_pik_data volume only if missing or legacy (<80 kecamatan)
+        kec_dst = targets[0][1]
+        needs_sync = not kec_dst.exists()
+        if not needs_sync:
+            try:
+                cur_feats = json.loads(kec_dst.read_text(encoding="utf-8")).get("features", [])
+                if len(cur_feats) != 80:
+                    needs_sync = True
+            except Exception:
+                needs_sync = True
+        if needs_sync:
+            for src, dst, _ in targets:
+                if src.is_file():
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    if dst.exists():
+                        shutil.copy2(dst, str(dst) + ".bak_pre_80kec")
+                    shutil.copy2(src, dst)
+            print("Synced official 80-kecamatan GDB reference boundaries into /app/data/reference.")
+        PY
         if [ -n "$${DSS_PIK_LAN_ALLOWED}" ]; then
         python - <<'PY'
         import json, os

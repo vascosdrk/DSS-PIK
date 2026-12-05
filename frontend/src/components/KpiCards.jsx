@@ -1,32 +1,55 @@
 import React from 'react';
-import { 
-  Sun, 
-  CloudRain, 
-  CheckCircle2, 
-  AlertCircle, 
-  AlertTriangle, 
-  Flame, 
+import {
+  Sun,
+  CloudRain,
+  CheckCircle2,
+  AlertCircle,
+  AlertTriangle,
+  Flame,
   HelpCircle,
-  Layers
+  Layers,
+  Check
 } from 'lucide-react';
 
 const PDCHT_RESOLUTION_OPTIONS = [
-  { id: 'DASARIAN', label: 'Dasarian', title: 'Evaluasi PDCHT hanya dari probabilitas Dasarian (>150 / >200 / >300 mm)' },
-  { id: 'BULANAN', label: 'Bulanan', title: 'Evaluasi PDCHT hanya dari probabilitas Bulanan (>300 / >400 / >500 mm)' },
-  { id: 'GABUNGAN', label: 'Gabungan', title: 'Evaluasi PDCHT gabungan Dasarian dan Bulanan (status tertinggi)' },
+  { id: 'DASARIAN', label: 'Dasarian', title: 'Evaluasi PDCHT dari probabilitas Dasarian (>150 / >200 / >300 mm, peluang >50%). Dapat digabung dengan Bulanan.' },
+  { id: 'BULANAN', label: 'Bulanan', title: 'Evaluasi PDCHT dari probabilitas Bulanan (>300 / >400 / >500 mm, peluang >50%). Dapat digabung dengan Dasarian.' },
 ];
 
-export default function KpiCards({ 
-  counts, 
-  pdkmCounts, 
-  pdchtCounts, 
+export default function KpiCards({
+  counts,
+  pdkmCounts,
+  pdchtCounts,
   activeHazardTab = 'PDKM', // 'PDKM' | 'PDCHT'
   onSelectHazardTab,
-  pdchtResolution = 'GABUNGAN', // 'DASARIAN' | 'BULANAN' | 'GABUNGAN'
+  pdchtResolutions = ['DASARIAN'], // Multi-select array: ['DASARIAN'] | ['BULANAN'] | ['DASARIAN', 'BULANAN']
+  onTogglePdchtResolution,
+  pdchtResolution = 'DASARIAN', // Fallback compat
   onSelectPdchtResolution,
-  selectedFilter, 
-  onSelectFilter 
+  selectedFilter,
+  onSelectFilter
 }) {
+  const activeResolutions = Array.isArray(pdchtResolutions) && pdchtResolutions.length > 0
+    ? pdchtResolutions
+    : (pdchtResolution === 'DASARIAN+BULANAN' ? ['DASARIAN', 'BULANAN'] : [pdchtResolution || 'DASARIAN']);
+
+  const handleToggleResolution = (optId) => {
+    if (onTogglePdchtResolution) {
+      onTogglePdchtResolution(optId);
+      return;
+    }
+    if (onSelectPdchtResolution) {
+      const exists = activeResolutions.includes(optId);
+      if (exists && activeResolutions.length === 1) return; // Minimal 1 resolusi harus aktif
+      const next = exists
+        ? activeResolutions.filter((r) => r !== optId)
+        : [...activeResolutions, optId];
+      const nextMode = next.includes('DASARIAN') && next.includes('BULANAN')
+        ? 'DASARIAN+BULANAN'
+        : next[0];
+      onSelectPdchtResolution(nextMode);
+    }
+  };
   // Defensive fallbacks
   const pdkm = pdkmCounts || { total: 57, AMAN: 0, WASPADA: 0, SIAGA: 0, AWAS: 0, INSUFFICIENT: 0 };
   const pdcht = pdchtCounts || { total: 57, AMAN: 0, WASPADA: 0, SIAGA: 0, AWAS: 0, INSUFFICIENT: 0 };
@@ -84,8 +107,8 @@ export default function KpiCards({
       icon: HelpCircle,
       colorClass: 'kpi-incomplete',
       description: 'Parameter masukan belum lengkap',
-      highlightBadge: (activeCounts.INSUFFICIENT || activeCounts.INCOMPLETE) > 0 
-        ? `${activeCounts.INSUFFICIENT || activeCounts.INCOMPLETE} Titik` 
+      highlightBadge: (activeCounts.INSUFFICIENT || activeCounts.INCOMPLETE) > 0
+        ? `${activeCounts.INSUFFICIENT || activeCounts.INCOMPLETE} Titik`
         : null,
     },
   ];
@@ -137,26 +160,40 @@ export default function KpiCards({
 
           {activeHazardTab === 'PDCHT' && (
             <div
-              className="inline-flex items-center rounded-lg border border-blue-200 bg-slate-100 p-0.5 shadow-2xs"
+              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/60 px-1.5 py-0.5 shadow-2xs"
               role="group"
-              aria-label="Resolusi Evaluasi PDCHT"
+              aria-label="Resolusi Evaluasi PDCHT (Multi-Select)"
             >
               {PDCHT_RESOLUTION_OPTIONS.map((opt) => {
-                const isSelected = pdchtResolution === opt.id;
+                const isSelected = activeResolutions.includes(opt.id);
+                const isOnlyActive = isSelected && activeResolutions.length === 1;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => onSelectPdchtResolution && onSelectPdchtResolution(opt.id)}
+                    onClick={() => handleToggleResolution(opt.id)}
                     aria-pressed={isSelected}
-                    title={opt.title}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all ${
+                    title={
+                      isOnlyActive
+                        ? `${opt.title} (Minimal satu resolusi harus tetap aktif)`
+                        : opt.title
+                    }
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-all ${
                       isSelected
-                        ? 'bg-blue-700 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                        ? 'bg-blue-700 text-white shadow-xs ring-1 ring-blue-400'
+                        : 'bg-white/80 text-slate-600 hover:text-slate-900 hover:bg-white border border-slate-200'
                     }`}
                   >
-                    {opt.label}
+                    <span
+                      className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-[3px] border text-[9px] ${
+                        isSelected
+                          ? 'bg-white/20 border-white/70 text-white'
+                          : 'border-slate-300 bg-slate-50 text-transparent'
+                      }`}
+                    >
+                      <Check size={10} strokeWidth={3} />
+                    </span>
+                    <span>{opt.label}</span>
                   </button>
                 );
               })}

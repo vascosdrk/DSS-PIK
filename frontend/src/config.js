@@ -301,17 +301,19 @@ export const API_ENDPOINTS = {
 
   // Regional Warning Management & SIH3 Publication Endpoints
   REGIONAL_WARNINGS_MAPPING: `${API_BASE_URL}/api/v1/warnings/regional/mapping`,
-  REGIONAL_WARNINGS_RECOMMENDATIONS: (periodId, minCoveragePct = 50.0) => {
+  REGIONAL_WARNINGS_RECOMMENDATIONS: (periodId, minCoveragePct = 50.0, pdchtResolution = 'DASARIAN') => {
     const q = new URLSearchParams();
     if (periodId) q.append('period_id', periodId);
     if (minCoveragePct !== undefined && minCoveragePct !== null) q.append('min_coverage_pct', minCoveragePct);
+    if (pdchtResolution) q.append('pdcht_resolution', pdchtResolution);
     const qs = q.toString();
     return `${API_BASE_URL}/api/v1/warnings/regional/recommendations${qs ? `?${qs}` : ''}`;
   },
-  KECAMATAN_WARNINGS_RECOMMENDATIONS: (periodId, minCoveragePct = 50.0) => {
+  KECAMATAN_WARNINGS_RECOMMENDATIONS: (periodId, minCoveragePct = 50.0, pdchtResolution = 'DASARIAN') => {
     const q = new URLSearchParams();
     if (periodId) q.append('period_id', periodId);
     if (minCoveragePct !== undefined && minCoveragePct !== null) q.append('min_coverage_pct', minCoveragePct);
+    if (pdchtResolution) q.append('pdcht_resolution', pdchtResolution);
     const qs = q.toString();
     return `${API_BASE_URL}/api/v1/warnings/kecamatan/recommendations${qs ? `?${qs}` : ''}`;
   },
@@ -331,6 +333,31 @@ export const API_ENDPOINTS = {
   REGIONAL_WARNING_DECISION_SAVE: `${API_BASE_URL}/api/v1/warnings/regional/decision`,
   REGIONAL_WARNINGS_BULK_INIT: `${API_BASE_URL}/api/v1/warnings/regional/decisions/bulk-init`,
   SIH3_PUBLICATION_PREVIEW: `${API_BASE_URL}/api/v1/publications/sih3/preview`,
+  SIH3_WEBGIS_GEOJSON: (periodId, hazardType = 'PDCHT') => {
+    const q = new URLSearchParams();
+    if (periodId) q.append('period_id', periodId);
+    if (hazardType) q.append('hazard_type', hazardType);
+    return `${API_BASE_URL}/api/v1/publications/sih3/geojson?${q.toString()}`;
+  },
+  FORECASTER_SNAPSHOT_SAVE: `${API_BASE_URL}/api/v1/forecaster/snapshots`,
+  FORECASTER_SNAPSHOT_GET: (periodId, hazardType = 'PDCHT', versionNumber = null) => {
+    const q = new URLSearchParams();
+    if (hazardType) q.append('hazard_type', hazardType);
+    if (versionNumber) q.append('version_number', versionNumber);
+    return `${API_BASE_URL}/api/v1/forecaster/snapshots/${encodeURIComponent(periodId)}?${q.toString()}`;
+  },
+  FORECASTER_SNAPSHOT_HISTORY: (periodId, hazardType = 'PDCHT') =>
+    `${API_BASE_URL}/api/v1/forecaster/snapshots/${encodeURIComponent(periodId)}/history?hazard_type=${encodeURIComponent(hazardType)}`,
+  // Decoupled Generator Output (JPG / JSON), Explicit Save & Historical Warning Map Endpoints
+  GENERATOR_OUTPUT_GENERATE_JPG: `${API_BASE_URL}/api/v1/generator-output/generate-jpg`,
+  GENERATOR_OUTPUT_STAGING_JPG: (generationId) =>
+    `${API_BASE_URL}/api/v1/generator-output/staging/${encodeURIComponent(generationId)}/jpg`,
+  GENERATOR_OUTPUT_GENERATE_JSON: `${API_BASE_URL}/api/v1/generator-output/generate-json`,
+  GENERATOR_OUTPUT_SAVE: `${API_BASE_URL}/api/v1/generator-output/save`,
+  GENERATOR_OUTPUT_HISTORICAL_MAP: (periodId) =>
+    `${API_BASE_URL}/api/v1/generator-output/historical-map/${encodeURIComponent(periodId)}`,
+  GENERATOR_OUTPUT_ARCHIVE_DOWNLOAD: (archiveId, artifactType) =>
+    `${API_BASE_URL}/api/v1/generator-output/archives/${encodeURIComponent(archiveId)}/download/${encodeURIComponent(artifactType)}`,
   SIH3_PUBLICATION_VALIDATE: `${API_BASE_URL}/api/v1/publications/sih3/validate`,
   SIH3_PUBLICATION_WORKFLOW: `${API_BASE_URL}/api/v1/publications/sih3/workflow`,
   SIH3_PUBLICATION_PUBLISH: `${API_BASE_URL}/api/v1/publications/sih3/publish`,

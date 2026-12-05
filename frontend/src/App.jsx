@@ -4,6 +4,7 @@ import SimulationBanner from './components/SimulationBanner';
 import KpiCards from './components/KpiCards';
 import FilterBar from './components/FilterBar';
 import MapLeaflet from './components/MapLeaflet';
+import SavedKecamatanStatusPanel from './components/SavedKecamatanStatusPanel';
 import HthTable from './components/HthTable';
 import StationDetailDrawer from './components/StationDetailDrawer';
 import DailyRainfallTable from './components/DailyRainfallTable';
@@ -58,8 +59,121 @@ export default function App() {
   // Selected Station for Detail Drawer
   const [selectedStationId, setSelectedStationId] = useState(null);
   const [activeHazardTab, setActiveHazardTab] = useState('PDKM'); // 'PDKM' | 'PDCHT'
-  const [pdchtResolution, setPdchtResolution] = useState('GABUNGAN'); // 'DASARIAN' | 'BULANAN' | 'GABUNGAN'
+  // Phase 4: Multi-select PDCHT resolution toggles (default: Dasarian ON, Bulanan OFF; minimal 1 aktif)
+  const [pdchtResolutions, setPdchtResolutions] = useState(['DASARIAN']);
+  const pdchtResolution = useMemo(() => {
+    const hasDas = pdchtResolutions.includes('DASARIAN');
+    const hasBul = pdchtResolutions.includes('BULANAN');
+    if (hasDas && hasBul) return 'DASARIAN+BULANAN';
+    if (hasBul) return 'BULANAN';
+    return 'DASARIAN';
+  }, [pdchtResolutions]);
+
+  const handleTogglePdchtResolution = useCallback((resId) => {
+    setPdchtResolutions((prev) => {
+      const exists = prev.includes(resId);
+      if (exists && prev.length === 1) {
+        return prev; // Minimal 1 resolusi harus tetap aktif
+      }
+      if (exists) {
+        return prev.filter((item) => item !== resId);
+      }
+      return [...prev, resId];
+    });
+  }, []);
+
   const fetchSeqRef = React.useRef(0);
+
+  // Trigger to notify historical map fetch when forecaster saves a new FINAL warning map
+  const [savedMapRefreshKey, setSavedMapRefreshKey] = useState(0);
+
+  // Synchronized Map Mode & Saved Historical Warning Map State (Single Source of Truth for left map + right panel)
+  const [mapViewMode, setMapViewMode] = useState('stations'); // 'stations' | 'warning_map'
+  const [historicalMapData, setHistoricalMapData] = useState(null);
+  const [historicalLoading, setHistoricalLoading] = useState(false);
+  const [historicalError, setHistoricalError] = useState(null);
+  const [selectedSavedHazard, setSelectedSavedHazard] = useState(null); // 'PDKM' | 'PDCHT' | null
+  const [selectedHistoricalKecId, setSelectedHistoricalKecId] = useState(null);
+  const [historicalFocusNonce, setHistoricalFocusNonce] = useState(0);
+  const historicalSeqRef = React.useRef(0);
+  const historicalAbortRef = React.useRef(null);
+
+  // Reset map mode to Titik Pos Hujan & clear all stale historical state whenever selectedPeriodId changes
+  useEffect(() => {
+    if (historicalAbortRef.current) {
+      historicalAbortRef.current.abort();
+      historicalAbortRef.current = null;
+    }
+    historicalSeqRef.current += 1;
+    setMapViewMode('stations');
+    setHistoricalMapData(null);
+    setHistoricalError(null);
+    setHistoricalLoading(false);
+    setSelectedSavedHazard(null);
+    setSelectedHistoricalKecId(null);
+  }, [selectedPeriodId]);
+
+  // Fetch saved FINAL warning maps strictly by selectedPeriodId when Peta Peringatan Dini is active
+  const fetchHistoricalWarningMaps = useCallback(async (targetPeriodId) => {
+    if (!currentUser || !targetPeriodId) return;
+    if (historicalAbortRef.current) {
+      historicalAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    historicalAbortRef.current = controller;
+    const reqSeq = ++historicalSeqRef.current;
+
+    setHistoricalLoading(true);
+    setHistoricalError(null);
+    setHistoricalMapData(null);
+    setSelectedSavedHazard(null);
+    setSelectedHistoricalKecId(null);
+
+    try {
+      const res = await authFetch(API_ENDPOINTS.GENERATOR_OUTPUT_HISTORICAL_MAP(targetPeriodId), {
+        signal: controller.signal,
+      });
+      if (reqSeq !== historicalSeqRef.current) return;
+      if (!res.ok) {
+        const errJ = await res.json().catch(() => ({}));
+        throw new Error(errJ.detail || `Gagal memuat peta peringatan dini tersimpan (HTTP ${res.status})`);
+      }
+      const data = await res.json();
+      if (reqSeq !== historicalSeqRef.current) return;
+      if (data.period_id && String(data.period_id) !== String(targetPeriodId)) return;
+
+      setHistoricalMapData(data);
+      const avail = Array.isArray(data.available_hazards) ? data.available_hazards : [];
+      if (avail.length > 0) {
+        setSelectedSavedHazard((prev) => (prev && avail.includes(prev) ? prev : avail[0]));
+      } else {
+        setSelectedSavedHazard(null);
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      if (reqSeq !== historicalSeqRef.current) return;
+      setHistoricalError(err.message || 'Gagal memuat peta peringatan dini tersimpan.');
+    } finally {
+      if (reqSeq === historicalSeqRef.current) {
+        setHistoricalLoading(false);
+      }
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (mapViewMode === 'warning_map' && currentUser && selectedPeriodId) {
+      fetchHistoricalWarningMaps(selectedPeriodId);
+    }
+  }, [mapViewMode, currentUser, selectedPeriodId, savedMapRefreshKey, fetchHistoricalWarningMaps]);
+
+  const handleSelectHistoricalKecamatan = useCallback((kecIdOrObj, shouldFocusMap = true) => {
+    const kid = typeof kecIdOrObj === 'string' ? kecIdOrObj : kecIdOrObj?.kecamatan_id;
+    if (!kid) return;
+    setSelectedHistoricalKecId(kid);
+    if (shouldFocusMap) {
+      setHistoricalFocusNonce((n) => n + 1);
+    }
+  }, []);
 
   // 0. Verify active session on mount with resilient retry
   useEffect(() => {
@@ -432,7 +546,7 @@ export default function App() {
         return false;
       }
       if (selectedWarningLevel !== 'ALL') {
-        const targetStatus = activeHazardTab === 'PDCHT' 
+        const targetStatus = activeHazardTab === 'PDCHT'
           ? (s.pdcht_status || 'NORMAL').toUpperCase()
           : (s.pdkm_status || 'NORMAL').toUpperCase();
 
@@ -681,8 +795,9 @@ export default function App() {
                   pdchtCounts={pdchtCounts}
                   activeHazardTab={activeHazardTab}
                   onSelectHazardTab={setActiveHazardTab}
+                  pdchtResolutions={pdchtResolutions}
+                  onTogglePdchtResolution={handleTogglePdchtResolution}
                   pdchtResolution={pdchtResolution}
-                  onSelectPdchtResolution={setPdchtResolution}
                   selectedFilter={selectedWarningLevel}
                   onSelectFilter={handleKpiFilterSelect}
                 />
@@ -715,15 +830,44 @@ export default function App() {
                         active={currentView === 'map'}
                         focusTrigger={mapFocusTrigger}
                         activeHazard={activeHazardTab}
-                        onSelectHazard={setActiveHazardTab}
                         periodId={selectedPeriodId}
+                        periodLabel={currentPeriodLabel}
                         pdchtResolution={pdchtResolution}
+                        savedMapRefreshKey={savedMapRefreshKey}
+                        mapViewMode={mapViewMode}
+                        onChangeMapViewMode={setMapViewMode}
+                        historicalData={historicalMapData}
+                        historicalLoading={historicalLoading}
+                        historicalError={historicalError}
+                        selectedSavedHazard={selectedSavedHazard}
+                        onSelectSavedHazard={(hz) => {
+                          setSelectedSavedHazard(hz);
+                          setSelectedHistoricalKecId(null);
+                        }}
+                        selectedHistoricalKecId={selectedHistoricalKecId}
+                        historicalFocusNonce={historicalFocusNonce}
+                        onSelectHistoricalKecamatan={handleSelectHistoricalKecamatan}
                       />
                     </div>
 
-                    {/* Right Column: Station Details or Priority Overview (~56% width) */}
+                    {/* Right Column: Synchronized with Map Mode */}
                     <div className="context-column-pane">
-                      {selectedStationId ? (
+                      {mapViewMode === 'warning_map' ? (
+                        <SavedKecamatanStatusPanel
+                          periodId={selectedPeriodId}
+                          periodLabel={currentPeriodLabel}
+                          loading={historicalLoading}
+                          error={historicalError}
+                          historicalData={historicalMapData}
+                          selectedHazard={selectedSavedHazard}
+                          onSelectHazard={(hz) => {
+                            setSelectedSavedHazard(hz);
+                            setSelectedHistoricalKecId(null);
+                          }}
+                          selectedKecamatanId={selectedHistoricalKecId}
+                          onSelectKecamatan={(kec) => handleSelectHistoricalKecamatan(kec, true)}
+                        />
+                      ) : selectedStationId ? (
                         <StationDetailDrawer
                           stationId={selectedStationId}
                           periodId={selectedPeriodId}
@@ -815,8 +959,8 @@ export default function App() {
       {(activeTab === 'data' || activeTab === 'rainfall-table') && (
         <main className="main-content data-tab-main">
           <ErrorBoundary name="Pusat Data (Data Center)">
-            <DataCenter 
-              activePeriodId={selectedPeriodId} 
+            <DataCenter
+              activePeriodId={selectedPeriodId}
               onDataIngestionCommitted={(commitRes) => {
                 // Instantly sync dashboard evaluation, HTH, maps, and period readiness without manual reload
                 fetchData(selectedPeriodId, true);
@@ -836,16 +980,18 @@ export default function App() {
         </main>
       )}
 
-      {/* Official BMKG Map Modal (PDKM & PDCHT) */}
-      <ErrorBoundary name="Generator Peta Resmi BMKG">
+      {/* Generator Output Modal (Generate PDKM JPG, Generate PDCHT JPG, Context-Aware Generate JSON & Simpan Hasil) */}
+      <ErrorBoundary name="Generator Output">
         <OfficialMapModal
           isOpen={officialMapModalOpen}
           onClose={() => setOfficialMapModalOpen(false)}
-          initialMapType={officialMapType}
           periodId={selectedPeriodId}
           periodLabel={currentPeriodLabel}
+          activeHazardTab={activeHazardTab}
+          pdchtResolution={pdchtResolution}
           stations={stations}
           currentUser={currentUser}
+          onResultSaved={() => setSavedMapRefreshKey((k) => k + 1)}
         />
       </ErrorBoundary>
 

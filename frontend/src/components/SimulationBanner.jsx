@@ -133,25 +133,16 @@ export default function SimulationBanner({
           </div>
         </div>
 
-        {/* Official BMKG Map Generator Action Buttons */}
+        {/* Single Generator Output Access Button */}
         <div className="banner-action-buttons">
           <button
             type="button"
             className="btn-official-map btn-pdkm"
-            onClick={() => onOpenOfficialMap && onOpenOfficialMap('PDKM')}
-            title="Buka generator peta resmi Peringatan Dini Kekeringan Meteorologis (A4 Landscape BMKG)"
+            onClick={() => onOpenOfficialMap && onOpenOfficialMap()}
+            title="Buka Generator Output Peta JPG & JSON Peringatan Dini"
           >
-            <Map size={13} />
-            <span>Peta PDKM</span>
-          </button>
-          <button
-            type="button"
-            className="btn-official-map btn-pdcht"
-            onClick={() => onOpenOfficialMap && onOpenOfficialMap('PDCHT')}
-            title="Buka generator peta resmi Peringatan Dini Curah Hujan Tinggi (A4 Landscape BMKG)"
-          >
-            <Map size={13} />
-            <span>Peta PDCHT</span>
+            <Map size={14} />
+            <span>Generator Output</span>
           </button>
         </div>
       </div>

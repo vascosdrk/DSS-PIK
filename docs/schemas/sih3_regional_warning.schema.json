@@ -171,9 +171,9 @@
     },
     "kecamatan": {
       "type": "array",
-      "minItems": 59,
-      "maxItems": 59,
-      "description": "Daftar tepat 59 kecamatan di Provinsi Kepulauan Riau.",
+      "minItems": 80,
+      "maxItems": 80,
+      "description": "Daftar tepat 80 kecamatan resmi di Provinsi Kepulauan Riau (BATASWILAYAH_KECAMATAN.gdb).",
       "items": {
         "type": "object",
         "required": [

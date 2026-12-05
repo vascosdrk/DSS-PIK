@@ -313,13 +313,18 @@ def evaluate_pdcht_dasarian(
         lvl = 1
         trig.append(f"P(CH Dasarian > 150 mm) = {p150:.1f}% (> 50%)")
 
-    valid = (p150 is not None or p200 is not None or p300 is not None)
+    all_present = (p150 is not None and p200 is not None and p300 is not None)
+    missing_params = [
+        name for name, val in (("pa150", p150), ("pa200", p200), ("pa300", p300))
+        if val is None
+    ]
     return {
         "level": lvl,
         "status": LEVEL_TO_STATUS[lvl],
         "triggered": len(trig) > 0,
         "reasons": trig,
-        "valid": valid
+        "valid": all_present,
+        "missing_params": missing_params,
     }
 
 
@@ -353,30 +358,97 @@ def evaluate_pdcht_monthly(
         lvl = 1
         trig.append(f"P(CH Bulanan > 300 mm) = {p300:.1f}% (> 50%)")
 
-    valid = (p300 is not None or p400 is not None or p500 is not None)
+    all_present = (p300 is not None and p400 is not None and p500 is not None)
+    missing_params = [
+        name for name, val in (("pm300", p300), ("pm400", p400), ("pm500", p500))
+        if val is None
+    ]
     return {
         "level": lvl,
         "status": LEVEL_TO_STATUS[lvl],
         "triggered": len(trig) > 0,
         "reasons": trig,
-        "valid": valid
+        "valid": all_present,
+        "missing_params": missing_params,
     }
 
 
-VALID_PDCHT_RESOLUTION_MODES = ("DASARIAN", "BULANAN", "GABUNGAN")
+VALID_PDCHT_RESOLUTION_MODES = ("DASARIAN", "BULANAN", "DASARIAN+BULANAN")
+LEGACY_COMPAT_PDCHT_MODES = ("DASARIAN", "BULANAN", "DASARIAN+BULANAN", "GABUNGAN")
+ATOMIC_PDCHT_RESOLUTIONS = ("DASARIAN", "BULANAN")
 
 
-def normalize_pdcht_resolution_mode(resolution_mode: Optional[str]) -> str:
+def parse_pdcht_selected_resolutions(mode: Optional[str]) -> List[str]:
+    """Returns canonical list of active atomic PDCHT resolutions."""
+    norm = normalize_pdcht_resolution_mode(mode)
+    if norm in ("DASARIAN+BULANAN", "GABUNGAN"):
+        return ["DASARIAN", "BULANAN"]
+    return [norm]
+
+
+def normalize_pdcht_resolution_mode(
+    resolution_mode: Optional[Any],
+    allow_legacy_combined: bool = True,
+) -> str:
     """
-    Normalizes and validates PDCHT evaluation resolution mode:
-      - 'DASARIAN': evaluates PDCHT strictly from Dasarian probabilities (pa150/pa200/pa300 > 50%).
+    Normalizes and validates PDCHT evaluation resolution selection.
+    Operational default is strictly 'DASARIAN'.
+      - 'DASARIAN' (default): evaluates PDCHT strictly from Dasarian probabilities (pa150/pa200/pa300 > 50%).
       - 'BULANAN':  evaluates PDCHT strictly from Monthly probabilities (pm300/pm400/pm500 > 50%).
-      - 'GABUNGAN': evaluates PDCHT from both Dasarian & Monthly (default, preserves existing behavior).
+      - 'DASARIAN+BULANAN' (also accepts 'DASARIAN,BULANAN', 'BULANAN,DASARIAN', ['DASARIAN','BULANAN']):
+                    multi-select mode evaluating Dasarian and Bulanan independently and combining
+                    via highest valid hazard level with strict partial/NULL transparency.
+      - 'GABUNGAN': retained ONLY for legacy API backward compatibility when allow_legacy_combined=True;
+                    never default and never used for Generator Output PDCHT.
     """
-    if resolution_mode is None or str(resolution_mode).strip() == "":
-        return "GABUNGAN"
-    norm = str(resolution_mode).strip().upper()
-    if norm not in VALID_PDCHT_RESOLUTION_MODES:
+    if resolution_mode is None:
+        return "DASARIAN"
+
+    if isinstance(resolution_mode, (list, tuple, set)):
+        tokens = [str(item).strip().upper() for item in resolution_mode if str(item).strip()]
+        if not tokens:
+            raise ValueError("Minimal satu resolusi PDCHT (DASARIAN atau BULANAN) harus aktif.")
+        invalid = [t for t in tokens if t not in ATOMIC_PDCHT_RESOLUTIONS]
+        if invalid:
+            raise ValueError(
+                f"Resolusi PDCHT tidak valid: {', '.join(invalid)}. "
+                f"Gunakan kombinasi dari: {', '.join(ATOMIC_PDCHT_RESOLUTIONS)}."
+            )
+        unique_set = set(tokens)
+        if unique_set == {"DASARIAN", "BULANAN"}:
+            return "DASARIAN+BULANAN"
+        return next(iter(unique_set))
+
+    raw = str(resolution_mode).strip()
+    if raw == "":
+        return "DASARIAN"
+
+    norm = raw.upper()
+    if norm == "GABUNGAN":
+        if allow_legacy_combined:
+            return "GABUNGAN"
+        raise ValueError(
+            "Mode 'GABUNGAN' tidak diizinkan pada konteks ini. Gunakan DASARIAN, BULANAN, atau DASARIAN+BULANAN."
+        )
+
+    # Support multi-select strings separated by ',' or '+' (e.g., "DASARIAN,BULANAN", "BULANAN+DASARIAN")
+    if "," in norm or "+" in norm:
+        parts = [p.strip() for p in norm.replace("+", ",").split(",") if p.strip()]
+        if not parts:
+            raise ValueError("Minimal satu resolusi PDCHT (DASARIAN atau BULANAN) harus aktif.")
+        invalid = [p for p in parts if p not in ATOMIC_PDCHT_RESOLUTIONS]
+        if invalid:
+            raise ValueError(
+                f"Mode resolusi PDCHT '{resolution_mode}' tidak valid. "
+                f"Gunakan kombinasi dari: {', '.join(ATOMIC_PDCHT_RESOLUTIONS)}."
+            )
+        unique_set = set(parts)
+        if unique_set == {"DASARIAN", "BULANAN"}:
+            return "DASARIAN+BULANAN"
+        return next(iter(unique_set))
+
+    allowed = LEGACY_COMPAT_PDCHT_MODES if allow_legacy_combined else VALID_PDCHT_RESOLUTION_MODES
+    if norm not in allowed:
         raise ValueError(
             f"Mode resolusi PDCHT '{resolution_mode}' tidak valid. "
             f"Gunakan salah satu dari: {', '.join(VALID_PDCHT_RESOLUTION_MODES)}."
@@ -393,16 +465,19 @@ def evaluate_pdcht_full(
     pm500: Optional[float] = None,
     is_arg: bool = False,
     target_label: Optional[str] = None,
-    resolution_mode: str = "GABUNGAN",
+    resolution_mode: Any = "DASARIAN",
 ) -> Dict[str, Any]:
     """
-    Evaluasi Lengkap PDCHT sesuai mode resolusi evaluasi:
-      - GABUNGAN (default): status_pdcht = max(level_dasarian, level_bulanan)
-      - DASARIAN: hanya mengevaluasi parameter Dasarian (pa150, pa200, pa300 > 50%)
+    Evaluasi Lengkap PDCHT sesuai pilihan resolusi aktif (multi-select Dasarian & Bulanan):
+      - DASARIAN (default): hanya mengevaluasi parameter Dasarian (pa150, pa200, pa300 > 50%)
       - BULANAN:  hanya mengevaluasi parameter Bulanan (pm300, pm400, pm500 > 50%)
+      - DASARIAN+BULANAN (atau legacy GABUNGAN): mengevaluasi keduanya secara independen,
+        mengambil level tertinggi yang valid, serta menandai parsial/INCOMPLETE apabila
+        salah satu atau kedua sumber data NULL / belum terbit.
     Data NULL / belum diterbitkan TIDAK PERNAH dianggap sebagai nol.
     """
     mode = normalize_pdcht_resolution_mode(resolution_mode)
+    selected_resolutions = parse_pdcht_selected_resolutions(mode)
 
     if is_arg:
         return {
@@ -415,13 +490,18 @@ def evaluate_pdcht_full(
             "evaluation_complete": True,
             "missing_inputs": [],
             "pdcht_resolution_mode": mode,
+            "pdcht_selected_resolutions": selected_resolutions,
         }
 
     target_str = f" untuk {target_label}" if target_label else ""
-    mode_suffix = (
-        " [Mode: Dasarian]" if mode == "DASARIAN"
-        else (" [Mode: Bulanan]" if mode == "BULANAN" else "")
-    )
+    if mode == "DASARIAN":
+        mode_suffix = " [Mode: Dasarian]"
+    elif mode == "BULANAN":
+        mode_suffix = " [Mode: Bulanan]"
+    elif mode == "DASARIAN+BULANAN":
+        mode_suffix = " [Mode: Dasarian + Bulanan]"
+    else:
+        mode_suffix = ""
 
     if mode == "DASARIAN":
         das_res = evaluate_pdcht_dasarian(pa150, pa200, pa300)
@@ -438,7 +518,7 @@ def evaluate_pdcht_full(
         missing = [] if month_res["valid"] else ["Prob_Bulanan"]
         input_values = {"pm300": pm300, "pm400": pm400, "pm500": pm500}
     else:
-        # GABUNGAN: preserve exact existing combined PDCHT behavior
+        # DASARIAN+BULANAN (and legacy GABUNGAN): evaluate both independently, highest valid wins
         das_res = evaluate_pdcht_dasarian(pa150, pa200, pa300)
         month_res = evaluate_pdcht_monthly(pm300, pm400, pm500)
         max_lvl = max(das_res["level"], month_res["level"])
@@ -477,6 +557,7 @@ def evaluate_pdcht_full(
         "evaluation_complete": complete,
         "missing_inputs": missing,
         "pdcht_resolution_mode": mode,
+        "pdcht_selected_resolutions": selected_resolutions,
     }
 
 

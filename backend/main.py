@@ -190,7 +190,7 @@ def get_spi_target_date_for_period(period_id: str) -> Optional[str]:
 
 def enrich_snapshot_with_parquet_spi(
     snap: Dict[str, Any],
-    pdcht_resolution: str = "GABUNGAN",
+    pdcht_resolution: str = "DASARIAN",
 ) -> Dict[str, Any]:
     """
     Enriches in-memory snapshot with active operational SPI 30D and 90D Parquet data
@@ -790,13 +790,13 @@ def refresh_and_evaluate_warnings(
         # 3. Regenerate dynamic snapshot and re-run Decision Engine
         snap = get_period_snapshot(target_pid)
         items = snap.get("items", [])
-        
+
         valid_spi30 = sum(1 for it in items if it.get("spi_value") is not None)
         valid_spi90 = sum(1 for it in items if it.get("spi_value_90d") is not None)
         valid_hth = sum(1 for it in items if it.get("hth_days") is not None)
-        
+
         summary = snap.get("summary", {})
-        
+
         return {
             "success": True,
             "message": f"Data operasional dan Decision Engine periode {target_pid} berhasil disegarkan dan dievaluasi ulang.",
@@ -858,7 +858,7 @@ def get_current_warning_map(
     kabupaten: Optional[str] = Query(None, description="Filter by Kabupaten / Kota"),
     warning_level: Optional[str] = Query(None, description="Filter by Warning Level: NORMAL, WASPADA, SIAGA, AWAS"),
     hazard_type: Optional[str] = Query(None, description="Filter by Hazard Type: NORMAL, DROUGHT, HEAVY_RAIN"),
-    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
+    pdcht_resolution: Optional[str] = Query("DASARIAN", description="PDCHT evaluation resolution mode: DASARIAN (default) or BULANAN"),
 ):
     snap = get_period_snapshot(period_id, pdcht_resolution=pdcht_resolution)
     raw_items = snap.get("items", [])
@@ -922,7 +922,7 @@ def get_current_warning_map(
         target_period_start=snap["target_start"],
         target_period_end=snap["target_end"],
         prev_dasarian_label=snap.get("prev_dasarian_label"),
-        pdcht_resolution_mode=snap.get("pdcht_resolution_mode", "GABUNGAN"),
+        pdcht_resolution_mode=snap.get("pdcht_resolution_mode", "DASARIAN"),
     )
 
     return CurrentWarningResponse(meta=meta, data=items)
@@ -940,7 +940,7 @@ def get_current_warning_map(
 def get_station_detail(
     station_id: str,
     period_id: Optional[str] = Query(None, description="Evaluation Period ID e.g. 2026-09-das2"),
-    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
+    pdcht_resolution: Optional[str] = Query("DASARIAN", description="PDCHT evaluation resolution mode: DASARIAN (default) or BULANAN"),
 ):
     sid = station_id.strip().upper()
     snap = get_period_snapshot(period_id, pdcht_resolution=pdcht_resolution)
@@ -1124,7 +1124,7 @@ def get_station_detail(
         pdcht_status=stn_item.get("pdcht_status", "NORMAL"),
         pdcht_level=stn_item.get("pdcht_level", 0),
         pdcht_reasons=stn_item.get("pdcht_reasons"),
-        pdcht_resolution_mode=stn_item.get("pdcht_resolution_mode", snap.get("pdcht_resolution_mode", "GABUNGAN")),
+        pdcht_resolution_mode=stn_item.get("pdcht_resolution_mode", snap.get("pdcht_resolution_mode", "DASARIAN")),
         trigger_reason=trigger_reason,
         confidence_level=stn_item.get("confidence_level", "HIGH"),
         data_quality_status=stn_item.get("data_quality_status", "VALID"),
@@ -1200,7 +1200,7 @@ def get_station_history(station_id: str):
                     )
 
                 sql_hist = """
-                SELECT 
+                SELECT
                     station_id, period_start, period_end, year, month, dasarian,
                     hazard_type, warning_level, trigger_reason, spi_condition,
                     probability_support, data_quality_status, confidence_level,
@@ -1278,7 +1278,7 @@ def get_hth_table(
     period_id: Optional[str] = Query(None, description="Evaluation Period ID e.g. 2026-09-das2"),
     kabupaten: Optional[str] = Query(None, description="Filter by Kabupaten"),
     warning_level: Optional[str] = Query(None, description="Filter by Warning Level"),
-    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
+    pdcht_resolution: Optional[str] = Query("DASARIAN", description="PDCHT evaluation resolution mode: DASARIAN (default) or BULANAN"),
 ):
     snap = get_period_snapshot(period_id, pdcht_resolution=pdcht_resolution)
     raw_items = snap.get("items", [])
@@ -1365,7 +1365,7 @@ def get_hth_table(
             prob_month_above300=m_pa300,
             prob_month_above400=m_pa400,
             prob_month_above500=m_pa500,
-            pdcht_resolution_mode=it.get("pdcht_resolution_mode", snap.get("pdcht_resolution_mode", "GABUNGAN")),
+            pdcht_resolution_mode=it.get("pdcht_resolution_mode", snap.get("pdcht_resolution_mode", "DASARIAN")),
             trigger_reason=reason_text,
         ))
 
@@ -1378,7 +1378,7 @@ def get_hth_table(
             period_id=snap["period_id"],
             period_label=snap["label"],
             prev_dasarian_label=snap.get("prev_dasarian_label"),
-            pdcht_resolution_mode=snap.get("pdcht_resolution_mode", "GABUNGAN"),
+            pdcht_resolution_mode=snap.get("pdcht_resolution_mode", "DASARIAN"),
         ),
         data=items
     )
@@ -1395,7 +1395,7 @@ def get_early_warning_table(
     period_id: Optional[str] = Query(None, description="Evaluation Period ID e.g. 2026-09-das2"),
     kabupaten: Optional[str] = Query(None, description="Filter by Kabupaten"),
     warning_level: Optional[str] = Query(None, description="Filter by Warning Level"),
-    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
+    pdcht_resolution: Optional[str] = Query("DASARIAN", description="PDCHT evaluation resolution mode: DASARIAN (default) or BULANAN"),
 ):
     return get_hth_table(period_id=period_id, kabupaten=kabupaten, warning_level=warning_level, pdcht_resolution=pdcht_resolution)
 
@@ -1411,7 +1411,7 @@ def get_hth_table_alias(
     period_id: Optional[str] = Query(None, description="Evaluation Period ID e.g. 2026-09-das2"),
     kabupaten: Optional[str] = Query(None, description="Filter by Kabupaten"),
     warning_level: Optional[str] = Query(None, description="Filter by Warning Level"),
-    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
+    pdcht_resolution: Optional[str] = Query("DASARIAN", description="PDCHT evaluation resolution mode: DASARIAN (default) or BULANAN"),
 ):
     return get_hth_table(period_id=period_id, kabupaten=kabupaten, warning_level=warning_level, pdcht_resolution=pdcht_resolution)
 
@@ -2864,7 +2864,7 @@ def download_map_file(filename: str):
             file_path = sih3_path
         else:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"File '{filename}' tidak ditemukan.")
-    
+
     if filename.lower().endswith(".pdf"):
         media_type = "application/pdf"
     elif filename.lower().endswith(".json"):
@@ -3435,14 +3435,14 @@ def get_regional_station_mapping_endpoint():
 def get_regional_recommendations_endpoint(
     period_id: Optional[str] = Query(None, description="Target Dasarian period ID, e.g. 2026-09-das2"),
     min_coverage_pct: float = Query(50.0, ge=0.0, le=100.0, description="Minimum station coverage percentage"),
-    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
+    pdcht_resolution: Optional[str] = Query("DASARIAN", description="PDCHT evaluation resolution mode: DASARIAN (default) or BULANAN"),
 ):
     from backend.regional_warning_service import compute_regional_recommendations
     try:
         return compute_regional_recommendations(
             period_id=period_id,
             min_coverage_pct=min_coverage_pct,
-            pdcht_resolution=pdcht_resolution or "GABUNGAN",
+            pdcht_resolution=pdcht_resolution or "DASARIAN",
         )
     except ValueError as ve:
         raise HTTPException(
@@ -3464,14 +3464,14 @@ def get_regional_recommendations_endpoint(
 def get_kecamatan_recommendations_endpoint(
     period_id: Optional[str] = Query(None, description="Target Dasarian period ID, e.g. 2026-09-das2"),
     min_coverage_pct: float = Query(50.0, ge=0.0, le=100.0, description="Minimum station coverage percentage"),
-    pdcht_resolution: Optional[str] = Query("GABUNGAN", description="PDCHT evaluation resolution mode: DASARIAN, BULANAN, or GABUNGAN"),
+    pdcht_resolution: Optional[str] = Query("DASARIAN", description="PDCHT evaluation resolution mode: DASARIAN (default) or BULANAN"),
 ):
     from backend.regional_warning_service import compute_kecamatan_recommendations
     try:
         return compute_kecamatan_recommendations(
             period_id=period_id,
             min_coverage_pct=min_coverage_pct,
-            pdcht_resolution=pdcht_resolution or "GABUNGAN",
+            pdcht_resolution=pdcht_resolution or "DASARIAN",
         )
     except ValueError as ve:
         raise HTTPException(
@@ -3828,6 +3828,335 @@ def get_sih3_publication_by_id_endpoint(
             detail=f"Gagal mengambil JSON publikasi '{publication_id}': {e}",
         )
 
+
+
+# ==============================================================================
+# PHASE 4 & 6: FORECASTER INTERVENTION PERSISTENCE & WEBGIS POLYGON GEOJSON
+# ==============================================================================
+from pydantic import BaseModel, Field
+
+class ForecasterSnapshotSaveRequest(BaseModel):
+    period_id: str
+    hazard_type: str  # 'PDKM' | 'PDCHT'
+    snapshot_status: str = "DRAFT"  # 'DRAFT' | 'FINAL'
+    station_statuses: List[Dict[str, Any]] = Field(default_factory=list)
+    forecaster_interventions: Dict[str, Any] = Field(default_factory=dict)
+    final_recommendation: Optional[Dict[str, Any]] = None
+    final_narrative: Optional[str] = None
+    change_notes: Optional[str] = None
+
+
+@app.post(
+    "/api/v1/forecaster/snapshots",
+    tags=["Forecaster Persistence"],
+    summary="Save versioned Draft or Final forecaster intervention snapshot (authenticated)",
+)
+def save_forecaster_snapshot_endpoint(
+    payload: ForecasterSnapshotSaveRequest,
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    if not current_user or not current_user.get("authenticated", True):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Autentikasi forecaster diperlukan untuk menyimpan hasil peringatan dini.",
+        )
+    saved_by = current_user.get("username") or current_user.get("sub") or "forecaster"
+    from backend.forecaster_persistence_service import save_forecaster_snapshot
+    try:
+        return save_forecaster_snapshot(
+            period_id=payload.period_id,
+            hazard_type=payload.hazard_type,
+            snapshot_status=payload.snapshot_status,
+            station_statuses=payload.station_statuses,
+            forecaster_interventions=payload.forecaster_interventions,
+            final_recommendation=payload.final_recommendation,
+            final_narrative=payload.final_narrative,
+            change_notes=payload.change_notes,
+            saved_by=saved_by,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal menyimpan hasil forecaster: {e}",
+        )
+
+
+@app.get(
+    "/api/v1/forecaster/snapshots/{period_id}",
+    tags=["Forecaster Persistence"],
+    summary="Get active or specific saved forecaster snapshot for a period and hazard",
+)
+def get_forecaster_snapshot_endpoint(
+    period_id: str,
+    hazard_type: str = Query("PDCHT", description="PDKM or PDCHT"),
+    version_number: Optional[int] = Query(None, ge=1),
+):
+    from backend.forecaster_persistence_service import get_forecaster_snapshot
+    try:
+        return get_forecaster_snapshot(
+            period_id=period_id,
+            hazard_type=hazard_type,
+            version_number=version_number,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal mengambil hasil forecaster: {e}",
+        )
+
+
+@app.get(
+    "/api/v1/forecaster/snapshots/{period_id}/history",
+    tags=["Forecaster Persistence"],
+    summary="List version history of saved forecaster snapshots for a period and hazard",
+)
+def list_forecaster_snapshot_history_endpoint(
+    period_id: str,
+    hazard_type: str = Query("PDCHT", description="PDKM or PDCHT"),
+):
+    from backend.forecaster_persistence_service import list_forecaster_snapshot_history
+    try:
+        return list_forecaster_snapshot_history(period_id=period_id, hazard_type=hazard_type)
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memuat riwayat versi forecaster: {e}",
+        )
+
+
+@app.get(
+    "/api/v1/publications/sih3/geojson",
+    tags=["Regional Warnings & SIH3 Publication"],
+    summary="WebGIS polygon-fill-only Kecamatan GeoJSON (80 official kecamatan, no duplicate boundary strokes)",
+)
+def get_sih3_webgis_geojson_endpoint(
+    period_id: Optional[str] = Query(None, description="Target Dasarian period ID"),
+    hazard_type: str = Query("PDCHT", description="PDKM or PDCHT (operational PDCHT uses DASARIAN)"),
+):
+    from backend.forecaster_persistence_service import build_webgis_kecamatan_geojson
+    try:
+        return build_webgis_kecamatan_geojson(period_id=period_id, hazard_type=hazard_type)
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal membentuk GeoJSON WebGIS kecamatan: {e}",
+        )
+
+
+# ==============================================================================
+# ==============================================================================
+# PHASE 2 & 5: DECOUPLED GENERATOR OUTPUT (JPG / JSON), EXPLICIT SAVE & HISTORICAL MAP
+# ==============================================================================
+class GeneratorJpgRequest(BaseModel):
+    period_id: str
+    hazard_type: str  # 'PDKM' | 'PDCHT' (PDCHT strictly uses DASARIAN)
+    period_title: Optional[str] = None
+    kecamatan_decisions: Dict[str, Any] = Field(default_factory=dict)
+    regency_decisions: Optional[Dict[str, Any]] = None
+    final_narrative: Optional[str] = None
+    change_notes: Optional[str] = None
+    forecast_issue_date: Optional[str] = None
+
+
+class GeneratorJsonRequest(BaseModel):
+    period_id: str
+    hazard_type: str  # 'PDKM' | 'PDCHT' (from active dashboard filter)
+    pdcht_resolution: Optional[str] = "DASARIAN"  # 'DASARIAN' | 'BULANAN' | 'DASARIAN+BULANAN'
+    period_title: Optional[str] = None
+    kecamatan_decisions: Dict[str, Any] = Field(default_factory=dict)
+
+
+class GeneratorSaveRequest(BaseModel):
+    generation_id: str
+    final_narrative: Optional[str] = None
+    change_notes: Optional[str] = None
+
+
+def _require_authenticated_forecaster(current_user: Optional[Dict[str, Any]]) -> str:
+    if not current_user or not current_user.get("authenticated", True):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Autentikasi forecaster diperlukan untuk mengakses Generator Output dan Peta Hasil Tersimpan.",
+        )
+    return str(current_user.get("username") or current_user.get("sub") or "forecaster")
+
+
+@app.post(
+    "/api/v1/generator-output/generate-jpg",
+    tags=["Generator Output"],
+    summary="Generate official PDKM or PDCHT JPG only (staged; does NOT generate JSON or save to DB)",
+)
+def generate_jpg_only_endpoint(
+    payload: GeneratorJpgRequest,
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    saved_by = _require_authenticated_forecaster(current_user)
+    from backend.forecaster_persistence_service import generate_staged_jpg_output
+    try:
+        return generate_staged_jpg_output(
+            period_id=payload.period_id,
+            hazard_type=payload.hazard_type,
+            period_title=payload.period_title,
+            kecamatan_decisions=payload.kecamatan_decisions,
+            regency_decisions=payload.regency_decisions,
+            final_narrative=payload.final_narrative,
+            change_notes=payload.change_notes,
+            saved_by=saved_by,
+            forecast_issue_date=payload.forecast_issue_date,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal menghasilkan peta JPG resmi: {e}",
+        )
+
+
+@app.get(
+    "/api/v1/generator-output/staging/{generation_id}/jpg",
+    tags=["Generator Output"],
+    summary="Preview or download a staged JPG map by generation_id (authenticated, traversal-safe)",
+)
+def download_staged_jpg_endpoint(
+    generation_id: str,
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    _require_authenticated_forecaster(current_user)
+    from backend.forecaster_persistence_service import resolve_staged_jpg_path
+    try:
+        file_path, filename, media_type = resolve_staged_jpg_path(generation_id)
+        return FileResponse(
+            path=str(file_path),
+            filename=filename,
+            media_type=media_type,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(fnf))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memuat pratinjau JPG: {e}",
+        )
+
+
+@app.post(
+    "/api/v1/generator-output/generate-json",
+    tags=["Generator Output"],
+    summary="Generate WebGIS 80-kecamatan polygon-fill-only JSON only for PDKM or PDCHT (does NOT produce JPG or save to DB)",
+)
+def generate_json_only_endpoint(
+    payload: GeneratorJsonRequest,
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    _require_authenticated_forecaster(current_user)
+    from backend.forecaster_persistence_service import generate_webgis_json_output
+    try:
+        return generate_webgis_json_output(
+            period_id=payload.period_id,
+            hazard_type=payload.hazard_type,
+            period_title=payload.period_title,
+            kecamatan_decisions=payload.kecamatan_decisions,
+            pdcht_resolution=payload.pdcht_resolution or "DASARIAN",
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal menghasilkan JSON WebGIS: {e}",
+        )
+
+
+@app.post(
+    "/api/v1/generator-output/save",
+    tags=["Generator Output"],
+    summary="Explicitly save a reviewed generated JPG & snapshot (generation_id) as FINAL version without recalculating DSS-PIK",
+)
+def save_generated_output_endpoint(
+    payload: GeneratorSaveRequest,
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    saved_by = _require_authenticated_forecaster(current_user)
+    from backend.forecaster_persistence_service import save_generated_output
+    try:
+        return save_generated_output(
+            generation_id=payload.generation_id,
+            final_narrative=payload.final_narrative,
+            change_notes=payload.change_notes,
+            saved_by=saved_by,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(fnf))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal menyimpan hasil peringatan dini: {e}",
+        )
+
+
+@app.get(
+    "/api/v1/generator-output/historical-map/{period_id}",
+    tags=["Generator Output"],
+    summary="Retrieve saved FINAL forecaster warning maps (PDKM/PDCHT) strictly by period_id without recalculating",
+)
+def get_historical_warning_maps_endpoint(
+    period_id: str,
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    _require_authenticated_forecaster(current_user)
+    from backend.forecaster_persistence_service import get_historical_warning_maps_for_period
+    try:
+        return get_historical_warning_maps_for_period(period_id=period_id)
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memuat peta peringatan dini tersimpan untuk periode '{period_id}': {e}",
+        )
+
+
+@app.get(
+    "/api/v1/generator-output/archives/{archive_id}/download/{artifact_type}",
+    tags=["Generator Output"],
+    summary="Download persisted JPG or JSON artifact from saved forecaster result (authenticated, traversal-safe)",
+)
+def download_generator_output_artifact_endpoint(
+    archive_id: int,
+    artifact_type: str,
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    _require_authenticated_forecaster(current_user)
+    from backend.forecaster_persistence_service import resolve_archive_artifact_path
+    try:
+        file_path, filename, media_type = resolve_archive_artifact_path(archive_id, artifact_type)
+        return FileResponse(
+            path=str(file_path),
+            filename=filename,
+            media_type=media_type,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(fnf))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal mengunduh artefak tersimpan: {e}",
+        )
 
 
 # ==============================================================================

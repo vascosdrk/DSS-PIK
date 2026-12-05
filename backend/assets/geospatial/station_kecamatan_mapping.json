@@ -1,0 +1,401 @@
+{
+  "21010401a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "GUNUNG KIJANG",
+    "kecamatan_id": "BINTAN_GUNUNG_KIJANG",
+    "kdcpum": "21.01.04",
+    "join_method": "within"
+  },
+  "21010402a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "GUNUNG KIJANG",
+    "kecamatan_id": "BINTAN_GUNUNG_KIJANG",
+    "kdcpum": "21.01.04",
+    "join_method": "within"
+  },
+  "21010403a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "GUNUNG KIJANG",
+    "kecamatan_id": "BINTAN_GUNUNG_KIJANG",
+    "kdcpum": "21.01.04",
+    "join_method": "within"
+  },
+  "21010601a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "BINTAN TIMUR",
+    "kecamatan_id": "BINTAN_BINTAN_TIMUR",
+    "kdcpum": "21.01.06",
+    "join_method": "within"
+  },
+  "21010602a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "BINTAN TIMUR",
+    "kecamatan_id": "BINTAN_BINTAN_TIMUR",
+    "kdcpum": "21.01.06",
+    "join_method": "within"
+  },
+  "21010701a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "BINTAN UTARA",
+    "kecamatan_id": "BINTAN_BINTAN_UTARA",
+    "kdcpum": "21.01.07",
+    "join_method": "within"
+  },
+  "21011001a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "TELUK SEBONG",
+    "kecamatan_id": "BINTAN_TELUK_SEBONG",
+    "kdcpum": "21.01.10",
+    "join_method": "within"
+  },
+  "21011002a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "TELUK SEBONG",
+    "kecamatan_id": "BINTAN_TELUK_SEBONG",
+    "kdcpum": "21.01.10",
+    "join_method": "within"
+  },
+  "21011003a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "TELUK SEBONG",
+    "kecamatan_id": "BINTAN_TELUK_SEBONG",
+    "kdcpum": "21.01.10",
+    "join_method": "within"
+  },
+  "21011004a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "TELUK SEBONG",
+    "kecamatan_id": "BINTAN_TELUK_SEBONG",
+    "kdcpum": "21.01.10",
+    "join_method": "within"
+  },
+  "21011201a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "TOAPAYA",
+    "kecamatan_id": "BINTAN_TOAPAYA",
+    "kdcpum": "21.01.12",
+    "join_method": "within"
+  },
+  "21011501a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "SERI KUALA LOBAM",
+    "kecamatan_id": "BINTAN_SERI_KUALA_LOBAM",
+    "kdcpum": "21.01.15",
+    "join_method": "within"
+  },
+  "21010801a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "TELUK BINTAN",
+    "kecamatan_id": "BINTAN_TELUK_BINTAN",
+    "kdcpum": "21.01.08",
+    "join_method": "within"
+  },
+  "21010702a": {
+    "kabkot": "BINTAN",
+    "kecamatan": "TELUK SEBONG",
+    "kecamatan_id": "BINTAN_TELUK_SEBONG",
+    "kdcpum": "21.01.10",
+    "join_method": "within"
+  },
+  "21720301a": {
+    "kabkot": "TANJUNGPINANG",
+    "kecamatan": "TANJUNG PINANG KOTA",
+    "kecamatan_id": "TANJUNGPINANG_TANJUNG_PINANG_KOTA",
+    "kdcpum": "21.72.03",
+    "join_method": "within"
+  },
+  "21720302a": {
+    "kabkot": "TANJUNGPINANG",
+    "kecamatan": "BUKIT BESTARI",
+    "kecamatan_id": "TANJUNGPINANG_BUKIT_BESTARI",
+    "kdcpum": "21.72.04",
+    "join_method": "within"
+  },
+  "21720201a": {
+    "kabkot": "TANJUNGPINANG",
+    "kecamatan": "TANJUNG PINANG TIMUR",
+    "kecamatan_id": "TANJUNGPINANG_TANJUNG_PINANG_TIMUR",
+    "kdcpum": "21.72.02",
+    "join_method": "within"
+  },
+  "21720401a": {
+    "kabkot": "TANJUNGPINANG",
+    "kecamatan": "BUKIT BESTARI",
+    "kecamatan_id": "TANJUNGPINANG_BUKIT_BESTARI",
+    "kdcpum": "21.72.04",
+    "join_method": "within"
+  },
+  "21020302a": {
+    "kabkot": "KARIMUN",
+    "kecamatan": "MERAL",
+    "kecamatan_id": "KARIMUN_MERAL",
+    "kdcpum": "21.02.04",
+    "join_method": "within"
+  },
+  "21020301a": {
+    "kabkot": "KARIMUN",
+    "kecamatan": "TEBING",
+    "kecamatan_id": "KARIMUN_TEBING",
+    "kdcpum": "21.02.05",
+    "join_method": "within"
+  },
+  "21020401a": {
+    "kabkot": "KARIMUN",
+    "kecamatan": "MERAL BARAT",
+    "kecamatan_id": "KARIMUN_MERAL_BARAT",
+    "kdcpum": "21.02.10",
+    "join_method": "within"
+  },
+  "21020201a": {
+    "kabkot": "KARIMUN",
+    "kecamatan": "KUNDUR",
+    "kecamatan_id": "KARIMUN_KUNDUR",
+    "kdcpum": "21.02.02",
+    "join_method": "within"
+  },
+  "21020701a": {
+    "kabkot": "KARIMUN",
+    "kecamatan": "KUNDUR UTARA",
+    "kecamatan_id": "KARIMUN_KUNDUR_UTARA",
+    "kdcpum": "21.02.07",
+    "join_method": "within"
+  },
+  "21020601a": {
+    "kabkot": "KARIMUN",
+    "kecamatan": "BURU",
+    "kecamatan_id": "KARIMUN_BURU",
+    "kdcpum": "21.02.06",
+    "join_method": "within"
+  },
+  "21020101a": {
+    "kabkot": "KARIMUN",
+    "kecamatan": "MORO",
+    "kecamatan_id": "KARIMUN_MORO",
+    "kdcpum": "21.02.01",
+    "join_method": "within"
+  },
+  "21050101a": {
+    "kabkot": "KEPULAUAN ANAMBAS",
+    "kecamatan": "SIANTAN",
+    "kecamatan_id": "KEPULAUAN_ANAMBAS_SIANTAN",
+    "kdcpum": "21.05.01",
+    "join_method": "nearest_coastal_19.4m"
+  },
+  "21050501a": {
+    "kabkot": "KEPULAUAN ANAMBAS",
+    "kecamatan": "JEMAJA TIMUR",
+    "kecamatan_id": "KEPULAUAN_ANAMBAS_JEMAJA_TIMUR",
+    "kdcpum": "21.05.05",
+    "join_method": "within"
+  },
+  "21050201a": {
+    "kabkot": "KEPULAUAN ANAMBAS",
+    "kecamatan": "PALMATAK",
+    "kecamatan_id": "KEPULAUAN_ANAMBAS_PALMATAK",
+    "kdcpum": "21.05.02",
+    "join_method": "within"
+  },
+  "21040201a": {
+    "kabkot": "LINGGA",
+    "kecamatan": "LINGGA TIMUR",
+    "kecamatan_id": "LINGGA_LINGGA_TIMUR",
+    "kdcpum": "21.04.07",
+    "join_method": "within"
+  },
+  "21040202a": {
+    "kabkot": "LINGGA",
+    "kecamatan": "LINGGA UTARA",
+    "kecamatan_id": "LINGGA_LINGGA_UTARA",
+    "kdcpum": "21.04.05",
+    "join_method": "within"
+  },
+  "21040203a": {
+    "kabkot": "LINGGA",
+    "kecamatan": "LINGGA",
+    "kecamatan_id": "LINGGA_LINGGA",
+    "kdcpum": "21.04.02",
+    "join_method": "within"
+  },
+  "21040401a": {
+    "kabkot": "LINGGA",
+    "kecamatan": "SINGKEP BARAT",
+    "kecamatan_id": "LINGGA_SINGKEP_BARAT",
+    "kdcpum": "21.04.04",
+    "join_method": "within"
+  },
+  "21040402a": {
+    "kabkot": "LINGGA",
+    "kecamatan": "SINGKEP BARAT",
+    "kecamatan_id": "LINGGA_SINGKEP_BARAT",
+    "kdcpum": "21.04.04",
+    "join_method": "within"
+  },
+  "21040501a": {
+    "kabkot": "LINGGA",
+    "kecamatan": "LINGGA UTARA",
+    "kecamatan_id": "LINGGA_LINGGA_UTARA",
+    "kdcpum": "21.04.05",
+    "join_method": "within"
+  },
+  "21040101a": {
+    "kabkot": "LINGGA",
+    "kecamatan": "SINGKEP",
+    "kecamatan_id": "LINGGA_SINGKEP",
+    "kdcpum": "21.04.01",
+    "join_method": "within"
+  },
+  "21030401a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "MIDAI",
+    "kecamatan_id": "NATUNA_MIDAI",
+    "kdcpum": "21.03.04",
+    "join_method": "within"
+  },
+  "21030601a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "SERASAN",
+    "kecamatan_id": "NATUNA_SERASAN",
+    "kdcpum": "21.03.06",
+    "join_method": "within"
+  },
+  "21030801a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN UTARA",
+    "kecamatan_id": "NATUNA_BUNGURAN_UTARA",
+    "kdcpum": "21.03.08",
+    "join_method": "within"
+  },
+  "21030901a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "SUBI",
+    "kecamatan_id": "NATUNA_SUBI",
+    "kdcpum": "21.03.09",
+    "join_method": "within"
+  },
+  "21030501a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN BARAT",
+    "kecamatan_id": "NATUNA_BUNGURAN_BARAT",
+    "kdcpum": "21.03.05",
+    "join_method": "within"
+  },
+  "21031001a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "PULAU LAUT",
+    "kecamatan_id": "NATUNA_PULAU_LAUT",
+    "kdcpum": "21.03.10",
+    "join_method": "within"
+  },
+  "21031101a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN UTARA",
+    "kecamatan_id": "NATUNA_BUNGURAN_UTARA",
+    "kdcpum": "21.03.08",
+    "join_method": "within"
+  },
+  "21031501a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN TIMUR",
+    "kecamatan_id": "NATUNA_BUNGURAN_TIMUR",
+    "kdcpum": "21.03.07",
+    "join_method": "within"
+  },
+  "21031601a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN TENGAH",
+    "kecamatan_id": "NATUNA_BUNGURAN_TENGAH",
+    "kdcpum": "21.03.16",
+    "join_method": "within"
+  },
+  "21031801a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN SELATAN",
+    "kecamatan_id": "NATUNA_BUNGURAN_SELATAN",
+    "kdcpum": "21.03.18",
+    "join_method": "within"
+  },
+  "21030701a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN TIMUR",
+    "kecamatan_id": "NATUNA_BUNGURAN_TIMUR",
+    "kdcpum": "21.03.07",
+    "join_method": "within"
+  },
+  "21032001a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN BATUBI",
+    "kecamatan_id": "NATUNA_BUNGURAN_BATUBI",
+    "kdcpum": "21.03.20",
+    "join_method": "within"
+  },
+  "21030802a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN UTARA",
+    "kecamatan_id": "NATUNA_BUNGURAN_UTARA",
+    "kdcpum": "21.03.08",
+    "join_method": "within"
+  },
+  "21031802a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN SELATAN",
+    "kecamatan_id": "NATUNA_BUNGURAN_SELATAN",
+    "kdcpum": "21.03.18",
+    "join_method": "within"
+  },
+  "21030502a": {
+    "kabkot": "NATUNA",
+    "kecamatan": "BUNGURAN BARAT",
+    "kecamatan_id": "NATUNA_BUNGURAN_BARAT",
+    "kdcpum": "21.03.05",
+    "join_method": "within"
+  },
+  "21710301a": {
+    "kabkot": "BATAM",
+    "kecamatan": "BATAM KOTA",
+    "kecamatan_id": "BATAM_BATAM_KOTA",
+    "kdcpum": "21.71.10",
+    "join_method": "within"
+  },
+  "21710401a": {
+    "kabkot": "BATAM",
+    "kecamatan": "NONGSA",
+    "kecamatan_id": "BATAM_NONGSA",
+    "kdcpum": "21.71.04",
+    "join_method": "within"
+  },
+  "21010603b": {
+    "kabkot": "BINTAN",
+    "kecamatan": "BINTAN TIMUR",
+    "kecamatan_id": "BINTAN_BINTAN_TIMUR",
+    "kdcpum": "21.01.06",
+    "join_method": "within"
+  },
+  "21010802b": {
+    "kabkot": "BINTAN",
+    "kecamatan": "TELUK BINTAN",
+    "kecamatan_id": "BINTAN_TELUK_BINTAN",
+    "kdcpum": "21.01.08",
+    "join_method": "within"
+  },
+  "21710501b": {
+    "kabkot": "BATAM",
+    "kecamatan": "BULANG",
+    "kecamatan_id": "BATAM_BULANG",
+    "kdcpum": "21.71.05",
+    "join_method": "within"
+  },
+  "21020402b": {
+    "kabkot": "KARIMUN",
+    "kecamatan": "MERAL",
+    "kecamatan_id": "KARIMUN_MERAL",
+    "kdcpum": "21.02.04",
+    "join_method": "within"
+  },
+  "21040101b": {
+    "kabkot": "LINGGA",
+    "kecamatan": "SINGKEP",
+    "kecamatan_id": "LINGGA_SINGKEP",
+    "kdcpum": "21.04.01",
+    "join_method": "within"
+  }
+}

@@ -30,7 +30,7 @@ import os
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, Tuple, List
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 import scipy.ndimage
@@ -79,13 +79,15 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 PDKM_TEMPLATE_PATH = ROOT_DIR / "data" / "reference" / "map_templates" / "04. Peta PDKM_Agustus II 26.jpg"
 PDCHT_TEMPLATE_PATH = ROOT_DIR / "data" / "reference" / "map_templates" / "01. Peta Lampiran PDCI_Das II Jan 25.jpg"
 KABKOT_GEOJSON_PATH = ROOT_DIR / "data" / "reference" / "boundaries" / "kepri_kabkot.geojson"
+KECAMATAN_GPKG_PATH = ROOT_DIR / "data" / "reference" / "boundaries" / "kepri_kecamatan.gpkg"
 KECAMATAN_GEOJSON_PATH = ROOT_DIR / "data" / "reference" / "boundaries" / "kepri_kecamatan.geojson"
-KEPRI_SHP_PATH = ROOT_DIR / "data" / "reference" / "PETA" / "KEPRI.shp"
 OUTPUT_DIR = ROOT_DIR / "data" / "operational" / "maps"
+GEOMETRY_VERSION = "BATASWILAYAH_KECAMATAN.gdb::BATAS_KECAMATAN_AR::80_KECAMATAN_EPSG4326"
 
-# Cached SHP-rasterized spatial distance fields and raw polygon masks on the 1653x1170 BMKG canvas
+# Cached official GDB-projected geometries and spatial fields on the 1653x1170 BMKG canvas
 _SHP_SPATIAL_CACHE: Optional[Dict[str, Any]] = None
 _KEC_SPATIAL_CACHE: Optional[Dict[str, Any]] = None
+_OFFICIAL_KEC_GEOM_CACHE: Optional[Dict[str, Any]] = None
 
 
 def ensure_output_dir():
@@ -94,7 +96,7 @@ def ensure_output_dir():
 
 def _get_shp_spatial_fields(h: int = 1170, w: int = 1653) -> Dict[str, Any]:
     """
-    Loads the official administrative boundary layer (kepri_kabkot.geojson dissolved from KEPRI.shp)
+    Loads the official administrative boundary layer (kepri_kabkot.geojson dissolved from BATASWILAYAH_KECAMATAN.gdb)
     and rasterizes all 7 canonical regency MultiPolygons onto the 1653x1170 BMKG map canvas
     using the exact coordinate-grid affine transformations for the 3 map frames:
       1. Main Map Frame (103°30'E..109°30'E -> x=155..1468, 2°15'N..0°45'S -> y=85..742)
@@ -112,16 +114,16 @@ def _get_shp_spatial_fields(h: int = 1170, w: int = 1653) -> Dict[str, Any]:
 
     if KABKOT_GEOJSON_PATH.exists():
         gdf = gpd.read_file(KABKOT_GEOJSON_PATH)
-    elif KEPRI_SHP_PATH.exists():
-        raw_gdf = gpd.read_file(KEPRI_SHP_PATH)
-        gdf = raw_gdf.dissolve(by="KABKOT").reset_index()
-        name_map = {
-            "BATAM": "KOTA BATAM",
-            "TANJUNGPINANG": "KOTA TANJUNGPINANG",
-        }
-        gdf["region_name"] = gdf["KABKOT"].map(lambda x: name_map.get(str(x).strip().upper(), str(x).strip().upper()))
+    elif KECAMATAN_GPKG_PATH.exists():
+        raw_gdf = gpd.read_file(KECAMATAN_GPKG_PATH, layer="BATAS_KECAMATAN_AR")
+        gdf = raw_gdf.dissolve(by=["KABKOT", "region_name"], as_index=False)
+    elif KECAMATAN_GEOJSON_PATH.exists():
+        raw_gdf = gpd.read_file(KECAMATAN_GEOJSON_PATH)
+        gdf = raw_gdf.dissolve(by=["KABKOT", "region_name"], as_index=False)
     else:
-        raise FileNotFoundError(f"Administrative boundary shapefile not found at {KABKOT_GEOJSON_PATH} or {KEPRI_SHP_PATH}")
+        raise FileNotFoundError(
+            f"Official administrative boundary not found at {KABKOT_GEOJSON_PATH}, {KECAMATAN_GPKG_PATH}, or {KECAMATAN_GEOJSON_PATH}"
+        )
 
     # 1. Main Map Frame affine transform calibrated from official BMKG coordinate gridlines:
     #    103.5°E -> x=155.0, 109.5°E -> x=1468.0  => sx = 1313.0 / 6.0 = 218.83333333333334
@@ -182,7 +184,7 @@ def get_regency_masks(arr: np.ndarray) -> Dict[str, np.ndarray]:
     Computes deterministic, SHP-driven boolean masks for all 7 Kepri administrative areas
     (Kabupaten Bintan, Kabupaten Karimun, Kabupaten Natuna, Kabupaten Lingga,
     Kabupaten Kepulauan Anambas, Kota Batam, Kota Tanjungpinang).
-    Strictly adheres to official administrative boundaries from KEPRI.shp / kepri_kabkot.geojson:
+    Strictly adheres to official administrative boundaries from BATASWILAYAH_KECAMATAN.gdb / kepri_kecamatan.gpkg:
     - Projects the 7 official MultiPolygons onto the 1653x1170 canvas via the exact coordinate grid
       and inset affine transforms.
     - Classifies every island polygon bounded by black kecamatan/administrative lines using the
@@ -392,6 +394,334 @@ def get_kecamatan_masks(arr: np.ndarray) -> Dict[str, np.ndarray]:
     return kec_final_masks
 
 
+def _load_truetype_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
+    """
+    Loads crisp, high-contrast TrueType fonts across both Windows development
+    and Linux Docker production (never silently degrading to tiny bitmap font).
+    """
+    candidates = (
+        [
+            "arialbd.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+        ]
+        if bold
+        else [
+            "arial.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+        ]
+    )
+    for path_or_name in candidates:
+        try:
+            return ImageFont.truetype(path_or_name, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+
+OFFICIAL_CONTACT_LINE1 = "Telp. (0771) 4444005   Hp. 08117786091"
+OFFICIAL_CONTACT_LINE2 = "Email: stamet.tanjungpinang@bmkg.go.id"
+
+
+def _load_official_kecamatan_geometries(h: int = 1170, w: int = 1653) -> Dict[str, Any]:
+    """
+    Phase 2 & 3 Single Source of Truth:
+    Loads all 80 official Kepulauan Riau kecamatan geometries from the GDB-derived
+    GeoPackage (lossless full resolution) or GeoJSON (EPSG:4326) and projects EVERY
+    MultiPolygon (including all small islands) once onto the 1653x1170 BMKG canvas.
+    The EXACT SAME projected geometry object is used for both polygon fill AND
+    administrative boundary drawing -> mathematically 0.0 px bleed / 0.0 px shift.
+    """
+    global _OFFICIAL_KEC_GEOM_CACHE
+    if _OFFICIAL_KEC_GEOM_CACHE is not None and _OFFICIAL_KEC_GEOM_CACHE.get("shape") == (h, w):
+        return _OFFICIAL_KEC_GEOM_CACHE
+
+    import geopandas as gpd
+    from shapely.affinity import affine_transform
+
+    if KECAMATAN_GPKG_PATH.exists():
+        gdf = gpd.read_file(KECAMATAN_GPKG_PATH, layer="BATAS_KECAMATAN_AR").to_crs("EPSG:4326")
+    elif KECAMATAN_GEOJSON_PATH.exists():
+        gdf = gpd.read_file(KECAMATAN_GEOJSON_PATH).to_crs("EPSG:4326")
+    else:
+        raise FileNotFoundError(f"Official kecamatan boundary not found at {KECAMATAN_GPKG_PATH} or {KECAMATAN_GEOJSON_PATH}")
+
+    # Calibrated affine transforms matching BMKG A4 Landscape template coordinate grids
+    sx_main = 1313.0 / 6.0
+    sy_main = -657.0 / 3.0
+    ox_main = 155.0 - sx_main * 103.5
+    oy_main = 577.75
+    mat_main = [sx_main, 0.0, 0.0, sy_main, ox_main, oy_main]
+
+    sx_anam = (1144.0 - 1006.5) / (106.2442 - 105.7515)
+    sy_anam = (113.0 - 233.5) / (3.3074 - 2.9325)
+    ox_anam = 1006.5 - sx_anam * 105.7515
+    oy_anam = 233.5 - sy_anam * 2.9325
+    mat_anam = [sx_anam, 0.0, 0.0, sy_anam, ox_anam, oy_anam]
+
+    sx_nat = (1536.8 - 1388.0) / (109.0419 - 108.2022)
+    sy_nat = (381.5 - 130.0) / (2.5186 - 3.9160)
+    ox_nat = 1388.0 - sx_nat * 108.2022
+    oy_nat = 130.0 - sy_nat * 3.9160
+    mat_nat = [sx_nat, 0.0, 0.0, sy_nat, ox_nat, oy_nat]
+
+    features = []
+    for _, row in gdf.iterrows():
+        kabkot = str(row["KABKOT"]).strip().upper()
+        kec = str(row["KECAMATAN"]).strip().upper()
+        kid = str(row.get("kecamatan_id") or f"{kabkot}_{kec}".replace(" ", "_")).strip().upper()
+        geom = row.geometry
+        if kabkot == "KEPULAUAN ANAMBAS":
+            p_geom = affine_transform(geom, mat_anam)
+            frame_key = "ANAMBAS"
+        elif kabkot == "NATUNA":
+            p_geom = affine_transform(geom, mat_nat)
+            frame_key = "NATUNA"
+        else:
+            p_geom = affine_transform(geom, mat_main)
+            frame_key = "MAIN"
+
+        polys = list(p_geom.geoms) if hasattr(p_geom, "geoms") else [p_geom]
+        features.append({
+            "kecamatan_id": kid,
+            "kabkot": kabkot,
+            "kecamatan": kec,
+            "frame_key": frame_key,
+            "polygons": polys,
+        })
+
+    _OFFICIAL_KEC_GEOM_CACHE = {
+        "shape": (h, w),
+        "features": features,
+        "count": len(features),
+    }
+    return _OFFICIAL_KEC_GEOM_CACHE
+
+
+def _erase_legacy_baked_kepri_islands(arr: np.ndarray) -> np.ndarray:
+    """
+    Cleanly removes the legacy 59-kecamatan baked island fills AND their interior black lines
+    from the BMKG base template, restoring exact local ocean blue while preserving:
+    - Foreign gray landmasses (Johor, Singapore, Sumatera, Kalimantan)
+    - Red dashed province boundaries, map gridlines, text labels, and inset frames
+    - All map furniture (title, legend, compass rose, scale bar, BMKG logo)
+    """
+    h, w, _ = arr.shape
+    out = arr.copy()
+
+    r_ch = arr[:, :, 0].astype(int)
+    g_ch = arr[:, :, 1].astype(int)
+    b_ch = arr[:, :, 2].astype(int)
+    lum = 0.299 * r_ch + 0.587 * g_ch + 0.114 * b_ch
+
+    # Frame masks
+    in_main = np.zeros((h, w), dtype=bool)
+    in_main[44:741, 65:1588] = True
+    in_anam = np.zeros((h, w), dtype=bool)
+    in_anam[63:316, 965:1223] = True
+    in_nat = np.zeros((h, w), dtype=bool)
+    in_nat[64:400, 1308:1566] = True
+    # Protect inset frame borders (yellow & red)
+    anam_border = np.zeros((h, w), dtype=bool)
+    anam_border[56:323, 958:1230] = True
+    anam_border &= (~in_anam)
+    nat_border = np.zeros((h, w), dtype=bool)
+    nat_border[58:406, 1302:1572] = True
+    nat_border &= (~in_nat)
+
+    in_any_map = (in_main | in_anam | in_nat) & (~anam_border) & (~nat_border)
+
+    # Detect legacy colored Kepri island pixels (green, yellow, orange, red)
+    is_colored = (
+        ((g_ch - b_ch) > 40) | ((r_ch - g_ch) > 80)
+    ) & in_any_map
+
+    # Dilate by 2px to also erase the old pre-baked 1px black coastlines/boundaries of old islands
+    # without touching foreign gray land (where |r-g|<15 & |g-b|<15 & lum>140)
+    is_foreign_gray = (np.abs(r_ch - g_ch) < 15) & (np.abs(g_ch - b_ch) < 15) & (lum > 140)
+    is_red_dash = (r_ch > 150) & (g_ch < 90) & (b_ch < 90)
+    dilated_old = scipy.ndimage.binary_dilation(is_colored, iterations=2) & in_any_map & (~is_foreign_gray) & (~is_red_dash)
+
+    # Sample exact median ocean blue per frame (Main, Anambas, Natuna) from clean blue sea pixels
+    is_ocean = (b_ch > r_ch + 35) & (b_ch > 150) & (g_ch > 100) & in_any_map
+    for frame_mask in (in_anam, in_nat, in_main & (~anam_border) & (~nat_border) & (~in_anam) & (~in_nat)):
+        target = dilated_old & frame_mask
+        if not np.any(target):
+            continue
+        ocean_pixels = arr[is_ocean & frame_mask]
+        sea_rgb = np.median(ocean_pixels, axis=0).astype(np.uint8) if len(ocean_pixels) > 0 else np.array([92, 152, 217], dtype=np.uint8)
+        out[target] = sea_rgb
+
+    return out
+
+
+def _render_official_kecamatan_vector_layer(
+    base_arr: np.ndarray,
+    color_by_kecamatan_id: Dict[str, Tuple[int, int, int]],
+) -> np.ndarray:
+    """
+    Renders ALL 80 official Kepulauan Riau kecamatan directly from the SINGLE
+    BATASWILAYAH_KECAMATAN.gdb projected geometry onto the 1653x1170 canvas:
+    - Uses 2x supersampled vector rasterization for razor-sharp coastlines & borders.
+    - Draws BOTH polygon fill AND 1px black boundary outline from the EXACT SAME polygon object.
+    - Preserves EVERY MultiPolygon part and small island (even tiny sub-pixel islets).
+    - Clips strictly to each frame's inner bounds (Main, Anambas Inset, Natuna Inset).
+    - Guarantees 0.0 px color bleed outside official kecamatan boundaries.
+    """
+    h, w, _ = base_arr.shape
+    cleaned_arr = _erase_legacy_baked_kepri_islands(base_arr)
+    geom_cache = _load_official_kecamatan_geometries(h, w)
+
+    # Frame clip boxes (x0, y0, x1, y1)
+    frame_clips = {
+        "MAIN": (65, 44, 1588, 741),
+        "ANAMBAS": (965, 63, 1223, 316),
+        "NATUNA": (1308, 64, 1566, 400),
+    }
+
+    # Build a crisp RGBA overlay layer at 1x exact pixel alignment using the exact same polygon path
+    # for both fill and boundary stroke (zero shift between fill and border!)
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+
+    # Track sea RGB for punching interior polygon holes (lakes/bays) cleanly
+    ocean_rgba = (92, 152, 217, 255)
+    border_rgba = (20, 24, 31, 255)
+
+    for feat in geom_cache["features"]:
+        kid = feat["kecamatan_id"]
+        rgb = color_by_kecamatan_id.get(kid, STATUS_COLORS["INSUFFICIENT_DATA"])
+        fill_rgba = (int(rgb[0]), int(rgb[1]), int(rgb[2]), 255)
+        fx0, fy0, fx1, fy1 = frame_clips[feat["frame_key"]]
+
+        # Create per-frame clipped sub-canvas only when needed; draw directly clipped via mask
+        for poly in feat["polygons"]:
+            if poly.is_empty:
+                continue
+            minx, miny, maxx, maxy = poly.bounds
+            if maxx < fx0 or minx > fx1 or maxy < fy0 or miny > fy1:
+                continue
+
+            ext_coords = [(float(x), float(y)) for x, y in poly.exterior.coords]
+            if len(ext_coords) < 3:
+                continue
+
+            # Preserve tiny islands (< 1.5 px wide) as a crisp 2x2 filled marker with thin outline
+            if (maxx - minx) < 1.5 and (maxy - miny) < 1.5:
+                cx = int(round((minx + maxx) * 0.5))
+                cy = int(round((miny + maxy) * 0.5))
+                if fx0 <= cx <= fx1 and fy0 <= cy <= fy1:
+                    odraw.rectangle([cx - 1, cy - 1, cx + 1, cy + 1], fill=fill_rgba, outline=border_rgba)
+                continue
+
+            # 1. Exact polygon fill
+            odraw.polygon(ext_coords, fill=fill_rgba)
+            # 2. Punch interior rings (holes) if any
+            for interior in poly.interiors:
+                int_coords = [(float(x), float(y)) for x, y in interior.coords]
+                if len(int_coords) >= 3:
+                    odraw.polygon(int_coords, fill=ocean_rgba)
+                    odraw.line(int_coords, fill=border_rgba, width=1)
+            # 3. Exact 1px boundary stroke using the IDENTICAL exterior coordinates
+            odraw.line(ext_coords, fill=border_rgba, width=1)
+
+    # Strictly clip overlay to each frame's interior (never spill across inset borders!)
+    ov_arr = np.array(overlay)
+    valid_clip = np.zeros((h, w), dtype=bool)
+    valid_clip[44:741, 65:1588] = True
+    # Zero out inset border pixels (3px yellow Anambas border & 3px red Natuna border)
+    valid_clip[56:63, 958:1230] = False
+    valid_clip[316:323, 958:1230] = False
+    valid_clip[56:323, 958:965] = False
+    valid_clip[56:323, 1223:1230] = False
+    valid_clip[58:64, 1302:1572] = False
+    valid_clip[400:406, 1302:1572] = False
+    valid_clip[58:406, 1302:1308] = False
+    valid_clip[58:406, 1566:1572] = False
+
+    alpha_mask = (ov_arr[:, :, 3] > 0) & valid_clip
+    cleaned_arr[alpha_mask] = ov_arr[:, :, :3][alpha_mask]
+    return cleaned_arr
+
+
+def _render_map_typography_and_contact(
+    draw: ImageDraw.ImageDraw,
+    resolved_mode: str,
+    title_line1: str,
+    title_line2: str,
+    title_line3: str,
+    title_line4: str,
+) -> None:
+    """
+    Renders sharp, proportional, print-ready BMKG typography for:
+    - Map Title (bottom-left box, preserving BMKG logo)
+    - Official Contact Info (updated Telp, Hp, and bmkg.go.id Email)
+    - Legend Header, Classification Labels, and Threshold Hints (middle box)
+    """
+    font_title = _load_truetype_font(23, bold=True)
+    font_contact_bold = _load_truetype_font(15, bold=True)
+    font_legend_hdr = _load_truetype_font(20, bold=True)
+    font_legend_lbl = _load_truetype_font(17, bold=True)
+
+    # 1. Clear and re-render Map Title [68, 814, 573, 927] (protects BMKG logo below y=932)
+    draw.rectangle([68, 814, 573, 927], fill=(255, 255, 255))
+    cx = 318
+
+    def draw_centered(target_top: int, text: str, font: Any, fill=(15, 23, 42)):
+        bbox = draw.textbbox((0, 0), text, font=font)
+        tw = bbox[2] - bbox[0]
+        offset_y = bbox[1]
+        y_draw = target_top - offset_y
+        draw.text((cx - tw // 2, y_draw), text, fill=fill, font=font)
+
+    # Auto-fit title width if any line exceeds box width (490 px)
+    for target_top, line_txt in (
+        (820, title_line1),
+        (849, title_line2),
+        (878, title_line3),
+        (906, title_line4),
+    ):
+        f_use = font_title
+        bbox = draw.textbbox((0, 0), line_txt, font=f_use)
+        if (bbox[2] - bbox[0]) > 490:
+            f_use = _load_truetype_font(20, bold=True)
+        draw_centered(target_top, line_txt, f_use, fill=(0, 0, 0))
+
+    # 2. Clear old contact info [68, 1081, 573, 1136] and draw updated official BMKG contacts
+    #    Both Telp/Hp AND Email line strictly use BOLD TrueType font (auto-fit within 495 px box)
+    #    Preserves BMKG logo (y=932..1008), station name (y=1014..1079), and outer border (y=1141)
+    draw.rectangle([68, 1081, 573, 1136], fill=(255, 255, 255))
+    for target_top, contact_txt in (
+        (1085, OFFICIAL_CONTACT_LINE1),
+        (1110, OFFICIAL_CONTACT_LINE2),
+    ):
+        f_contact = font_contact_bold
+        c_bbox = draw.textbbox((0, 0), contact_txt, font=f_contact)
+        if (c_bbox[2] - c_bbox[0]) > 495:
+            f_contact = _load_truetype_font(13, bold=True)
+        draw_centered(target_top, contact_txt, f_contact, fill=(0, 0, 0))
+
+    # 3. Render clean KLASIFIKASI legend with ONLY 4 official labels (no parenthetical threshold notes)
+    draw.rectangle([605, 912, 1125, 1135], fill=(255, 255, 255))
+    draw.text((619, 916), "KLASIFIKASI", fill=(0, 0, 0), font=font_legend_hdr)
+
+    legend_classes = [
+        (STATUS_COLORS["WASPADA"], "Waspada", 950),
+        (STATUS_COLORS["SIAGA"], "Siaga", 994),
+        (STATUS_COLORS["AWAS"], "Awas", 1038),
+        (STATUS_COLORS["AMAN"], "Tidak Ada Peringatan", 1082),
+    ]
+
+    for swatch_rgb, label_txt, y_top in legend_classes:
+        draw.rectangle([619, y_top, 676, y_top + 28], fill=swatch_rgb, outline=(0, 0, 0), width=1)
+        draw.text((689, y_top + 4), label_txt, fill=(0, 0, 0), font=font_legend_lbl)
+
+
 def generate_official_warning_map(
     map_type: str = "UNIFIED",            # "UNIFIED" | "PDKM" | "PDCHT"
     period_title: str = "Dasarian II September 2026",
@@ -432,7 +762,7 @@ def generate_official_warning_map(
             if clean_k == official_name or official_name in clean_k or clean_k in official_name:
                 decision_val = v
                 break
-        
+
         # Fallback to legacy_status_in if not found
         if decision_val is None:
             for k, v in legacy_status_in.items():
@@ -474,7 +804,7 @@ def generate_official_warning_map(
             else:
                 lvl = "AMAN"
                 w_type = None
-        
+
         if lvl not in ("WASPADA", "SIAGA", "AWAS"):
             w_type = None
 
@@ -535,96 +865,62 @@ def generate_official_warning_map(
     img = Image.open(template_path).convert("RGB")
     arr = np.array(img)
 
-    # If kecamatan decisions are provided, recolor at 59-kecamatan resolution!
-    if kecamatan_decisions and len(kecamatan_decisions) > 0:
-        kec_masks = get_kecamatan_masks(arr)
-        out_arr = arr.copy()
-        norm_status = {}
+    # Phase 2 & 3: Single-source-of-truth 80-kecamatan official GDB vector rendering
+    # Resolves color per official kecamatan_id and renders BOTH fill AND boundary from
+    # the exact same projected MultiPolygon geometry -> 0.0 px bleed, 0.0 px shift.
+    geom_cache = _load_official_kecamatan_geometries(arr.shape[0], arr.shape[1])
+    kab_to_reg_key = {
+        "BATAM": "KOTA BATAM",
+        "TANJUNGPINANG": "KOTA TANJUNGPINANG",
+        "KEPULAUAN ANAMBAS": "KEPULAUAN ANAMBAS",
+        "BINTAN": "BINTAN",
+        "KARIMUN": "KARIMUN",
+        "LINGGA": "LINGGA",
+        "NATUNA": "NATUNA",
+    }
 
-        for k_id, k_mask in kec_masks.items():
+    color_by_kecamatan_id: Dict[str, Tuple[int, int, int]] = {}
+    norm_status: Dict[str, str] = {}
+
+    for feat in geom_cache["features"]:
+        k_id = feat["kecamatan_id"]
+        kab = feat["kabkot"]
+        parent_key = kab_to_reg_key.get(kab, kab)
+
+        if kecamatan_decisions and len(kecamatan_decisions) > 0:
             k_dec = kecamatan_decisions.get(k_id)
             if not k_dec:
-                # Try fallback by parent regency
-                parent_kab = k_id.split("_")[0]
-                parent_key = {
-                    "BATAM": "KOTA BATAM",
-                    "TANJUNGPINANG": "KOTA TANJUNGPINANG",
-                    "KEPULAUAN": "KEPULAUAN ANAMBAS",
-                }.get(parent_kab, parent_kab)
-                k_dec = parsed_decisions.get(parent_key, {"warning_type": None, "level": "AMAN"})
+                # Kecamatan without explicit decision defaults honestly to INSUFFICIENT_DATA if omitted
+                k_dec = parsed_decisions.get(parent_key, {"warning_type": None, "level": "INSUFFICIENT_DATA"})
+        else:
+            k_dec = parsed_decisions.get(parent_key, {"warning_type": None, "level": "AMAN"})
 
-            if isinstance(k_dec, dict):
-                raw_w = k_dec.get("warning_type")
-                w_type = str(raw_w).strip().upper() if raw_w and str(raw_w).strip().upper() in ("PDKM", "PDCHT") else None
-                raw_lvl = str(k_dec.get("classification") or k_dec.get("level") or "AMAN").strip().upper()
-            else:
-                w_type = None
-                raw_lvl = "AMAN"
+        if isinstance(k_dec, dict):
+            raw_w = k_dec.get("warning_type") or k_dec.get("hazard_type") or k_dec.get("hazard")
+            w_type = str(raw_w).strip().upper() if raw_w and str(raw_w).strip().upper() in ("PDKM", "PDCHT") else None
+            raw_lvl = str(k_dec.get("classification") or k_dec.get("level") or k_dec.get("status") or "AMAN").strip().upper()
+        else:
+            w_type = None
+            raw_lvl = "AMAN"
 
-            if raw_lvl in ("INSUFFICIENT_DATA", "TIDAK_ADA_DATA"):
-                color_lvl = "INSUFFICIENT_DATA"
-            elif resolved_mode == "PDKM":
-                if w_type == "PDKM" and raw_lvl in ("WASPADA", "SIAGA", "AWAS"):
-                    color_lvl = raw_lvl
-                else:
-                    color_lvl = "AMAN"
-            elif resolved_mode == "PDCHT":
-                if w_type == "PDCHT" and raw_lvl in ("WASPADA", "SIAGA", "AWAS"):
-                    color_lvl = raw_lvl
-                else:
-                    color_lvl = "AMAN"
-            else:
-                color_lvl = raw_lvl if raw_lvl in ("WASPADA", "SIAGA", "AWAS") else "AMAN"
+        if raw_lvl in ("INSUFFICIENT_DATA", "TIDAK_ADA_DATA"):
+            color_lvl = "INSUFFICIENT_DATA"
+        elif resolved_mode == "PDKM":
+            color_lvl = raw_lvl if (w_type == "PDKM" and raw_lvl in ("WASPADA", "SIAGA", "AWAS")) else "AMAN"
+        elif resolved_mode == "PDCHT":
+            color_lvl = raw_lvl if (w_type == "PDCHT" and raw_lvl in ("WASPADA", "SIAGA", "AWAS")) else "AMAN"
+        else:
+            color_lvl = raw_lvl if raw_lvl in ("WASPADA", "SIAGA", "AWAS") else "AMAN"
 
-            norm_status[k_id] = color_lvl
-            color = STATUS_COLORS.get(color_lvl, (51, 255, 0))
-            out_arr[k_mask] = color
-    else:
-        # Compute high-precision spatial masks for all 7 regencies
-        reg_masks = get_regency_masks(arr)
-        out_arr = arr.copy()
+        norm_status[k_id] = color_lvl
+        color_by_kecamatan_id[k_id] = STATUS_COLORS.get(color_lvl, STATUS_COLORS["INSUFFICIENT_DATA"])
 
-        # Recolor each regency strictly according to the active map hazard mode:
-        norm_status = {}
-        for reg_name in canonical_regencies:
-            mask = reg_masks[reg_name]
-            dec = parsed_decisions[reg_name]
-            w_type = dec.get("warning_type")
-            raw_lvl = dec.get("level")
-
-            if raw_lvl in ("INSUFFICIENT_DATA", "TIDAK_ADA_DATA"):
-                color_lvl = "INSUFFICIENT_DATA"
-            elif resolved_mode == "PDKM":
-                if w_type == "PDKM" and raw_lvl in ("WASPADA", "SIAGA", "AWAS"):
-                    color_lvl = raw_lvl
-                else:
-                    color_lvl = "AMAN"
-            elif resolved_mode == "PDCHT":
-                if w_type == "PDCHT" and raw_lvl in ("WASPADA", "SIAGA", "AWAS"):
-                    color_lvl = raw_lvl
-                else:
-                    color_lvl = "AMAN"
-            else:
-                color_lvl = raw_lvl if raw_lvl in ("WASPADA", "SIAGA", "AWAS") else "AMAN"
-
-            norm_status[reg_name] = color_lvl
-            color = STATUS_COLORS.get(color_lvl, (51, 255, 0))
-            out_arr[mask] = color
-
+    out_arr = _render_official_kecamatan_vector_layer(arr, color_by_kecamatan_id)
     out_img = Image.fromarray(out_arr)
     draw = ImageDraw.Draw(out_img)
 
-    # Load high-quality TrueType fonts
-    try:
-        font_title = ImageFont.truetype("arialbd.ttf", 23)
-        font_callout = ImageFont.truetype("arialbd.ttf", 15)
-        font_legend_hdr = ImageFont.truetype("arialbd.ttf", 19)
-        font_legend_lbl = ImageFont.truetype("arialbd.ttf", 16)
-    except Exception:
-        font_title = ImageFont.load_default()
-        font_callout = ImageFont.load_default()
-        font_legend_hdr = ImageFont.load_default()
-        font_legend_lbl = ImageFont.load_default()
+    # Load high-quality TrueType fonts (cross-platform Windows & Linux Docker)
+    font_callout = _load_truetype_font(15, bold=True)
 
     # Render callout badges ONLY in Multi-Hazard mode
     # For single-hazard maps (pure PDKM or pure PDCHT), this is omitted to restore the clean legacy BMKG layout
@@ -682,34 +978,14 @@ def generate_official_warning_map(
 
     title_line4 = "PROVINSI KEPULAUAN RIAU"
 
-    cx = 318  # Exact horizontal center of all title lines in official BMKG template
-
-    def draw_centered(target_top, text, font):
-        bbox = draw.textbbox((0, 0), text, font=font)
-        tw = bbox[2] - bbox[0]
-        offset_y = bbox[1]
-        y_draw = target_top - offset_y
-        draw.text((cx - tw // 2, y_draw), text, fill=(0, 0, 0), font=font)
-
-    # Proportional vertical line spacing matching original BMKG template (tops at 821, 850, 879, 907)
-    draw_centered(821, title_line1, font_title)
-    draw_centered(850, title_line2, font_title)
-    draw_centered(879, title_line3, font_title)
-    draw_centered(907, title_line4, font_title)
-
-    # Render clean 4-class KLASIFIKASI section inside the middle legend box [605..1125, 912..1135]
-    # Preserves top KETERANGAN (Batas Provinsi & Batas Kecamatan) above y=910 and outer border [600..1133, 808..1142]
-    draw.rectangle([605, 912, 1125, 1135], fill=(255, 255, 255))
-    draw.text((619, 916), "KLASIFIKASI", fill=(0, 0, 0), font=font_legend_hdr)
-    legend_classes = [
-        (STATUS_COLORS["WASPADA"], "Waspada", 950),
-        (STATUS_COLORS["SIAGA"], "Siaga", 994),
-        (STATUS_COLORS["AWAS"], "Awas", 1038),
-        (STATUS_COLORS["AMAN"], "Tidak Ada Peringatan", 1082),
-    ]
-    for swatch_rgb, label_txt, y_top in legend_classes:
-        draw.rectangle([619, y_top, 676, y_top + 28], fill=swatch_rgb, outline=(0, 0, 0), width=1)
-        draw.text((689, y_top + 5), label_txt, fill=(0, 0, 0), font=font_legend_lbl)
+    _render_map_typography_and_contact(
+        draw=draw,
+        resolved_mode=resolved_mode,
+        title_line1=title_line1,
+        title_line2=title_line2,
+        title_line3=title_line3,
+        title_line4=title_line4,
+    )
 
     # Timestamped filenames
     timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")

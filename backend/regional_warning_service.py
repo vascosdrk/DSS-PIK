@@ -500,7 +500,7 @@ def _normalize_warning_level(raw_level: Optional[str]) -> str:
 def evaluate_station_hazards_item(
     stn_item: Dict[str, Any],
     period_label: str,
-    pdcht_resolution: str = "GABUNGAN",
+    pdcht_resolution: str = "DASARIAN",
 ) -> Dict[str, Any]:
     """
     Evaluates a single station item from a period snapshot for PDKM and PDCHT independently
@@ -781,7 +781,7 @@ def compute_regional_recommendations(
     period_id: Optional[str] = None,
     snap_override: Optional[Dict[str, Any]] = None,
     min_coverage_pct: float = DEFAULT_MIN_COVERAGE_PCT,
-    pdcht_resolution: str = "GABUNGAN",
+    pdcht_resolution: str = "DASARIAN",
 ) -> Dict[str, Any]:
     """
     Computes regional recommendations for all 7 Kabupaten/Kota of Kepulauan Riau,
@@ -1108,7 +1108,7 @@ def compute_kecamatan_recommendations(
     period_id: Optional[str] = None,
     snap_override: Optional[Dict[str, Any]] = None,
     min_coverage_pct: float = DEFAULT_MIN_COVERAGE_PCT,
-    pdcht_resolution: str = "GABUNGAN",
+    pdcht_resolution: str = "DASARIAN",
 ) -> Dict[str, Any]:
     """
     Computes recommendations at KECAMATAN level (59 kecamatan across Kepulauan Riau).
@@ -1200,38 +1200,37 @@ def compute_kecamatan_recommendations(
             )
             inherited_from_parent = False
         else:
-            parent_pdkm = p_reg["pdkm"] if p_reg else {}
-            parent_pdcht = p_reg["pdcht"] if p_reg else {}
-
+            # Phase 2.3: Kecamatan without any weather station MUST NOT auto-default to AMAN.
+            # Report honest INSUFFICIENT_DATA / Tidak Ada Data unless forecaster explicitly decides.
             pdkm_agg = {
                 "hazard_code": "PDKM",
                 "hazard_name": HAZARD_NAMES["PDKM"],
-                "recommended_level": parent_pdkm.get("recommended_level", "AMAN"),
-                "recommended_color_hex": LEVEL_COLOR_HEX.get(parent_pdkm.get("recommended_level", "AMAN"), "#94A3B8"),
-                "data_status": "INHERITED_FROM_REGENCY",
-                "insufficient_reason": None,
+                "recommended_level": "INSUFFICIENT_DATA",
+                "recommended_color_hex": LEVEL_COLOR_HEX["INSUFFICIENT_DATA"],
+                "data_status": "INSUFFICIENT_DATA",
+                "insufficient_reason": f"Belum terdapat pos hujan dalam wilayah Kecamatan {kname} ({kabkot}).",
                 "station_coverage": {"total_master": 0, "applicable_total": 0, "valid": 0, "missing": 0, "percentage": 0.0},
                 "triggering_stations_count": 0,
                 "triggering_stations": [],
                 "missing_stations": [],
                 "causing_indicators": [],
-                "default_narrative": f"Mengikuti status Kabupaten/Kota ({kabkot}): PDKM {parent_pdkm.get('recommended_level', 'AMAN')}.",
+                "default_narrative": f"Data pos hujan belum tersedia untuk Kecamatan {kname}, {kabkot} (Data Tidak Tersedia).",
             }
             pdcht_agg = {
                 "hazard_code": "PDCHT",
                 "hazard_name": HAZARD_NAMES["PDCHT"],
-                "recommended_level": parent_pdcht.get("recommended_level", "AMAN"),
-                "recommended_color_hex": LEVEL_COLOR_HEX.get(parent_pdcht.get("recommended_level", "AMAN"), "#94A3B8"),
-                "data_status": "INHERITED_FROM_REGENCY",
-                "insufficient_reason": None,
+                "recommended_level": "INSUFFICIENT_DATA",
+                "recommended_color_hex": LEVEL_COLOR_HEX["INSUFFICIENT_DATA"],
+                "data_status": "INSUFFICIENT_DATA",
+                "insufficient_reason": f"Belum terdapat pos hujan dalam wilayah Kecamatan {kname} ({kabkot}).",
                 "station_coverage": {"total_master": 0, "applicable_total": 0, "valid": 0, "missing": 0, "percentage": 0.0},
                 "triggering_stations_count": 0,
                 "triggering_stations": [],
                 "missing_stations": [],
                 "causing_indicators": [],
-                "default_narrative": f"Mengikuti status Kabupaten/Kota ({kabkot}): PDCHT {parent_pdcht.get('recommended_level', 'AMAN')}.",
+                "default_narrative": f"Data pos hujan belum tersedia untuk Kecamatan {kname}, {kabkot} (Data Tidak Tersedia).",
             }
-            inherited_from_parent = True
+            inherited_from_parent = False
 
         kecamatan_output.append({
             "kecamatan_id": kid,
@@ -2214,7 +2213,7 @@ def build_sih3_publication_json(
     published_at_iso: Optional[str] = None,
     revision_reason: Optional[str] = None,
     snap_override: Optional[Dict[str, Any]] = None,
-    pdcht_resolution: str = "GABUNGAN",
+    pdcht_resolution: str = "DASARIAN",
 ) -> Dict[str, Any]:
     """
     Constructs the standardized Decision-Based SIH3 Warning JSON payload across
@@ -2601,7 +2600,7 @@ def validate_sih3_json_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
         if missing_codes:
             errors.append(f"Wilayah belum lengkap. Kode wilayah yang hilang: {sorted(missing_codes)}.")
 
-    # 6. Kecamatan (59 Kecamatan) validation
+    # 6. Kecamatan (80 Official Kecamatan from BATASWILAYAH_KECAMATAN.gdb) validation
     kec_list = payload.get("kecamatan")
     if not isinstance(kec_list, list):
         errors.append("Bagian 'kecamatan' wajib berupa array.")
@@ -2616,7 +2615,7 @@ def validate_sih3_json_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
                 continue
             kid = str(k_obj.get("kecamatan_id", ""))
             if kid not in canonical_kec_ids:
-                errors.append(f"kecamatan_id '{kid}' tidak terdaftar dalam 59 kecamatan kanonikal Kepulauan Riau.")
+                errors.append(f"kecamatan_id '{kid}' tidak terdaftar dalam {len(canonical_kec_ids)} kecamatan resmi Kepulauan Riau.")
             elif kid in seen_kids:
                 errors.append(f"Duplikasi kecamatan_id '{kid}'.")
             else:
@@ -3019,7 +3018,7 @@ def build_map_modal_sih3_json(
 ) -> Dict[str, Any]:
     """
     Unified Regional & Kecamatan Decision & SIH3 JSON Publication Engine for OfficialMapModal.
-    
+
     1. Operates on both the 7 canonical administrative regions AND 59 kecamatan of Kepulauan Riau.
     2. Supports independent per-kecamatan warning type assignment (PDKM, PDCHT, or AMAN).
     3. Retains regency-level decisions and high-level summaries for full backward compatibility.
