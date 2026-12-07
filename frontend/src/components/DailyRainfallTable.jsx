@@ -161,14 +161,24 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
             <FileSpreadsheet size={24} className="text-forest" />
           </div>
           <div>
-            <h2 className="rainfall-page-title">Tabel Data Curah Hujan Harian</h2>
+            <h2 className="rainfall-page-title">Data Curah Hujan Harian</h2>
           </div>
         </div>
 
         <div className="rainfall-header-meta">
           <div className="badge-meta-box">
             <span className="badge-meta-label">Total Tanggal Tersimpan</span>
-            <span className="badge-meta-value">16.720 Hari (1981–2026)</span>
+            <span className="badge-meta-value">
+              {meta?.total_records != null
+                ? `${meta.total_records.toLocaleString('id-ID')} Hari ${
+                    meta.year
+                      ? `(${meta.year})`
+                      : meta.start_date || meta.end_date
+                        ? `(${meta.start_date || '…'}–${meta.end_date || '…'})`
+                        : '(Semua Tahun)'
+                  }`
+                : 'Memuat...'}
+            </span>
           </div>
           <div className="badge-meta-box">
             <span className="badge-meta-label">Cakupan Stasiun</span>
@@ -182,7 +192,7 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
               title="Buka modul input / pembaruan data curah hujan operasional"
             >
               <UploadCloud size={15} />
-              <span>Input / Pembaruan Data CH</span>
+              <span>Input Data CH</span>
             </button>
             {onOpenManagement && (
               <button
@@ -192,7 +202,7 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
                 title="Buka panel Kelola Data Curah Hujan (Koreksi & Pembatalan Data)"
               >
                 <Edit3 size={13} />
-                <span>Kelola Data Curah Hujan</span>
+                <span>Kelola Data CH</span>
               </button>
             )}
           </div>

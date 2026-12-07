@@ -825,7 +825,7 @@ export default function MapLeaflet({
 
       {/* Top Map Control Overlay */}
       <div className="map-floating-controls">
-        {/* Primary 2-Mode Switcher: Titik Pos Hujan | Peta Peringatan Dini */}
+        {/* Primary 2-Mode Switcher: Pos Hujan | Peta Final */}
         <div className="map-hazard-mode-selector bg-white/95 backdrop-blur-xs p-1 rounded-lg border border-slate-300 shadow-md flex items-center space-x-1">
           <button
             type="button"
@@ -835,10 +835,10 @@ export default function MapLeaflet({
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
             onClick={() => setMapViewMode('stations')}
-            title="Tampilkan titik lokasi pos pengamatan hujan dan status masing-masing pos"
+            title="Tampilkan titik lokasi 57 pos pengamatan hujan dan status evaluasinya"
           >
             <MapPin size={13} />
-            <span>Titik Pos Hujan</span>
+            <span>Pos Hujan</span>
           </button>
           <button
             type="button"
@@ -848,10 +848,10 @@ export default function MapLeaflet({
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
             onClick={() => setMapViewMode('warning_map')}
-            title="Tampilkan peta peringatan dini final yang telah disimpan oleh forecaster untuk periode ini"
+            title="Tampilkan peta peringatan dini final yang telah disimpan forecaster untuk periode ini"
           >
             <MapIcon size={13} />
-            <span>Peta Peringatan Dini</span>
+            <span>Peta Final</span>
           </button>
         </div>
 
@@ -933,7 +933,7 @@ export default function MapLeaflet({
         <div className="absolute inset-0 z-[500] flex items-center justify-center bg-slate-900/20 backdrop-blur-[1px] pointer-events-none">
           <div className="bg-white rounded-xl border border-slate-200 shadow-lg px-4 py-3 flex items-center gap-2 text-xs font-semibold text-slate-700">
             <Loader2 size={16} className="spin text-emerald-700" />
-            <span>Memuat peta peringatan dini tersimpan...</span>
+            <span>Memuat peta final tersimpan...</span>
           </div>
         </div>
       )}

@@ -253,7 +253,7 @@ export default function HthTable({
                 onClick={() => handleSort('pdkm_level')}
                 className="cursor-pointer text-center bg-amber-50/70 text-amber-950 border-amber-200"
                 style={{ minWidth: '125px' }}
-                title="Status Peringatan Dini Kekeringan Meteorologis (HTH, SPI 30D, Pb20)"
+                title="Status Peringatan Dini Kekeringan Meteorologis (HTH, SPI 90D, Pb20)"
               >
                 <div className="th-flex justify-center text-amber-900 font-bold">
                   <span>STATUS PDKM</span>
@@ -292,7 +292,7 @@ export default function HthTable({
                 onClick={() => handleSort('spi_value')}
                 className="cursor-pointer text-right"
                 style={{ width: '105px' }}
-                title="SPI Dasarian 30D: Akumulasi 30 hari (3 dasarian) — Indikator pemicu Decision Engine"
+                title="SPI Dasarian 30D: Akumulasi 30 hari (3 dasarian) — Indikator pendamping informatif"
               >
                 <div className="th-flex justify-end">
                   <span>SPI 30D</span>
@@ -305,7 +305,7 @@ export default function HthTable({
                 onClick={() => handleSort('spi_value_90d')}
                 className="cursor-pointer text-right"
                 style={{ width: '105px' }}
-                title="SPI Dasarian 90D: Akumulasi 90 hari (9 dasarian) — Indikator informatif tambahan"
+                title="SPI Dasarian 90D: Akumulasi 90 hari (9 dasarian) — Indikator acuan otoritatif PDKM"
               >
                 <div className="th-flex justify-end">
                   <span>SPI 90D</span>

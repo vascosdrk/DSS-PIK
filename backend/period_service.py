@@ -36,7 +36,7 @@ from backend.decision_engine import (
     arbitrate_final_synthesis
 )
 from config.paths import (
-    PATH_SPI_AUTHORITATIVE,
+    PATH_SPI_PARQUET_DASARIAN_30D,
     PATH_SPI_PARQUET_DASARIAN_90D,
     PATH_STATION_METADATA
 )
@@ -569,7 +569,7 @@ def get_period_readiness_analysis(target_period_id: Optional[str] = None) -> Dic
     spi_90_ok = False
     if spi_target_date:
         try:
-            df30 = pd.read_parquet(PATH_SPI_AUTHORITATIVE)
+            df30 = pd.read_parquet(PATH_SPI_PARQUET_DASARIAN_30D)
             dt_target = pd.to_datetime(spi_target_date)
             spi_30_ok = (dt_target in df30.index) or any(d <= dt_target for d in df30.index)
         except Exception:
@@ -742,7 +742,7 @@ def generate_dynamic_snapshot_for_period(period_id: str) -> Dict[str, Any]:
     actual_spi30_date = None
     if spi_target_date:
         try:
-            df30 = pd.read_parquet(PATH_SPI_AUTHORITATIVE)
+            df30 = pd.read_parquet(PATH_SPI_PARQUET_DASARIAN_30D)
             dt = pd.to_datetime(spi_target_date)
             if dt in df30.index:
                 spi30_row = df30.loc[dt]

@@ -125,7 +125,7 @@ export default function SpiGeneratorModal({
             setStep(2);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     } else {
       setActiveJobId(null);
     }
@@ -329,7 +329,7 @@ export default function SpiGeneratorModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
       <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in duration-200">
-        
+
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/80">
           <div className="flex items-center space-x-3">
@@ -338,10 +338,10 @@ export default function SpiGeneratorModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-800">
-                Generator Nilai SPI (Standardized Precipitation Index)
+                Generator SPI
               </h3>
               <p className="text-xs text-slate-500">
-                Perhitungan SPI berbasis distribusi terbaik (BestDist) per pos pengamatan langsung dari data curah hujan MariaDB
+                Hitung indeks SPI per stasiun dari data curah hujan MariaDB (BestDist)
               </p>
             </div>
           </div>
@@ -356,11 +356,11 @@ export default function SpiGeneratorModal({
 
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          
+
           {/* STEP 1: Configuration & Feasibility Check */}
           {step === 1 && (
             <div className="space-y-5">
-              
+
               {/* Rain Data Baseline Status */}
               {optionsData?.rainfall_data_range && (
                 <div className="p-3.5 bg-emerald-50/80 border border-emerald-200 rounded-lg flex items-center justify-between text-xs">
@@ -378,7 +378,7 @@ export default function SpiGeneratorModal({
 
               {/* Form Grid: Resolution, Timescale, Dates */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                
+
                 {/* 1. Resolusi */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-700">1. Resolusi Waktu</label>
@@ -387,8 +387,8 @@ export default function SpiGeneratorModal({
                     value={resolution}
                     onChange={(e) => handleResolutionChange(e.target.value)}
                   >
-                    <option value="DASARIAN">Dasarian (Dekad / 10-harian)</option>
                     <option value="HARIAN">Harian (Daily / Kalender)</option>
+                    <option value="DASARIAN">Dasarian (Dekad / 10-harian)</option>
                     <option value="BULANAN">Bulanan (Monthly / Kalender)</option>
                   </select>
                   <p className="text-[11px] text-slate-500">
@@ -408,17 +408,17 @@ export default function SpiGeneratorModal({
                   >
                     <option value={30}>
                       {resolution === 'DASARIAN'
-                        ? 'SPI 3 Dasarian (30D — Rolling 30 Hari)'
+                        ? 'SPI 3 Dasarian (30d — Rolling 30 Hari)'
                         : resolution === 'BULANAN'
-                        ? 'SPI 1 Bulan (1M — 1 Bulan Kalender)'
-                        : 'SPI 30 Hari (30D — Rolling 30 Hari)'}
+                          ? 'SPI Bulanan 30 Hari (30d)'
+                          : 'SPI 30 Hari (30d — Rolling 30 Hari)'}
                     </option>
                     <option value={90}>
                       {resolution === 'DASARIAN'
-                        ? 'SPI 9 Dasarian (90D — Rolling 90 Hari)'
+                        ? 'SPI 9 Dasarian (90d — Rolling 90 Hari)'
                         : resolution === 'BULANAN'
-                        ? 'SPI 3 Bulan (3M — 3 Bulan Kalender)'
-                        : 'SPI 90 Hari (90D — Rolling 90 Hari)'}
+                          ? 'SPI Bulanan 90 Hari (90d)'
+                          : 'SPI 90 Hari (90d — Rolling 90 Hari)'}
                     </option>
                   </select>
                   <p className="text-[11px] text-slate-500">
@@ -461,7 +461,7 @@ export default function SpiGeneratorModal({
                       Pilihan Pos Hujan Target ({selectedStationIds.length} dipilih)
                     </label>
                     <span className="text-[11px] text-slate-500">
-                      
+
                     </span>
                   </div>
                   <div className="flex items-center space-x-2 text-xs">
@@ -534,11 +534,10 @@ export default function SpiGeneratorModal({
                         <div
                           key={s.station_id}
                           onClick={() => toggleStationSelection(s.station_id)}
-                          className={`flex items-center justify-between px-3 py-2 text-xs cursor-pointer transition select-none ${
-                            isSelected
-                              ? 'bg-indigo-50/80 hover:bg-indigo-100/70 text-indigo-950 font-medium'
-                              : 'hover:bg-slate-50 text-slate-700'
-                          }`}
+                          className={`flex items-center justify-between px-3 py-2 text-xs cursor-pointer transition select-none ${isSelected
+                            ? 'bg-indigo-50/80 hover:bg-indigo-100/70 text-indigo-950 font-medium'
+                            : 'hover:bg-slate-50 text-slate-700'
+                            }`}
                         >
                           <div className="flex items-center space-x-2.5 min-w-0">
                             <div className="shrink-0">
@@ -598,7 +597,7 @@ export default function SpiGeneratorModal({
                       Target: {previewSummary.target_parquet_path}
                     </span>
                   </div>
-                  
+
                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
                     <div className="p-2 bg-white rounded border border-slate-200">
                       <span className="text-slate-500 block text-[11px]">Diminta</span>
@@ -707,130 +706,128 @@ export default function SpiGeneratorModal({
             );
 
             return (
-            <div className="space-y-4">
-              <div className={`p-4 rounded-lg flex items-center space-x-3 border ${
-                isDateCompliant
+              <div className="space-y-4">
+                <div className={`p-4 rounded-lg flex items-center space-x-3 border ${isDateCompliant
                   ? 'bg-emerald-50 border-emerald-300'
                   : 'bg-amber-50 border-amber-300'
-              }`}>
-                {isDateCompliant ? (
-                  <CheckCircle2 size={24} className="text-emerald-600 shrink-0" />
-                ) : (
-                  <AlertTriangle size={24} className="text-amber-600 shrink-0" />
-                )}
-                <div>
-                  <h4 className={`text-xs font-bold ${isDateCompliant ? 'text-emerald-900' : 'text-amber-900'}`}>
-                    {isDateCompliant
-                      ? 'Kalkulasi SPI Selesai & Berada di Memori Staging'
-                      : 'Kalkulasi Selesai dengan Peringatan Cakupan Tanggal Output'}
-                  </h4>
-                  <p className={`text-xs ${isDateCompliant ? 'text-emerald-700' : 'text-amber-800'}`}>
-                    {summary.success_count} pos berhasil dihitung ({outCount} tanggal output). File kanonikal belum diubah.
-                  </p>
+                  }`}>
+                  {isDateCompliant ? (
+                    <CheckCircle2 size={24} className="text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertTriangle size={24} className="text-amber-600 shrink-0" />
+                  )}
+                  <div>
+                    <h4 className={`text-xs font-bold ${isDateCompliant ? 'text-emerald-900' : 'text-amber-900'}`}>
+                      {isDateCompliant
+                        ? 'Kalkulasi SPI Selesai & Berada di Memori Staging'
+                        : 'Kalkulasi Selesai dengan Peringatan Cakupan Tanggal Output'}
+                    </h4>
+                    <p className={`text-xs ${isDateCompliant ? 'text-emerald-700' : 'text-amber-800'}`}>
+                      {summary.success_count} pos berhasil dihitung ({outCount} tanggal output). File kanonikal belum diubah.
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              {/* Output Date Range Compliance Card */}
-              <div className="border border-slate-200 rounded-lg p-3 bg-slate-50/70 text-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-700">Validasi Rentang Tanggal Output ({resolution} {timescale}D)</span>
-                  <span className={`px-2 py-0.5 rounded font-bold text-[11px] ${
-                    isDateCompliant
+                {/* Output Date Range Compliance Card */}
+                <div className="border border-slate-200 rounded-lg p-3 bg-slate-50/70 text-xs space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-700">Validasi Rentang Tanggal Output ({resolution} {timescale}D)</span>
+                    <span className={`px-2 py-0.5 rounded font-bold text-[11px] ${isDateCompliant
                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                       : 'bg-amber-100 text-amber-800 border border-amber-300'
-                  }`}>
-                    {isDateCompliant ? 'SESUAI' : 'TIDAK LENGKAP'}
-                  </span>
+                      }`}>
+                      {isDateCompliant ? 'SESUAI' : 'TIDAK LENGKAP'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+                    <div className="bg-white border border-slate-200 rounded px-2.5 py-1.5">
+                      <span className="text-slate-500 block font-sans text-[10px]">Rentang Diminta</span>
+                      <strong className="text-slate-800">
+                        {reqStart || reqEnd ? `${reqStart || 'awal'} s.d. ${reqEnd || 'akhir'}` : 'Seluruh Deret'}
+                      </strong>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded px-2.5 py-1.5">
+                      <span className="text-slate-500 block font-sans text-[10px]">Rentang Aktual Dihasilkan</span>
+                      <strong className="text-slate-800">{actStart} s.d. {actEnd}</strong>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded px-2.5 py-1.5">
+                      <span className="text-slate-500 block font-sans text-[10px]">Jumlah Tanggal Output</span>
+                      <strong className="text-slate-800">{outCount} tanggal</strong>
+                    </div>
+                  </div>
+                  {dateWarning && (
+                    <div className="p-2.5 bg-amber-50 border border-amber-300 rounded text-amber-900 text-[11px] flex items-start space-x-2">
+                      <AlertTriangle size={15} className="text-amber-600 shrink-0 mt-0.5" />
+                      <span>{dateWarning}</span>
+                    </div>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
-                  <div className="bg-white border border-slate-200 rounded px-2.5 py-1.5">
-                    <span className="text-slate-500 block font-sans text-[10px]">Rentang Diminta</span>
-                    <strong className="text-slate-800">
-                      {reqStart || reqEnd ? `${reqStart || 'awal'} s.d. ${reqEnd || 'akhir'}` : 'Seluruh Deret'}
-                    </strong>
+
+                {/* Sample output preview */}
+                {execResult.sample_preview && (
+                  <div className="border border-slate-200 rounded-lg overflow-hidden text-xs">
+                    <div className="bg-slate-100 px-3 py-2 font-bold text-slate-700 border-b border-slate-200">
+                      Pratinjau Sampel Nilai SPI Terbaru (5 Tanggal Terakhir):
+                    </div>
+                    <div className="p-3 bg-white font-mono text-[11px] space-y-1">
+                      {execResult.sample_preview.dates.map((d, i) => (
+                        <div key={d} className="flex space-x-4">
+                          <span className="text-slate-500 w-24">{d}:</span>
+                          <span className="text-slate-800 font-semibold">
+                            {JSON.stringify(execResult.sample_preview.values[i])}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded px-2.5 py-1.5">
-                    <span className="text-slate-500 block font-sans text-[10px]">Rentang Aktual Dihasilkan</span>
-                    <strong className="text-slate-800">{actStart} s.d. {actEnd}</strong>
-                  </div>
-                  <div className="bg-white border border-slate-200 rounded px-2.5 py-1.5">
-                    <span className="text-slate-500 block font-sans text-[10px]">Jumlah Tanggal Output</span>
-                    <strong className="text-slate-800">{outCount} tanggal</strong>
-                  </div>
+                )}
+
+                {/* Commit Notes */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700">Catatan Pembaruan Operator:</label>
+                  <input
+                    type="text"
+                    className="w-full text-xs p-2.5 border border-slate-300 rounded-lg"
+                    value={operatorNotes}
+                    onChange={(e) => setOperatorNotes(e.target.value)}
+                  />
                 </div>
-                {dateWarning && (
-                  <div className="p-2.5 bg-amber-50 border border-amber-300 rounded text-amber-900 text-[11px] flex items-start space-x-2">
-                    <AlertTriangle size={15} className="text-amber-600 shrink-0 mt-0.5" />
-                    <span>{dateWarning}</span>
+
+                {/* Commit Actions */}
+                <div className="flex items-center justify-between pt-3 border-t border-slate-200">
+                  <button
+                    type="button"
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg"
+                    onClick={() => setStep(1)}
+                    disabled={commitLoading}
+                  >
+                    &larr; Ubah Konfigurasi
+                  </button>
+
+                  <button
+                    type="button"
+                    className="inline-flex items-center space-x-2 px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg shadow transition"
+                    onClick={handleCommitParquet}
+                    disabled={commitLoading}
+                  >
+                    <Database size={15} />
+                    <span>{commitLoading ? 'Menyimpan ke Parquet...' : 'Simpan & Terapkan ke Sistem DSS-PIK'}</span>
+                  </button>
+                </div>
+
+                {commitResult && (
+                  <div className="p-3 bg-sky-50 border border-sky-300 rounded-lg text-xs text-sky-800 flex items-center justify-between">
+                    <span>{commitResult.message}</span>
+                    <button
+                      type="button"
+                      className="font-bold underline ml-2"
+                      onClick={onClose}
+                    >
+                      Tutup Modal
+                    </button>
                   </div>
                 )}
               </div>
-
-              {/* Sample output preview */}
-              {execResult.sample_preview && (
-                <div className="border border-slate-200 rounded-lg overflow-hidden text-xs">
-                  <div className="bg-slate-100 px-3 py-2 font-bold text-slate-700 border-b border-slate-200">
-                    Pratinjau Sampel Nilai SPI Terbaru (5 Tanggal Terakhir):
-                  </div>
-                  <div className="p-3 bg-white font-mono text-[11px] space-y-1">
-                    {execResult.sample_preview.dates.map((d, i) => (
-                      <div key={d} className="flex space-x-4">
-                        <span className="text-slate-500 w-24">{d}:</span>
-                        <span className="text-slate-800 font-semibold">
-                          {JSON.stringify(execResult.sample_preview.values[i])}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Commit Notes */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700">Catatan Pembaruan Operator:</label>
-                <input
-                  type="text"
-                  className="w-full text-xs p-2.5 border border-slate-300 rounded-lg"
-                  value={operatorNotes}
-                  onChange={(e) => setOperatorNotes(e.target.value)}
-                />
-              </div>
-
-              {/* Commit Actions */}
-              <div className="flex items-center justify-between pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg"
-                  onClick={() => setStep(1)}
-                  disabled={commitLoading}
-                >
-                  &larr; Ubah Konfigurasi
-                </button>
-
-                <button
-                  type="button"
-                  className="inline-flex items-center space-x-2 px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg shadow transition"
-                  onClick={handleCommitParquet}
-                  disabled={commitLoading}
-                >
-                  <Database size={15} />
-                  <span>{commitLoading ? 'Menyimpan ke Parquet...' : 'Simpan & Terapkan ke Sistem DSS-PIK'}</span>
-                </button>
-              </div>
-
-              {commitResult && (
-                <div className="p-3 bg-sky-50 border border-sky-300 rounded-lg text-xs text-sky-800 flex items-center justify-between">
-                  <span>{commitResult.message}</span>
-                  <button
-                    type="button"
-                    className="font-bold underline ml-2"
-                    onClick={onClose}
-                  >
-                    Tutup Modal
-                  </button>
-                </div>
-              )}
-            </div>
             );
           })()}
 

@@ -688,10 +688,13 @@ class SpiTableMeta(BaseModel):
     start_date: Optional[str] = None
     end_date: Optional[str] = None
     station_id: Optional[str] = None
+    status: Optional[str] = None
+    message: Optional[str] = None
 
 
 class SpiRowItem(BaseModel):
     date: str
+    period_label: Optional[str] = None
     stations: Dict[str, Optional[float]]
 
 
@@ -699,6 +702,8 @@ class SpiTableResponse(BaseModel):
     meta: SpiTableMeta
     columns: List[SpiColumnItem]
     data: List[SpiRowItem]
+    status: Optional[str] = None
+    message: Optional[str] = None
 
 
 class ProbabilityItem(BaseModel):

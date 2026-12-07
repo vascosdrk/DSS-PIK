@@ -9,7 +9,7 @@ import sys
 import copy
 import json
 import threading
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 
@@ -109,7 +109,7 @@ from backend.data_service import (
     export_probability_data,
     export_rainfall_data,
 )
-from config.paths import PATH_STATION_METADATA, PATH_SPI_AUTHORITATIVE, PATH_SPI_PARQUET_DASARIAN_90D
+from config.paths import PATH_STATION_METADATA, PATH_SPI_PARQUET_DASARIAN_30D, PATH_SPI_PARQUET_DASARIAN_90D
 from backend.decision_engine import evaluate_pdkm_full, evaluate_pdcht_full, arbitrate_final_synthesis, STATUS_TO_LEVEL
 from backend.map_generator import generate_official_warning_map, list_generated_maps, OUTPUT_DIR as MAPS_OUTPUT_DIR
 from backend.period_service import (
@@ -123,7 +123,7 @@ from backend.period_service import (
 import pandas as pd
 import numpy as np
 
-ARG_STATION_IDS = {'21010603B', '21010802B', '21020402B', '21040101B', '21710501B'}
+from backend.config import ARG_STATION_IDS
 DEFAULT_PERIOD_ID = "2026-09-das2"
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -143,7 +143,7 @@ def get_operational_spi_parquet_df() -> pd.DataFrame:
     global _SPI_PARQUET_DF
     with _CACHE_LOCK:
         if _SPI_PARQUET_DF is None:
-            df = pd.read_parquet(PATH_SPI_AUTHORITATIVE)
+            df = pd.read_parquet(PATH_SPI_PARQUET_DASARIAN_30D)
             df.index = pd.to_datetime(df.index).strftime("%Y-%m-%d")
             _SPI_PARQUET_DF = df
         return _SPI_PARQUET_DF
@@ -239,8 +239,6 @@ def enrich_snapshot_with_parquet_spi(
         "INCOMPLETE": 0
     }
 
-    is_unverified_date = target_date in ("2026-09-21", "2026-10-01")
-
     for it in snap.get("items", []):
         sid = str(it["station_id"]).strip().upper()
         is_arg = bool(it.get("is_arg", False) or sid in ARG_STATION_IDS)
@@ -307,8 +305,8 @@ def enrich_snapshot_with_parquet_spi(
         it["spi_source"] = "data/raw/spi/dasarian/SPI_all_30d.parquet"
         it["spi_source_90d"] = "data/raw/spi/dasarian/SPI_all_90d.parquet"
 
-        status_30 = "NOT_VERIFIED" if is_unverified_date else ("VERIFIED" if s_val is not None else "DATA_KOSONG")
-        status_90 = "NOT_VERIFIED" if is_unverified_date else ("VERIFIED" if s_val_90 is not None else "DATA_KOSONG")
+        status_30 = "VERIFIED" if s_val is not None else "DATA_KOSONG"
+        status_90 = "VERIFIED" if s_val_90 is not None else "DATA_KOSONG"
         it["spi_validation_status"] = status_30
         it["spi_validation_status_90d"] = status_90
 
@@ -335,9 +333,6 @@ def enrich_snapshot_with_parquet_spi(
             resolution_mode=mode,
         )
         synth = arbitrate_final_synthesis(d_res, r_res)
-
-        if is_unverified_date and status_30 == "NOT_VERIFIED":
-            it["data_quality_status"] = "UNCERTAIN"
 
         it["pdkm_status"] = d_res["status"]
         it["pdkm_level"] = d_res["level"]
@@ -542,8 +537,9 @@ async def authentication_guard_middleware(request: Request, call_next):
     if ENABLE_DOCS:
         public_paths.update({"/docs", "/redoc", "/openapi.json"})
 
-    # If public, map download, geo layers, or outside API namespace, allow without auth
-    if path in public_paths or path.startswith("/api/v1/maps/download/") or path.startswith("/api/v1/geo/layers/") or not path.startswith("/api/v1/"):
+    # If public, geo layers, or outside API namespace, allow without auth
+    # Note: legacy /api/v1/maps/download/* now strictly requires authentication
+    if path in public_paths or path.startswith("/api/v1/geo/layers/") or not path.startswith("/api/v1/"):
         return await call_next(request)
 
     def _create_401_response(detail: str) -> JSONResponse:
@@ -574,16 +570,24 @@ async def authentication_guard_middleware(request: Request, call_next):
 
 
 
-def format_wib_iso(dt_val: Optional[datetime]) -> str:
+WIB = timezone(timedelta(hours=7))
+
+
+def format_wib_iso(dt_val: Optional[datetime]) -> Optional[str]:
     """
-    Convert UTC database DATETIME to WIB ISO 8601 string (+07:00).
+    Format datetime as WIB ISO 8601 string (+07:00) without double-shifting:
+    - None -> None
+    - str -> preserved as-is
+    - naive datetime (already WIB from MariaDB TZ=Asia/Jakarta) -> attach WIB tzinfo (no +7h shift)
+    - timezone-aware datetime -> convert cleanly to WIB via astimezone(WIB)
     """
-    if not dt_val:
-        return ""
+    if dt_val is None:
+        return None
     if isinstance(dt_val, str):
         return dt_val
-    dt_wib = dt_val + timedelta(hours=7)
-    return dt_wib.strftime("%Y-%m-%dT%H:%M:%S+07:00")
+    if dt_val.tzinfo is None:
+        return dt_val.replace(tzinfo=WIB).isoformat()
+    return dt_val.astimezone(WIB).isoformat()
 
 
 def format_date_str(d_val: Any) -> str:
@@ -4369,12 +4373,14 @@ def post_spi_generator_job_retry_endpoint(
 @app.get(
     "/api/v1/rainfall/v2/regencies",
     tags=["Rainfall Input V2"],
-    summary="List 7 Kepri regencies with template support matrix and master stations",
+    summary="List Kepri rainfall input regencies (with unified Bintan + Tanjungpinang) and master stations",
 )
-def rainfall_v2_regencies():
+def rainfall_v2_regencies(
+    include_split_legacy: bool = Query(False, description="Include legacy separate BINTAN/TANJUNGPINANG entries"),
+):
     from backend.rainfall_ingestion_v2 import get_regencies_metadata
     try:
-        return {"regencies": get_regencies_metadata()}
+        return {"regencies": get_regencies_metadata(include_split_legacy=include_split_legacy)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Gagal memuat daftar wilayah: {e}")
 
@@ -4385,7 +4391,7 @@ def rainfall_v2_regencies():
     summary="Upload one or more Excel files for a regency and run automatic template detection",
 )
 async def rainfall_v2_detect(
-    regency_code: str = Form(..., description="Regency code: KARIMUN, LINGGA, NATUNA, ANAMBAS, BATAM, BINTAN, TANJUNGPINANG"),
+    regency_code: str = Form(..., description="Regency code: KARIMUN, LINGGA, NATUNA, ANAMBAS, BATAM, BINTAN_TANJUNGPINANG (or legacy BINTAN/TANJUNGPINANG)"),
     files: List[UploadFile] = File(..., description="One or more Excel files (.xlsx, .xlsm)"),
 ):
     from backend.rainfall_ingestion_v2 import create_detect_batch_session

@@ -879,10 +879,10 @@ export default function App() {
                           <div className="priority-header">
                             <div className="flex-align gap-2">
                               <ShieldAlert size={18} className="text-forest" />
-                              <h3 className="priority-title">Daftar Titik Perhatian Khusus</h3>
+                              <h3 className="priority-title">Pos Perhatian Khusus</h3>
                             </div>
                             <span className="priority-count-badge">
-                              {priorityStations.length} Titik Perlu Pemantauan
+                              {priorityStations.length} Pos
                             </span>
                           </div>
 
@@ -924,7 +924,7 @@ export default function App() {
                                     <div className="priority-card-footer">
                                       <span className="priority-inspect-link">
                                         <Eye size={12} />
-                                        <span>Buka Detail & Fokus Peta</span>
+                                        <span>Lihat Detail</span>
                                         <ChevronRight size={12} />
                                       </span>
                                     </div>

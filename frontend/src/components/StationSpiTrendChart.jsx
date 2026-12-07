@@ -44,10 +44,10 @@ export default function StationSpiTrendChart({ stationId, defaultScale = 'DASARI
       const cVals = trendData.dasarian?.spi_90d || [];
       return {
         primary: dates.map((d, i) => ({ date: d, value: pVals[i] ?? null })),
-        primaryLabel: 'SPI Dasarian 30D (Pemicu Utama)',
+        primaryLabel: 'SPI Dasarian 30D (Pendamping)',
         primaryColor: '#0284c7', // sky-600
         companion: dates.map((d, i) => ({ date: d, value: cVals[i] ?? null })),
-        companionLabel: 'SPI Dasarian 90D (Pendamping)',
+        companionLabel: 'SPI Dasarian 90D (Acuan Utama PDKM)',
         companionColor: '#6366f1', // indigo-500
       };
     } else if (scale === 'HARIAN') {

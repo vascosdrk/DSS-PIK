@@ -98,25 +98,44 @@ REGENCY_REGISTRY: Dict[str, Dict[str, Any]] = {
         "code": "BATAM",
         "label": "Kota Batam",
         "master_regency": "Kota Batam",
+        "master_regencies": ["Kota Batam"],
         "supports_raw": False,
         "supports_legacy": True,
         "raw_template_kind": None,
+        "visible_in_input": True,
     },
+    "BINTAN_TANJUNGPINANG": {
+        "code": "BINTAN_TANJUNGPINANG",
+        "label": "Kabupaten Bintan + Kota Tanjungpinang",
+        "master_regency": "Kab. Bintan + Kota Tanjung Pinang",
+        "master_regencies": ["Kab. Bintan", "Kota Tanjung Pinang"],
+        "component_regencies": ["BINTAN", "TANJUNGPINANG"],
+        "is_combined": True,
+        "supports_raw": False,
+        "supports_legacy": True,
+        "raw_template_kind": None,
+        "visible_in_input": True,
+    },
+    # Backward-compatible administrative entries preserved for legacy API/query/VOID callers
     "BINTAN": {
         "code": "BINTAN",
         "label": "Kabupaten Bintan",
         "master_regency": "Kab. Bintan",
+        "master_regencies": ["Kab. Bintan"],
         "supports_raw": False,
         "supports_legacy": True,
         "raw_template_kind": None,
+        "visible_in_input": False,
     },
     "TANJUNGPINANG": {
         "code": "TANJUNGPINANG",
         "label": "Kota Tanjungpinang",
         "master_regency": "Kota Tanjung Pinang",
+        "master_regencies": ["Kota Tanjung Pinang"],
         "supports_raw": False,
         "supports_legacy": True,
         "raw_template_kind": None,
+        "visible_in_input": False,
     },
 }
 
@@ -374,26 +393,37 @@ def ensure_v2_profile_tables() -> None:
         logger.warning("Could not ensure v2 rainfall profile tables: %s", exc)
 
 
-def get_regency_stations(regency_code: str) -> List[Dict[str, Any]]:
+def _get_target_master_regencies(regency_code: str) -> List[str]:
     rc = regency_code.strip().upper()
     if rc not in REGENCY_REGISTRY:
         raise ValueError(f"Wilayah '{regency_code}' tidak dikenali.")
-    target_master_reg = REGENCY_REGISTRY[rc]["master_regency"].lower()
+    cfg = REGENCY_REGISTRY[rc]
+    regs = cfg.get("master_regencies")
+    if regs:
+        return list(regs)
+    return [cfg["master_regency"]]
+
+
+def get_regency_stations(regency_code: str) -> List[Dict[str, Any]]:
+    target_regs = {r.strip().lower() for r in _get_target_master_regencies(regency_code)}
     master = get_master_station_lookup()
     stations = [
         info
         for info in master.values()
-        if (info.get("kabupaten") or "").strip().lower() == target_master_reg
+        if (info.get("kabupaten") or "").strip().lower() in target_regs
     ]
-    stations.sort(key=lambda x: x["station_name"])
+    stations.sort(key=lambda x: ((x.get("kabupaten") or "").lower(), x["station_name"]))
     return stations
 
 
-def get_regencies_metadata() -> List[Dict[str, Any]]:
+def get_regencies_metadata(include_split_legacy: bool = False) -> List[Dict[str, Any]]:
     master = get_master_station_lookup()
     out = []
     for code, cfg in REGENCY_REGISTRY.items():
-        target = cfg["master_regency"].lower()
+        if not include_split_legacy and not cfg.get("visible_in_input", True):
+            continue
+        target_regs = [r.strip() for r in cfg.get("master_regencies", [cfg["master_regency"]])]
+        target_regs_lower = {r.lower() for r in target_regs}
         stns = [
             {
                 "station_id": s["station_id"],
@@ -402,30 +432,53 @@ def get_regencies_metadata() -> List[Dict[str, Any]]:
                 "is_arg": s["is_arg"],
             }
             for s in master.values()
-            if (s.get("kabupaten") or "").strip().lower() == target
+            if (s.get("kabupaten") or "").strip().lower() in target_regs_lower
         ]
-        stns.sort(key=lambda x: x["station_name"])
-        out.append({
+        stns.sort(key=lambda x: ((x.get("kabupaten") or "").lower(), x["station_name"]))
+
+        item: Dict[str, Any] = {
             "code": code,
             "label": cfg["label"],
             "master_regency": cfg["master_regency"],
+            "master_regencies": target_regs,
+            "is_combined": bool(cfg.get("is_combined", False)),
             "supports_raw": cfg["supports_raw"],
             "supports_legacy": cfg["supports_legacy"],
             "stations_count": len(stns),
             "stations": stns,
-        })
+        }
+        if cfg.get("component_regencies"):
+            breakdown = []
+            for comp_code in cfg["component_regencies"]:
+                comp_cfg = REGENCY_REGISTRY.get(comp_code)
+                if not comp_cfg:
+                    continue
+                comp_master = comp_cfg["master_regency"].strip().lower()
+                comp_cnt = sum(1 for s in stns if (s.get("kabupaten") or "").strip().lower() == comp_master)
+                breakdown.append({
+                    "code": comp_code,
+                    "label": comp_cfg["label"],
+                    "master_regency": comp_cfg["master_regency"],
+                    "stations_count": comp_cnt,
+                })
+            item["component_breakdown"] = breakdown
+        out.append(item)
     return out
 
 
 def _load_db_station_aliases(regency_code: str) -> Dict[str, str]:
     aliases: Dict[str, str] = {}
+    rc = regency_code.strip().upper()
+    cfg = REGENCY_REGISTRY.get(rc, {})
+    codes = [rc] + list(cfg.get("component_regencies") or [])
     try:
         ensure_v2_profile_tables()
         with get_db() as conn:
             with conn.cursor() as cur:
+                fmt = ",".join(["%s"] * len(codes))
                 cur.execute(
-                    "SELECT source_code, source_name_norm, station_id FROM cews_rainfall_station_aliases WHERE regency_code = %s",
-                    (regency_code.upper(),),
+                    f"SELECT source_code, source_name_norm, station_id FROM cews_rainfall_station_aliases WHERE regency_code IN ({fmt})",
+                    tuple(codes),
                 )
                 for row in cur.fetchall():
                     if row.get("source_name_norm"):
@@ -549,17 +602,21 @@ def list_template_profiles(regency_code: Optional[str] = None) -> List[Dict[str,
 
 
 def _find_profile_by_fingerprint(regency_code: str, fingerprint: str) -> Optional[Dict[str, Any]]:
+    rc = regency_code.strip().upper()
+    cfg = REGENCY_REGISTRY.get(rc, {})
+    codes = [rc] + list(cfg.get("component_regencies") or [])
     try:
         ensure_v2_profile_tables()
         with get_db() as conn:
             with conn.cursor() as cur:
+                fmt = ",".join(["%s"] * len(codes))
                 cur.execute(
-                    """
+                    f"""
                     SELECT * FROM cews_rainfall_template_profiles
-                    WHERE regency_code = %s AND structure_fingerprint = %s
+                    WHERE regency_code IN ({fmt}) AND structure_fingerprint = %s
                     ORDER BY updated_at DESC LIMIT 1
                     """,
-                    (regency_code.strip().upper(), fingerprint),
+                    tuple(codes) + (fingerprint,),
                 )
                 r = cur.fetchone()
         if not r:
@@ -983,7 +1040,7 @@ def _inspect_legacy_template(wb) -> Optional[Dict[str, Any]]:
         if sn.strip().lower() == "data_pos_hujan":
             return {
                 "template_kind": "LEGACY_BINTAN_XLSM",
-                "template_label": "Template Lama Bintan (Macro Data_Pos_Hujan)",
+                "template_label": "Template Gabungan Bintan + Tanjungpinang (Data_Pos_Hujan)",
                 "is_raw": False,
                 "target_sheet": sn,
                 "period_confirmation_required": False,
@@ -1912,9 +1969,11 @@ def parse_legacy_via_existing(
     session_data = _STAGING_SESSIONS.pop(token, {}) if token else {}
     raw_entries = session_data.get("entries", [])
 
-    reg_stations = {s["station_id"].upper() for s in get_regency_stations(regency_code)}
+    reg_stations_list = get_regency_stations(regency_code)
+    reg_stations = {s["station_id"].upper(): s for s in reg_stations_list}
     filtered = []
     out_of_range = 0
+    other_regency_skipped: Set[str] = set()
     for e in raw_entries:
         # Filter out blank None rows from legacy template that represent empty future rows
         if e.get("obs_status") == "MISSING" and e.get("original_symbol") in ("None", "", None):
@@ -1926,11 +1985,18 @@ def parse_legacy_via_existing(
         if end_date and obs_d > end_date:
             out_of_range += 1
             continue
-        # Strictly enforce selected regency isolation (Bintan and Tanjungpinang share the same
-        # workbook format, so stations must NEVER cross-contaminate between Bintan and Tanjungpinang).
-        if e["station_id"].upper() not in reg_stations:
+        # Strictly enforce selected regency scope:
+        # - For BINTAN_TANJUNGPINANG, accepts all 20 master stations (16 Kab. Bintan + 4 Kota Tanjung Pinang)
+        #   while preserving each station's true administrative identity (`kabupaten`).
+        # - Stations from outside the selected scope are safely ignored without cross-contamination.
+        sid_up = e["station_id"].upper()
+        if sid_up not in reg_stations:
+            other_regency_skipped.add(sid_up)
             continue
         item = dict(e)
+        item["station_id"] = sid_up
+        item["station_name"] = reg_stations[sid_up]["station_name"]
+        item["kabupaten"] = reg_stations[sid_up]["kabupaten"]
         item["source_file"] = filename
         item["template_kind"] = "LEGACY"
         filtered.append(item)
@@ -1939,9 +2005,10 @@ def parse_legacy_via_existing(
         "entries": filtered,
         "recognized_stations": sorted(set(e["station_id"] for e in filtered)),
         "unmapped_stations": [
-            {"sheet": s, "source_code": "", "source_name": s, "reason": "UNRECOGNIZED_SHEET"}
+            {"sheet": s, "source_code": "", "source_name": s, "reason": "UNRECOGNIZED_STATION_OR_SHEET"}
             for s in legacy_res.get("summary", {}).get("unrecognized_stations", [])
         ],
+        "other_regency_skipped_stations": sorted(other_regency_skipped),
         "anomalies": legacy_res.get("anomalies", []),
         "out_of_range_count": out_of_range,
         "legacy_date_range": legacy_res.get("summary", {}).get("date_range", {}),
@@ -2230,11 +2297,71 @@ def preview_batch_session(
     enriched, counts, baseline_fp = _compare_entries_against_db(all_entries)
     dates_all = sorted(set(e["observation_date"] for e in enriched))
 
+    # Build administrative-identity-preserving breakdown & QC completeness warnings
+    # (critical for unified BINTAN_TANJUNGPINANG so Kab. Bintan and Kota Tanjung Pinang
+    #  remain distinct and partial/missing coverage is surfaced transparently)
+    reg_cfg = REGENCY_REGISTRY.get(rc, {})
+    target_master_regs = _get_target_master_regencies(rc)
+    regency_breakdown: List[Dict[str, Any]] = []
+    completeness_warnings: List[str] = []
+
+    for master_reg_name in target_master_regs:
+        m_low = master_reg_name.strip().lower()
+        expected_stns = [
+            s for s in regency_stations
+            if (s.get("kabupaten") or "").strip().lower() == m_low
+        ]
+        reg_entries = [
+            e for e in enriched
+            if (e.get("kabupaten") or "").strip().lower() == m_low
+        ]
+        present_sids = sorted({e["station_id"].upper() for e in reg_entries})
+        present_set = set(present_sids)
+        missing_stns = [
+            {"station_id": s["station_id"], "station_name": s["station_name"]}
+            for s in expected_stns
+            if s["station_id"].upper() not in present_set
+        ]
+        reg_counts = {
+            "total": len(reg_entries),
+            "new": sum(1 for e in reg_entries if e.get("change_type") == "NEW"),
+            "conflict": sum(1 for e in reg_entries if e.get("change_type") == "CONFLICT"),
+            "identical": sum(1 for e in reg_entries if e.get("change_type") == "IDENTICAL"),
+            "invalid": sum(1 for e in reg_entries if e.get("change_type") == "INVALID"),
+        }
+        regency_breakdown.append({
+            "kabupaten": master_reg_name,
+            "expected_stations_count": len(expected_stns),
+            "recognized_stations_count": len(present_sids),
+            "recognized_station_ids": present_sids,
+            "missing_stations_count": len(missing_stns),
+            "missing_stations": missing_stns,
+            "records_count": len(reg_entries),
+            "counts": reg_counts,
+        })
+        if reg_cfg.get("is_combined"):
+            if len(present_sids) == 0:
+                completeness_warnings.append(
+                    f"{master_reg_name}: tidak ada pos yang ditemukan pada berkas (0/{len(expected_stns)} pos)."
+                )
+            elif len(missing_stns) > 0:
+                completeness_warnings.append(
+                    f"{master_reg_name}: {len(present_sids)}/{len(expected_stns)} pos terdeteksi ({len(missing_stns)} pos belum tercantum)."
+                )
+
+    total_unmapped = sum(len(fs.get("unmapped_stations") or []) for fs in file_summaries)
+    if total_unmapped > 0:
+        completeness_warnings.append(
+            f"Terdapat {total_unmapped} kolom/sheet pos tidak dikenal pada berkas yang dilewati (tidak disimpan ke database)."
+        )
+
     session["preview"] = {
         "entries": enriched,
         "counts": counts,
         "baseline_fingerprint": baseline_fp,
         "file_summaries": file_summaries,
+        "regency_breakdown": regency_breakdown,
+        "completeness_warnings": completeness_warnings,
         "cross_file_duplicates": cross_file_duplicates,
         "date_range": {"start": dates_all[0] if dates_all else None, "end": dates_all[-1] if dates_all else None},
     }
@@ -2243,7 +2370,10 @@ def preview_batch_session(
         "batch_session_id": batch_session_id,
         "regency_code": rc,
         "regency_label": session["regency_label"],
+        "is_combined": bool(reg_cfg.get("is_combined", False)),
         "counts": counts,
+        "regency_breakdown": regency_breakdown,
+        "completeness_warnings": completeness_warnings,
         "cross_file_duplicates": cross_file_duplicates,
         "date_range": session["preview"]["date_range"],
         "file_summaries": file_summaries,
@@ -2491,6 +2621,9 @@ def commit_batch_session(
         baseline_fingerprint=prev["baseline_fingerprint"],
         regency_code=session["regency_code"],
     )
+    result["regency_label"] = session.get("regency_label", "")
+    result["regency_breakdown"] = prev.get("regency_breakdown", [])
+    result["completeness_warnings"] = prev.get("completeness_warnings", [])
     _BATCH_SESSIONS.pop(batch_session_id, None)
     return result
 

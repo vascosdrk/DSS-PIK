@@ -495,14 +495,19 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <MapPin size={14} className={selected ? 'text-emerald-600 shrink-0' : 'text-slate-400 shrink-0'} />
-                            <span className="font-semibold text-[13px] text-slate-800 truncate">{reg.label}</span>
+                          <div className="flex items-start gap-2 min-w-0">
+                            <MapPin size={14} className={`${selected ? 'text-emerald-600' : 'text-slate-400'} shrink-0 mt-0.5`} />
+                            <span className="font-semibold text-[13px] text-slate-800 leading-snug">{reg.label}</span>
                           </div>
                           {selected && <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" />}
                         </div>
                         <div className="mt-2 pl-5.5 text-[11px] text-slate-500 font-medium">
                           {reg.stations_count} pos master
+                          {reg.component_breakdown?.length > 0 && (
+                            <span className="block text-[10px] text-slate-400 mt-0.5">
+                              {reg.component_breakdown.map((c) => `${c.master_regency} (${c.stations_count})`).join(' • ')}
+                            </span>
+                          )}
                         </div>
                       </button>
                     );
@@ -528,7 +533,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                 </div>
                 <div className="font-bold text-sm text-slate-900">Upload File Excel</div>
                 <div className="text-xs text-slate-500 mt-1">
-                  Deteksi format otomatis, multi-file (.xlsx / .xlsm), filter periode setelah deteksi.
+                  Unggah berkas .xlsx/.xlsm dengan deteksi format otomatis.
                 </div>
               </button>
 
@@ -545,7 +550,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                 </div>
                 <div className="font-bold text-sm text-slate-900">Input Manual</div>
                 <div className="text-xs text-slate-500 mt-1">
-                  Pilih stasiun & dasarian/rentang tanggal, dukung paste langsung dari Excel.
+                  Input langsung per stasiun (mendukung paste Excel).
                 </div>
               </button>
             </div>
@@ -921,11 +926,23 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                     onChange={(e) => setManualStationId(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
                   >
-                    {(activeRegencyObj?.stations || []).map((s) => (
-                      <option key={s.station_id} value={s.station_id}>
-                        {s.station_name} ({s.station_id})
-                      </option>
-                    ))}
+                    {activeRegencyObj?.component_breakdown?.length > 0
+                      ? activeRegencyObj.component_breakdown.map((comp) => (
+                          <optgroup key={comp.code} label={comp.label}>
+                            {(activeRegencyObj.stations || [])
+                              .filter((s) => (s.kabupaten || '').toLowerCase() === comp.master_regency.toLowerCase())
+                              .map((s) => (
+                                <option key={s.station_id} value={s.station_id}>
+                                  {s.station_name} ({s.station_id})
+                                </option>
+                              ))}
+                          </optgroup>
+                        ))
+                      : (activeRegencyObj?.stations || []).map((s) => (
+                          <option key={s.station_id} value={s.station_id}>
+                            {s.station_name} ({s.station_id})
+                          </option>
+                        ))}
                   </select>
                 </div>
 
@@ -1088,6 +1105,52 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                 ))}
               </div>
 
+              {/* Combined Regency Breakdown (preserves separate administrative identity in DB) */}
+              {previewData.is_combined && previewData.regency_breakdown?.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {previewData.regency_breakdown.map((rb) => (
+                    <div
+                      key={rb.kabupaten}
+                      className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/80 text-[11px] flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <span className="font-bold text-slate-800">{rb.kabupaten}</span>
+                        <span className="block text-[10px] text-slate-500">
+                          {rb.recognized_stations_count}/{rb.expected_stations_count} pos terdeteksi &bull; {rb.records_count} observasi
+                        </span>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          rb.recognized_stations_count === 0
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : rb.missing_stations_count > 0
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {rb.recognized_stations_count === 0
+                          ? 'Kosong'
+                          : rb.missing_stations_count > 0
+                            ? 'Parsial'
+                            : 'Lengkap'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Completeness & Unmapped Station QC Warnings */}
+              {previewData.completeness_warnings?.length > 0 && (
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1">
+                  {previewData.completeness_warnings.map((w, idx) => (
+                    <div key={idx} className="flex items-start gap-1.5">
+                      <AlertTriangle size={13} className="shrink-0 mt-0.5 text-amber-600" />
+                      <span>{w}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Per-file coverage summary */}
               {previewData.file_summaries?.length > 0 && (
                 <div className="space-y-1.5">
@@ -1230,6 +1293,18 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                 <div className="flex justify-between"><span className="text-slate-500">Data Baru</span><span className="font-mono font-bold text-emerald-700">+{commitResult.records_added}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Koreksi</span><span className="font-mono font-bold text-amber-700">{commitResult.records_updated}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Identik Dilewati</span><span className="font-mono text-slate-600">{commitResult.records_identical_skipped}</span></div>
+                {commitResult.regency_breakdown?.length > 1 && (
+                  <div className="pt-2 mt-2 border-t border-slate-200 space-y-1">
+                    {commitResult.regency_breakdown.map((rb) => (
+                      <div key={rb.kabupaten} className="flex justify-between text-[11px]">
+                        <span className="text-slate-600 font-medium">{rb.kabupaten}</span>
+                        <span className="font-mono text-slate-700">
+                          {rb.recognized_stations_count}/{rb.expected_stations_count} pos ({rb.records_count} obs)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

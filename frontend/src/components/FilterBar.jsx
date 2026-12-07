@@ -38,10 +38,10 @@ export default function FilterBar({
             type="button"
             className={`btn-view-pill ${currentView === 'hth' ? 'active' : ''}`}
             onClick={() => onViewChange && onViewChange('hth')}
-            title="Tampilan Tabel Peringatan Dini Lengkap"
+            title="Tampilan Tabel Evaluasi Stasiun"
           >
             <Table size={14} />
-            <span>TABEL PERINGATAN DINI</span>
+            <span>TABEL EVALUASI</span>
           </button>
         </div>
 
@@ -57,7 +57,7 @@ export default function FilterBar({
             value={selectedKabupaten}
             onChange={(e) => onSelectKabupaten(e.target.value)}
           >
-            <option value="ALL">Semua Wilayah ({kabupatenList.length} Kab/Kota)</option>
+            <option value="ALL">Semua Wilayah ({kabupatenList.length})</option>
             {kabupatenList.map((kab) => (
               <option key={kab} value={kab}>
                 {kab}
@@ -78,12 +78,12 @@ export default function FilterBar({
             value={selectedWarningLevel}
             onChange={(e) => onSelectWarningLevel(e.target.value)}
           >
-            <option value="ALL">Semua Status Peringatan</option>
+            <option value="ALL">Semua Status</option>
             <option value="NORMAL">NORMAL / AMAN</option>
             <option value="WASPADA">WASPADA (Kuning)</option>
             <option value="SIAGA">SIAGA (Oranye)</option>
             <option value="AWAS">AWAS (Merah)</option>
-            <option value="INCOMPLETE">EVALUASI TIDAK LENGKAP</option>
+            <option value="INCOMPLETE">DATA TIDAK CUKUP</option>
           </select>
         </div>
 

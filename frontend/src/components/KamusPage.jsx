@@ -26,7 +26,7 @@ export default function KamusPage() {
       groupLabel: 'Istilah Umum',
       term: 'DSS-PIK (Decision Support System Peringatan Iklim)',
       shortDesc: 'Sistem pendukung keputusan operasional BMKG untuk pemantauan dan peringatan dini iklim Kepulauan Riau.',
-      content: 'DSS-PIK adalah sistem pendukung keputusan berbasis data observasi curah hujan harian, indeks SPI multi-skala, dan prakiraan iklim ECMWF multi-vintage untuk menghasilkan rekomendasi peringatan dini kekeringan meteorologis (PDKM) dan curah hujan tinggi (PDCHT) di 57 pos pengamatan wilayah Provinsi Kepulauan Riau.'
+      content: 'DSS-PIK adalah sistem pendukung keputusan berbasis data observasi curah hujan harian, indeks SPI multi-skala, dan prakiraan iklim ECMWF multi-vintage untuk menghasilkan rekomendasi peringatan dini kekeringan meteorologis (PDKM) dan curah hujan tinggi (PDCHT) pada 57 pos pengamatan serta 80 kecamatan resmi Provinsi Kepulauan Riau.'
     },
     {
       id: 'bmkg',
@@ -50,7 +50,7 @@ export default function KamusPage() {
       groupLabel: 'Istilah Umum',
       term: 'Pos Pengamatan (Pos Hujan Manual vs Stasiun ARG)',
       shortDesc: '57 titik pengamatan master di Kepulauan Riau yang terdiri atas 52 pos hujan manual dan 5 stasiun ARG.',
-      content: 'Pos Hujan Manual (52 pos) menggunakan penakar tipe Observatorium (OBS) berdiameter corong 100 cm² yang dicatat secara manual setiap pukul 07.00 WS oleh pengamat pos kerja sama BMKG. Stasiun Automatic Rain Gauge / ARG (5 stasiun: ARG Daik Lingga, ARG Dabo, ARG Ranai, ARG Bandara Tambelan, dan ARG Tembeling) menggunakan sensor tipping-bucket digital otomatis via telemetri. Stasiun ARG yang belum memiliki deret historis panjang dievaluasi secara khusus berbasis HTH aktual untuk menjaga integritas ilmiah.'
+      content: 'Pos Hujan Manual (52 pos) menggunakan penakar tipe Observatorium (OBS) berdiameter corong 100 cm² yang dicatat secara manual setiap pukul 07.00 WS oleh pengamat pos kerja sama BMKG. Stasiun Automatic Rain Gauge / ARG (5 stasiun terdaftar pada master database: ARG Bintan Timur, ARG Tembeling, ARG Tanjung Balai Karimun, ARG Singkep, dan ARG Pulau Setokok) menggunakan sensor tipping-bucket otomatis. Stasiun ARG yang belum memiliki deret historis panjang dikecualikan dari perhitungan SPI dan dievaluasi berbasis HTH aktual untuk menjaga integritas ilmiah.'
     },
     {
       id: 'curah-hujan',
@@ -121,16 +121,16 @@ export default function KamusPage() {
       group: 'UMUM',
       groupLabel: 'Istilah Umum',
       term: 'PDKM (Peringatan Dini Kekeringan Meteorologis)',
-      shortDesc: 'Peringatan dini potensi kekeringan meteorologis berbasis evaluasi independen HTH, Probabilitas pb20, dan SPI 30D.',
-      content: 'PDKM mendeteksi potensi defisit curah hujan dan kekeringan meteorologis dengan mengevaluasi tiga indikator secara independen: Hari Tanpa Hujan (HTH), Probabilitas Curah Hujan Rendah (pb20 < 20 mm), dan SPI 30D Dasarian. Status akhir PDKM menggunakan prinsip kewaspadaan tertinggi: status_pdkm = max(level_hth, level_prob, level_spi).'
+      shortDesc: 'Peringatan dini potensi kekeringan meteorologis berbasis evaluasi independen HTH, Probabilitas pb20, dan SPI 90D.',
+      content: 'PDKM mendeteksi potensi defisit curah hujan dan kekeringan meteorologis dengan mengevaluasi tiga indikator secara independen: Hari Tanpa Hujan (HTH), Probabilitas Curah Hujan Rendah (pb20 < 20 mm), dan SPI 90D Dasarian. Status akhir PDKM menggunakan prinsip kewaspadaan tertinggi: status_pdkm = max(level_hth, level_prob, level_spi).'
     },
     {
       id: 'pdcht-umum',
       group: 'UMUM',
       groupLabel: 'Istilah Umum',
       term: 'PDCHT (Peringatan Dini Curah Hujan Tinggi)',
-      shortDesc: 'Peringatan dini potensi curah hujan lebat dan ekstrem berbasis probabilitas ECMWF dasarian dan bulanan.',
-      content: 'PDCHT mendeteksi potensi curah hujan tinggi yang berisiko memicu bencana hidrometeorologis basah (banjir, genangan, longsor). Evaluasi dilakukan secara independen pada probabilitas dasarian (pa150, pa200, pa300) dan bulanan (>300, >400, >500 mm) dengan rumus status_pdcht = max(level_dasarian, level_bulanan).'
+      shortDesc: 'Peringatan dini potensi curah hujan lebat dan ekstrem berbasis probabilitas ECMWF Dasarian (default) dan/atau Bulanan.',
+      content: 'PDCHT mendeteksi potensi curah hujan tinggi yang berisiko memicu bencana hidrometeorologis basah (banjir, genangan, longsor). Pada halaman Peringatan Dini, resolusi default evaluasi adalah Dasarian (pa150, pa200, pa300) dan operator dapat mengaktifkan Bulanan (>300, >400, >500 mm) secara mandiri maupun bersamaan (multi-select). Jika keduanya aktif bersamaan, sistem menerapkan status_pdcht = max(level_dasarian, level_bulanan). Untuk peta JPG resmi PDCHT pada Generator Output, sistem menggunakan evaluasi Dasarian.'
     },
     {
       id: 'hth-umum',
@@ -274,27 +274,81 @@ export default function KamusPage() {
       id: 'alur-operasional-dss-pik',
       group: 'OPERASIONAL',
       groupLabel: 'Istilah Operasional',
-      term: 'Ringkasan 6 Alur Operasional DSS-PIK',
-      shortDesc: 'Panduan langkah ringkas untuk input CH, input ECMWF, Generator SPI, kelola vintage, koreksi/pembatalan, dan ekspor.',
-      content: '1. Input / Pembaruan Data Curah Hujan (CH):\n' +
-        '   Buka Data Center → Data Curah Hujan → Input Data Curah Hujan → pilih Kabupaten/Kota → pilih metode (Upload Excel atau Input Manual) → periksa Pratinjau & konflik → otorisasi & simpan.\n\n' +
-        '2. Input / Pembaruan Data Probabilitas & Deterministik (ECMWF):\n' +
-        '   Buka Data Center → Data Probabilitas & Deterministik → Input / Pembaruan Data → Tahap 1 pilih resolusi (Dasarian = 3 workbook / Bulanan = 1 workbook) → Tahap 2 unggah berkas → Tahap 3 tinjau ringkasan Probabilitas (%) & Deterministik (mm) beserta deteksi kolom Adjust → Tahap 4 otorisasi & simpan atomik → Tahap 5 hasil.\n\n' +
+      term: 'Ringkasan 7 Alur Operasional DSS-PIK',
+      shortDesc: 'Panduan langkah ringkas input CH, input ECMWF, Generator SPI, kelola vintage, koreksi/pembatalan, ekspor, dan Generator Output.',
+      content: '1. Input Data Curah Hujan (CH):\n' +
+        '   Buka Data Center → Data Curah Hujan → Input Data CH → pilih wilayah (termasuk entri terpadu Kabupaten Bintan + Kota Tanjungpinang) → pilih metode (Upload Excel atau Input Manual) → tinjau Pratinjau & konflik → simpan.\n\n' +
+        '2. Input Data Prakiraan ECMWF:\n' +
+        '   Buka Data Center → Data Probabilitas & Deterministik → Input Data ECMWF → pilih resolusi (Dasarian = 3 workbook / Bulanan = 1 workbook) → unggah berkas → tinjau ringkasan Probabilitas (%) & Deterministik (mm) beserta deteksi kolom Adjust → otorisasi & simpan atomik.\n\n' +
         '3. Generator SPI:\n' +
-        '   Buka Data Center → Data SPI → Generator SPI → pilih resolusi (Harian/Dasarian/Bulanan) dan skala akumulasi (30D/90D) → pratinjau hasil perhitungan → jalankan & simpan ke penyimpanan Parquet kanonikal.\n\n' +
+        '   Buka Data Center → Data SPI → Generator SPI → pilih resolusi (Harian / Dasarian / Bulanan) dan skala akumulasi (30D/90D untuk Harian & Dasarian; 1M/3M untuk Bulanan) → pratinjau → jalankan & simpan ke Parquet kanonikal.\n\n' +
         '4. Pengelolaan Vintage ECMWF:\n' +
-        '   Buka Manajemen Data Operasional → Kelola Vintage ECMWF (atau tombol Kelola Vintage pada tabel ECMWF) → tinjau daftar penerbitan aktif/historis → gunakan Batalkan Vintage atau Aktifkan Kembali Vintage (untuk Deterministik) dengan alasan audit.\n\n' +
+        '   Buka Manajemen Data Operasional → Kelola Vintage ECMWF (atau tombol Kelola Vintage) → tinjau daftar penerbitan aktif/historis → Batalkan Vintage atau Aktifkan Kembali Vintage (Deterministik) disertai alasan audit.\n\n' +
         '5. Koreksi dan Pembatalan Data:\n' +
-        '   Buka Manajemen Data Operasional → Kelola Data (Koreksi & Pembatalan) → pilih dataset (Kelola Data Curah Hujan, Kelola Data SPI, atau Kelola Prakiraan ECMWF) → lakukan Koreksi Data atau Pembatalan Data disertai alasan → pantau pada Riwayat dan Audit Pengelolaan Data.\n\n' +
+        '   Buka Manajemen Data Operasional → Kelola Data → pilih dataset (Curah Hujan, SPI, atau Prakiraan ECMWF) → lakukan Koreksi Data atau Pembatalan Data disertai alasan → pantau pada Riwayat dan Audit.\n\n' +
         '6. Ekspor Dataset melalui Pusat Unduh Data:\n' +
-        '   Klik Pusat Unduh Data di bagian kanan atas Data Center → pilih kategori (Curah Hujan, Indeks SPI, atau Prakiraan ECMWF) → sesuaikan filter aktual (tanggal / resolusi / jenis data / periode target / vintage / pos) → pilih format XLSX atau CSV → klik Unduh.'
+        '   Klik Pusat Unduh Data di kanan atas Data Center → pilih kategori (Curah Hujan, Indeks SPI, atau Prakiraan ECMWF) → sesuaikan filter aktual → pilih format XLSX atau CSV → Unduh.\n\n' +
+        '7. Generator Output, Simpan Hasil, dan Peta Final:\n' +
+        '   Pada halaman Peringatan Dini → klik Generator Output → tinjau atau sesuaikan status 80 kecamatan → klik Generate PDKM / Generate PDCHT (JPG) atau Generate JSON (WebGIS) → jika pratinjau JPG sudah disetujui forecaster, klik Simpan Hasil agar tersimpan sebagai Peta Final dan dapat ditinjau kembali pada mode Peta Final.'
+    },
+    {
+      id: 'generator-output',
+      group: 'OPERASIONAL',
+      groupLabel: 'Istilah Operasional',
+      term: 'Generator Output (Generate PDKM, Generate PDCHT, Generate JSON)',
+      shortDesc: 'Tiga fungsi pembuatan keluaran resmi yang terpisah dan tidak saling memicu otomatis.',
+      content: '• Generate PDKM: Menghasilkan peta resmi JPG Peringatan Dini Kekeringan Meteorologis (1653x1170 px, 80 kecamatan resmi) dalam tahap pratinjau/staging tanpa menulis ke database.\n' +
+        '• Generate PDCHT: Menghasilkan peta resmi JPG Peringatan Dini Curah Hujan Tinggi berbasis evaluasi Dasarian dalam tahap pratinjau/staging tanpa menulis ke database.\n' +
+        '• Generate JSON: Menghasilkan GeoJSON WebGIS polygon-fill-only mengikuti filter aktif halaman Peringatan Dini (PDKM atau PDCHT sesuai resolusi terpilih) tanpa membuat file JPG dan tanpa menyimpan otomatis ke arsip.'
+    },
+    {
+      id: 'simpan-hasil-peta-final',
+      group: 'OPERASIONAL',
+      groupLabel: 'Istilah Operasional',
+      term: 'Simpan Hasil & Status Final vs Pratinjau (Preview)',
+      shortDesc: 'Penyimpanan eksplisit keputusan forecaster sebagai versi FINAL tanpa menghitung ulang DSS.',
+      content: '• Pratinjau / Evaluasi Aktif (Belum Final): Hasil perhitungan langsung Decision Engine atau hasil generate sementara di staging yang belum disetujui untuk disimpan permanen.\n' +
+        '• Simpan Hasil (FINAL): Aksi eksplisit forecaster setelah meninjau pratinjau JPG. Sistem membekukan keputusan 80 kecamatan dan arsip JPG ke database sebagai versi FINAL (v1, v2, ...) lengkap dengan identitas forecaster dan waktu simpan (WIB) tanpa menimpa versi lama maupun menghitung ulang DSS.'
+    },
+    {
+      id: 'peta-final-daftar-kecamatan',
+      group: 'OPERASIONAL',
+      groupLabel: 'Istilah Operasional',
+      term: 'Mode Peta (Pos Hujan vs Peta Final) & Daftar Status Kecamatan',
+      shortDesc: 'Beralih antara titik 57 pos pengamatan langsung dan peta 80 kecamatan hasil FINAL tersimpan per periode.',
+      content: '• Pos Hujan: Menampilkan sebaran 57 titik pos pengamatan curah hujan beserta status evaluasi aktif, panel Pos Perhatian Khusus, serta overlay opsional batas Kab/Kota, Kecamatan, dan ZOM.\n' +
+        '• Peta Final: Menampilkan peta poligon 80 kecamatan resmi dari arsip FINAL yang sudah disimpan untuk periode terpilih (tanpa fallback ke evaluasi live). Panel kanan otomatis berubah menjadi Daftar Status Kecamatan yang tersinkronisasi dua arah dengan peta di sisi kiri.'
+    },
+    {
+      id: 'json-webgis-polygon-fill',
+      group: 'OPERASIONAL',
+      groupLabel: 'Istilah Operasional',
+      term: 'Output JSON WebGIS (Polygon Fill Only)',
+      shortDesc: 'Format GeoJSON 80 kecamatan (EPSG:4326) khusus isian warna poligon tanpa layer garis batas duplikat.',
+      content: 'Output JSON WebGIS memuat tepat 80 fitur Polygon/MultiPolygon kecamatan resmi Kepulauan Riau dengan atribut pewarnaan fillColor, fillOpacity, stroke: false, weight: 0, dan border_overlay: false agar tidak menimbulkan garis batas ganda pada aplikasi WebGIS penerima. Bila hasil FINAL untuk periode & konteks aktif sudah tersimpan, sistem mengembalikan snapshot FINAL tersebut tanpa menghitung ulang.'
+    },
+    {
+      id: 'geometri-80-kecamatan',
+      group: 'OPERASIONAL',
+      groupLabel: 'Istilah Operasional',
+      term: 'Geometri Resmi 80 Kecamatan & Pemetaan 57 Pos',
+      shortDesc: 'Batas wilayah operasional turunan resmi BATASWILAYAH_KECAMATAN.gdb untuk 7 Kabupaten/Kota di Kepulauan Riau.',
+      content: 'Seluruh peta JPG resmi, Peta Final, Daftar Status Kecamatan, dan Output JSON WebGIS menggunakan satu sumber geometri kanonikal berisi 80 kecamatan resmi (EPSG:4326) dari BATASWILAYAH_KECAMATAN.gdb. Sebanyak 57 pos pengamatan master dipetakan ke kecamatan masing-masing; kecamatan yang belum memiliki pos pengamatan secara otomatis berstatus Data Tidak Cukup hingga mendapat keputusan atau intervensi forecaster.'
+    },
+    {
+      id: 'input-ch-bintan-tanjungpinang',
+      group: 'OPERASIONAL',
+      groupLabel: 'Istilah Operasional',
+      term: 'Input Curah Hujan Terpadu (Kabupaten Bintan + Kota Tanjungpinang)',
+      shortDesc: 'Pengunggahan satu berkas Excel untuk memproses 20 pos lintas Kabupaten Bintan dan Kota Tanjungpinang secara bersamaan.',
+      content: 'Karena sumber data operasional curah hujan Kabupaten Bintan (16 pos) dan Kota Tanjungpinang (4 pos) berada dalam satu berkas yang sama, menu Input Data CH menyediakan satu entri gabungan "Kabupaten Bintan + Kota Tanjungpinang". Saat diproses, sistem memetakan setiap pos ke identitas administratif aslinya di MariaDB (Kab. Bintan dan Kota Tanjung Pinang tetap terpisah), memeriksa kelengkapan per wilayah, serta menjaga pencegahan duplikasi (idempoten).'
     },
     {
       id: 'pdkm-aturan',
       group: 'OPERASIONAL',
       groupLabel: 'Istilah Operasional',
       term: 'Aturan Evaluasi Independen & Ambang Batas PDKM',
-      shortDesc: 'Ambang batas objektif untuk HTH, Probabilitas pb20, SPI 30D, serta formula penggabungan status_pdkm.',
+      shortDesc: 'Ambang batas objektif untuk HTH, Probabilitas pb20, SPI 90D, serta formula penggabungan status_pdkm.',
       content: 'Setiap indikator kekeringan dievaluasi secara mandiri (independen):\n\n' +
         '• Indikator 1: Hari Tanpa Hujan (HTH)\n' +
         '  - HTH >= 61 hari → AWAS (Level 3)\n' +
@@ -304,7 +358,7 @@ export default function KamusPage() {
         '• Indikator 2: Probabilitas Curah Hujan Rendah (pb20)\n' +
         '  - pb20 > 70.0% → WASPADA (Level 1; maksimum WASPADA tanpa observasi)\n' +
         '  - pb20 <= 70.0% → HIJAU / NORMAL (Level 0)\n\n' +
-        '• Indikator 3: SPI 30D Dasarian (Acuan Otoritatif)\n' +
+        '• Indikator 3: SPI 90D Dasarian (Acuan Otoritatif)\n' +
         '  - SPI <= -2.00 → AWAS (Level 3)\n' +
         '  - -2.00 < SPI <= -1.50 → SIAGA (Level 2)\n' +
         '  - -1.50 < SPI <= -1.00 → WASPADA (Level 1)\n' +
@@ -316,17 +370,17 @@ export default function KamusPage() {
       group: 'OPERASIONAL',
       groupLabel: 'Istilah Operasional',
       term: 'Aturan Evaluasi Independen & Ambang Batas PDCHT',
-      shortDesc: 'Ambang probabilitas ketat lebih dari 50% (> 50.0%) untuk probabilitas dasarian dan bulanan.',
-      content: 'Setiap skala waktu PDCHT dievaluasi secara mandiri menggunakan ambang ketat > 50.0%:\n\n' +
-        '• Skala Dasarian:\n' +
+      shortDesc: 'Ambang probabilitas ketat lebih dari 50% (> 50.0%) untuk evaluasi Dasarian (default) dan Bulanan (opsional multi-select).',
+      content: 'Setiap skala waktu PDCHT dievaluasi menggunakan ambang ketat > 50.0% (nilai tepat 50.0% tidak memicu peringatan):\n\n' +
+        '• Skala Dasarian (Default Operasional & Acuan JPG Generator Output):\n' +
         '  - pa300 > 50.0% → AWAS (Level 3)\n' +
         '  - pa200 > 50.0% → SIAGA (Level 2)\n' +
         '  - pa150 > 50.0% → WASPADA (Level 1)\n\n' +
-        '• Skala Bulanan:\n' +
+        '• Skala Bulanan (Dapat diaktifkan terpisah atau digabung bersama Dasarian):\n' +
         '  - Peluang CH Bulanan > 500 mm > 50.0% → AWAS (Level 3)\n' +
         '  - Peluang CH Bulanan > 400 mm > 50.0% → SIAGA (Level 2)\n' +
         '  - Peluang CH Bulanan > 300 mm > 50.0% → WASPADA (Level 1)\n\n' +
-        '• Penggabungan: status_pdcht = max(level_dasarian, level_bulanan). Nilai tepat 50.0% tidak memicu peringatan.'
+        '• Mode Kombinasi (Dasarian + Bulanan aktif bersamaan): status_pdcht = max(level_dasarian, level_bulanan).'
     },
     {
       id: 'sintesis-status-akhir',
@@ -342,12 +396,11 @@ export default function KamusPage() {
       id: 'spi-peran-dasarian-bulanan',
       group: 'OPERASIONAL',
       groupLabel: 'Istilah Operasional',
-      term: 'Peran Multi-Skala SPI: Dasarian (30D/90D), Harian, dan Bulanan',
-      shortDesc: 'SPI Dasarian 30D sebagai pemicu utama PDKM; 90D sebagai pendamping; Harian & Bulanan sebagai konteks.',
-      content: '1. SPI Dasarian 30D (Acuan Otoritatif): Satu-satunya skala SPI yang memicu status PDKM (Waspada, Siaga, Awas).\n' +
-        '2. SPI Dasarian 90D (Pendamping Informatif): Memantau tren kekeringan jangka menengah (3 bulan), tidak memicu PDKM secara mandiri.\n' +
-        '3. SPI Harian (30D & 90D): Pemantauan dinamika kebasahan harian secara langsung sebelum periode dasarian berakhir.\n' +
-        '4. SPI Bulanan (1 Bulan): Analisis klimatologis jangka panjang antar-tahun.'
+      term: 'Peran Multi-Skala SPI: Harian, Dasarian, dan Bulanan',
+      shortDesc: 'Urutan tampilan Harian | Dasarian | Bulanan; SPI Dasarian 90D sebagai acuan otoritatif PDKM.',
+      content: '1. SPI Harian (30D & 90D — Rolling Hari): Pemantauan dinamika kebasahan/kekeringan harian secara langsung sebelum periode dasarian berakhir.\n' +
+        '2. SPI Dasarian (90D Otoritatif & 30D Pendamping — Rolling Hari pada Tanggal Dasarian): SPI Dasarian 90D adalah satu-satunya skala SPI yang memicu status PDKM (Waspada, Siaga, Awas); 30D menjadi pendamping informatif jangka pendek.\n' +
+        '3. SPI Bulanan (30d / 1 Bulan & 90d / 3 Bulan — Bulan Kalender): Akumulasi total curah hujan 1 dan 3 bulan kalender berturut-turut untuk analisis klimatologis jangka panjang antar-tahun.'
     },
     {
       id: 'data-parsial-incomplete',
@@ -378,13 +431,13 @@ export default function KamusPage() {
       id: 'cara-membaca-tabel',
       group: 'OPERASIONAL',
       groupLabel: 'Istilah Operasional',
-      term: 'Cara Membaca Tabel Peringatan Dini & Indikator Stasiun',
-      shortDesc: 'Panduan singkat menafsirkan kolom utama pada tabel evaluasi operasional.',
+      term: 'Cara Membaca Tabel Evaluasi & Indikator Stasiun',
+      shortDesc: 'Panduan menafsirkan kolom utama pada mode Tabel Evaluasi dan rincian pos pengamatan.',
       content: '1. HTH: Jumlah hari berturut-turut tanpa hujan terukur (>= 1.0 mm) hingga tanggal cutoff.\n' +
         '2. pb20: Peluang CH dasarian < 20 mm (memicu WASPADA PDKM jika > 70.0%).\n' +
-        '3. SPI 30D (Otoritatif) & SPI 90D (Pendamping): Anomali kebasahan/kekeringan 30 dan 90 hari.\n' +
-        '4. pa150, pa200, pa300 & Bulanan >300/>400/>500 mm: Peluang CH tinggi (memicu PDCHT jika > 50.0%).\n' +
-        '5. Status Gabungan (Overall Level): Tingkat bahaya tertinggi antara PDKM dan PDCHT.\n' +
+        '3. SPI 90D (Otoritatif) & SPI 30D (Pendamping): Anomali kebasahan/kekeringan 90 dan 30 hari.\n' +
+        '4. pa150, pa200, pa300 & Bulanan >300/>400/>500 mm: Peluang CH tinggi (memicu PDCHT jika > 50.0% sesuai resolusi yang dipilih).\n' +
+        '5. Status PDKM & PDCHT: Ditampilkan terpisah sesuai bahaya aktif, serta status Data Tidak Cukup apabila parameter masukan belum lengkap.\n' +
         '6. Status Evaluasi: COMPLETE (Lengkap), PARTIAL (Parsial dengan peringatan aktif), atau INCOMPLETE (Belum lengkap).'
     },
   ];
@@ -430,7 +483,7 @@ export default function KamusPage() {
           </div>
           <h2 className="kamus-main-title">Kamus</h2>
           <p className="kamus-main-desc">
-            Referensi resmi istilah umum meteorologi/klimatologi serta istilah dan alur operasional DSS-PIK di {INSTITUTION_SHORT_NAME}.
+            Referensi istilah meteorologi, klimatologi, dan alur operasional DSS-PIK {INSTITUTION_SHORT_NAME}.
           </p>
         </div>
       </div>

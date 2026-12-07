@@ -98,15 +98,16 @@ PATH_MAPPING_TAMBAHAN = resolve_path(
 )
 
 # Raw Sources
-PATH_SPI_AUTHORITATIVE = resolve_path(
+PATH_SPI_PARQUET_DASARIAN_30D = resolve_path(
     SPI_RAW_DIR / "dasarian" / "SPI_all_30d.parquet",
     PROJECT_ROOT / "data" / "raw" / "spi" / "dasarian" / "SPI_all_30d.parquet"
 )
-PATH_SPI_PARQUET_DASARIAN_30D = PATH_SPI_AUTHORITATIVE
+PATH_SPI_30D = PATH_SPI_PARQUET_DASARIAN_30D
 PATH_SPI_PARQUET_DASARIAN_90D = resolve_path(
     SPI_RAW_DIR / "dasarian" / "SPI_all_90d.parquet",
     PROJECT_ROOT / "data" / "raw" / "spi" / "dasarian" / "SPI_all_90d.parquet"
 )
+PATH_SPI_AUTHORITATIVE = PATH_SPI_PARQUET_DASARIAN_90D
 PATH_RAINFALL_DAILY = resolve_path(
     RAINFALL_RAW_DIR / "final_rainfall_daily.parquet",
     PROJECT_ROOT / "final_rainfall_daily.parquet"

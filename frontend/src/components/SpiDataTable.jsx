@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { 
-  Calendar, 
-  ChevronLeft, 
-  ChevronRight, 
-  ChevronsLeft, 
-  ChevronsRight, 
-  Search, 
-  RotateCcw, 
-  Download, 
-  Activity, 
-  AlertCircle, 
-  Layers, 
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Search,
+  RotateCcw,
+  Download,
+  Activity,
+  AlertCircle,
+  Layers,
   SlidersHorizontal,
   Table as TableIcon,
   UploadCloud,
@@ -205,18 +205,18 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
           <h2 className="spi-section-title">
             Data SPI — {periodType === 'DASARIAN' ? 'Resolusi Dasarian' : periodType === 'DAILY' ? 'Resolusi Harian' : 'Resolusi Bulanan'}{' '}
             {periodType === 'BULANAN'
-              ? (timescale === '3M' ? '(Akumulasi 3 Bulan / 3M)' : '(Akumulasi 1 Bulan / 1M)')
-              : `(${timescale === '30D' ? 'Akumulasi 30 Hari / 30D' : 'Akumulasi 90 Hari / 90D'})`}
+              ? (timescale === '3M' || timescale === '90D' ? '(Akumulasi 90 Hari / 90d)' : '(Akumulasi 30 Hari / 30d)')
+              : `(${timescale === '30D' ? 'Akumulasi 30 Hari / 30d' : 'Akumulasi 90 Hari / 90d'})`}
           </h2>
           <p className="spi-section-desc">
             {periodType === 'DASARIAN' && (
-              <>Monitoring indeks kekeringan meteorologis 57 titik stasiun Kepri. Decision Engine PDKM aktif menggunakan <strong>SPI Dasarian 30d</strong>.</>
+              <>Indeks kekeringan 57 stasiun Kepri &bull; Acuan PDKM: <strong>SPI Dasarian 90d</strong>.</>
             )}
             {periodType === 'DAILY' && (
-              <>Monitoring indeks kekeringan harian real-time untuk analisis pergerakan dinamis akumulasi 30 hari &amp; 90 hari.</>
+              <>Indeks kekeringan harian akumulasi 30 hari &amp; 90 hari (57 stasiun).</>
             )}
             {periodType === 'BULANAN' && (
-              <>Monitoring indeks kekeringan skala bulanan historis &amp; klimatologis Kepulauan Riau (57 stasiun).</>
+              <>Indeks kekeringan bulanan klimatologis Kepulauan Riau (57 stasiun).</>
             )}
           </p>
         </div>
@@ -241,7 +241,7 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
               title="Buka modul upload file Parquet / Excel SPI"
             >
               <UploadCloud size={14} />
-              <span>Input / Pembaruan SPI</span>
+              <span>Input Data SPI</span>
             </button>
           )}
           {onOpenManagement && (
@@ -266,17 +266,17 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
             <div className="segmented-switch" role="group" aria-label="Resolusi SPI">
               <button
                 type="button"
-                className={`switch-btn ${periodType === 'DASARIAN' ? 'active' : ''}`}
-                onClick={() => handleSwitchPeriodType('DASARIAN')}
-              >
-                SPI DASARIAN
-              </button>
-              <button
-                type="button"
                 className={`switch-btn ${periodType === 'DAILY' ? 'active' : ''}`}
                 onClick={() => handleSwitchPeriodType('DAILY')}
               >
                 SPI HARIAN
+              </button>
+              <button
+                type="button"
+                className={`switch-btn ${periodType === 'DASARIAN' ? 'active' : ''}`}
+                onClick={() => handleSwitchPeriodType('DASARIAN')}
+              >
+                SPI DASARIAN
               </button>
               <button
                 type="button"
@@ -294,17 +294,17 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
               <div className="segmented-switch" role="group" aria-label="Timescale SPI Bulanan">
                 <button
                   type="button"
-                  className={`switch-btn ${timescale !== '3M' ? 'active' : ''}`}
+                  className={`switch-btn ${timescale !== '3M' && timescale !== '90D' ? 'active' : ''}`}
                   onClick={() => handleSwitchTimescale('1M')}
                 >
-                  1 Bulan (1M)
+                  30 Hari (30d)
                 </button>
                 <button
                   type="button"
-                  className={`switch-btn ${timescale === '3M' ? 'active' : ''}`}
+                  className={`switch-btn ${timescale === '3M' || timescale === '90D' ? 'active' : ''}`}
                   onClick={() => handleSwitchTimescale('3M')}
                 >
-                  3 Bulan (3M)
+                  90 Hari (90d)
                 </button>
               </div>
             ) : (
@@ -429,7 +429,26 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
           </div>
         )}
 
-        {!loading && !error && (
+        {!loading && !error && meta?.status === 'NOT_GENERATED' && (
+          <div className="p-6 text-center bg-sky-50/70 border border-sky-200 rounded-lg my-2">
+            <Activity size={24} className="mx-auto text-sky-600 mb-2" />
+            <p className="text-sm font-semibold text-slate-800">
+              {meta?.message || 'Data SPI Bulanan belum digenerate. Silakan jalankan SPI Generator.'}
+            </p>
+            {onOpenGenerator && (
+              <button
+                type="button"
+                className="mt-3 inline-flex items-center space-x-1.5 px-3.5 py-1.5 bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold rounded-lg shadow-sm transition"
+                onClick={() => onOpenGenerator(periodType, timescale)}
+              >
+                <Cpu size={14} />
+                <span>Jalankan Generator SPI</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {!loading && !error && meta?.status !== 'NOT_GENERATED' && (
           <table className="spi-spreadsheet-table">
             <thead>
               <tr>
@@ -439,7 +458,7 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
                     <div className="th-stn-inner">
                       <span className="th-stn-name">{col.station_name}</span>
                       <span className="th-stn-id font-mono">{col.station_id}</span>
-                      
+
                     </div>
                   </th>
                 ))}

@@ -384,19 +384,20 @@ def test_d_ui_contract_cleanup_and_controls():
     assert "Generate JSON" in modal_src
     assert "Simpan Hasil" in modal_src
 
-    # 4. MapLeaflet & SavedKecamatanStatusPanel contracts
-    assert "Titik Pos Hujan" in map_src
-    assert "Peta Peringatan Dini" in map_src
+    # 4. MapLeaflet & SavedKecamatanStatusPanel contracts (standardized TASK 07 button names)
+    assert "Pos Hujan" in map_src
+    assert "Peta Final" in map_src
     assert "Belum ada peta peringatan dini yang disimpan untuk periode ini." in map_src
     assert "Daftar Status Kecamatan" in panel_src
     assert "Belum ada status kecamatan tersimpan untuk periode ini." in panel_src
     assert "Data Tidak Cukup" in panel_src
 
-    # 5. Map JPG typography: email uses bold font & legend has NO parenthetical threshold notes
+    # 5. Map JPG typography: unified bold identity block & legend has NO parenthetical threshold notes
     assert "Peluang >50%" not in mg_src
     assert "Indikasi Kekeringan Awal" not in mg_src
-    assert "font_contact_bold" in mg_src
-    assert "(1110, OFFICIAL_CONTACT_LINE2)" in mg_src
+    assert "IDENTITY_BLOCK_LINES" in mg_src
+    assert "OFFICIAL_STATION_LINE1" in mg_src
+    assert "OFFICIAL_CONTACT_LINE2" in mg_src
 
 
 # ==============================================================================

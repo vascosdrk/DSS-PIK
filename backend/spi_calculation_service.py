@@ -43,11 +43,8 @@ from config.paths import (
 # In-memory staging for generated sessions before commit
 _GENERATOR_SESSIONS: Dict[str, Dict[str, Any]] = {}
 
-# 5 ARG Stations strictly exempt from SPI fitting (canonical 5 ARG in Kepri)
-ARG_STATION_IDS = {
-    "21010603B", "21010802B", "21020402B", "21040101B", "21710501B",
-    "21020202B", "21030403B", "21050201B"
-}
+# 5 ARG Stations strictly exempt from SPI fitting (canonical 5 ARG in Kepri — single source of truth)
+from backend.config import ARG_STATION_IDS
 
 
 def get_generator_readiness_options() -> Dict[str, Any]:

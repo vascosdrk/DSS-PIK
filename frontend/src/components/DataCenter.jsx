@@ -101,7 +101,7 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
             <span className="badge-dataset-count">57 Stasiun Master Kepri</span>
           </div>
           <p className="data-center-subheading">
-            Akses terpadu observasi curah hujan harian (MariaDB), 5 skala SPI (Parquet), serta multi-vintage prakiraan probabilistik (%) dan deterministik (mm) ECMWF
+            Observasi curah hujan (MariaDB), indeks SPI (Parquet), dan prakiraan ECMWF multi-vintage.
           </p>
         </div>
 
@@ -227,7 +227,7 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
                     </span>
                   </div>
                   <p className="prob-v2-desc">
-                    Pengelolaan multi-vintage prakiraan probabilistik (%) dan deterministik (mm) ECMWF untuk 57 pos pengamatan Kepulauan Riau.
+                    Prakiraan probabilistik (%) dan deterministik (mm) ECMWF untuk 57 pos Kepri.
                   </p>
                 </div>
               </div>
@@ -241,7 +241,7 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
                     title="Unggah workbook ECMWF (pilih resolusi Dasarian atau Bulanan di dalam popup)"
                   >
                     <UploadCloud size={15} />
-                    <span>Input / Pembaruan Data</span>
+                    <span>Input Data ECMWF</span>
                   </button>
 
                   <button

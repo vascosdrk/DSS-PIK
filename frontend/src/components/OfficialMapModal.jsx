@@ -658,7 +658,7 @@ export default function OfficialMapModal({
                   <>
                     <AlertCircle size={16} className="text-amber shrink-0" />
                     <span>
-                      Periksa dan sesuaikan status kecamatan di <strong>{activeKabkotTab}</strong> bila diperlukan.
+                      Tinjau status kecamatan di <strong>{activeKabkotTab}</strong>.
                     </span>
                   </>
                 )}

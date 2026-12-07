@@ -63,7 +63,7 @@ export default function KpiCards({
       count: activeCounts.total || 57,
       icon: Layers,
       colorClass: 'kpi-total',
-      description: 'Seluruh titik pemantauan Kepri',
+      description: 'Seluruh pos pengamatan Kepri',
     },
     {
       id: 'AMAN',
@@ -71,7 +71,7 @@ export default function KpiCards({
       count: (activeCounts.AMAN || activeCounts.NORMAL || 0),
       icon: CheckCircle2,
       colorClass: 'kpi-normal',
-      description: activeHazardTab === 'PDKM' ? 'Indikator kekeringan aman' : 'Probabilitas curah hujan tinggi aman',
+      description: activeHazardTab === 'PDKM' ? 'Indikator kekeringan aman' : 'Peluang CH tinggi aman',
     },
     {
       id: 'WASPADA',
@@ -79,7 +79,7 @@ export default function KpiCards({
       count: activeCounts.WASPADA || 0,
       icon: AlertCircle,
       colorClass: 'kpi-waspada',
-      description: activeHazardTab === 'PDKM' ? 'Indikasi awal kekeringan (HTH / SPI / Pb20)' : 'Peluang curah hujan tinggi waspada (>50%)',
+      description: activeHazardTab === 'PDKM' ? 'Indikasi awal kekeringan' : 'Peluang CH tinggi (>50%)',
       highlightBadge: activeCounts.WASPADA > 0 ? `${activeCounts.WASPADA} Titik` : null,
     },
     {
@@ -88,7 +88,7 @@ export default function KpiCards({
       count: activeCounts.SIAGA || 0,
       icon: AlertTriangle,
       colorClass: 'kpi-siaga',
-      description: activeHazardTab === 'PDKM' ? 'Peluang kekeringan signifikan (HTH / SPI)' : 'Peluang curah hujan tinggi siaga (>50%)',
+      description: activeHazardTab === 'PDKM' ? 'Kekeringan signifikan' : 'Peluang CH lebat (>50%)',
       highlightBadge: activeCounts.SIAGA > 0 ? `${activeCounts.SIAGA} Titik` : null,
     },
     {
@@ -97,7 +97,7 @@ export default function KpiCards({
       count: activeCounts.AWAS || 0,
       icon: Flame,
       colorClass: 'kpi-awas',
-      description: activeHazardTab === 'PDKM' ? 'Kekeringan ekstrem terverifikasi' : 'Peluang curah hujan ekstrem (>50%)',
+      description: activeHazardTab === 'PDKM' ? 'Kekeringan ekstrem' : 'Peluang CH ekstrem (>50%)',
       highlightBadge: activeCounts.AWAS > 0 ? `${activeCounts.AWAS} Titik` : null,
     },
     {
@@ -106,7 +106,7 @@ export default function KpiCards({
       count: (activeCounts.INSUFFICIENT || activeCounts.INCOMPLETE || 0),
       icon: HelpCircle,
       colorClass: 'kpi-incomplete',
-      description: 'Parameter masukan belum lengkap',
+      description: 'Parameter belum lengkap',
       highlightBadge: (activeCounts.INSUFFICIENT || activeCounts.INCOMPLETE) > 0
         ? `${activeCounts.INSUFFICIENT || activeCounts.INCOMPLETE} Titik`
         : null,
@@ -119,7 +119,7 @@ export default function KpiCards({
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3 bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs">
         <div className="flex items-center space-x-2">
           <span className="text-xs font-bold text-slate-700 tracking-wide uppercase">
-            Ringkasan Statistik Bahaya (Dual Hazard Status):
+            Ringkasan Status Bahaya
           </span>
         </div>
 

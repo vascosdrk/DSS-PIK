@@ -270,8 +270,57 @@ def get_spi_data(
     Returns wide-format SPI table rows matching raw workbook structure,
     properly mapping station metadata and keeping missing values as None.
     """
-    spi_df = get_cached_spi_df(period_type, timescale)
     meta_df = get_station_metadata_df()
+    try:
+        spi_df = get_cached_spi_df(period_type, timescale)
+    except FileNotFoundError:
+        if "BULAN" not in period_type.strip().upper():
+            raise
+        ts_up = timescale.strip().upper()
+        is_90d = (
+            ts_up in ("3", "3M", "90", "90D")
+            or "3M" in ts_up
+            or "90" in ts_up
+            or ("3" in ts_up and "BULAN" in ts_up and "1" not in ts_up)
+        )
+        scale_lbl = "90d" if is_90d else "30d"
+        empty_msg = f"Data SPI Bulanan {scale_lbl} belum digenerate. Silakan jalankan SPI Generator."
+        empty_cols = []
+        for _, mr in meta_df.iterrows():
+            sid = str(mr["station_id"]).strip().upper()
+            sname = str(mr["station_name"]).strip()
+            kab = str(mr["regency"]).strip() if pd.notnull(mr["regency"]) else ""
+            is_arg = sid.endswith("B") or "ARG" in sname.upper()
+            if station_id and station_id.strip().upper() != sid:
+                continue
+            empty_cols.append({
+                "station_id": sid,
+                "station_name": sname,
+                "kabupaten": kab,
+                "is_arg": is_arg,
+                "has_spi": False,
+                "status": "ARG_UNAVAILABLE" if is_arg else "NOT_GENERATED",
+            })
+        return {
+            "status": "NOT_GENERATED",
+            "message": empty_msg,
+            "meta": {
+                "period_type": period_type.upper(),
+                "timescale": timescale.upper(),
+                "total_records": 0,
+                "page": 1,
+                "page_size": max(5, min(page_size, 100)),
+                "total_pages": 1,
+                "order": order.lower(),
+                "start_date": start_date,
+                "end_date": end_date,
+                "station_id": station_id,
+                "status": "NOT_GENERATED",
+                "message": empty_msg,
+            },
+            "columns": empty_cols,
+            "data": [],
+        }
 
     # Filter by dates
     date_mask = pd.Series(True, index=spi_df.index)

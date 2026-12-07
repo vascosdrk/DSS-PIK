@@ -12,3 +12,12 @@ INSTITUTION_SHORT_NAME = "Stasiun Meteorologi Kelas II Raja Haji Fisabilillah Ta
 PROVINCE_CODE = "21"
 PROVINCE_NAME = "Kepulauan Riau"
 
+# Canonical 5 Automatic Rain Gauge (ARG) stations in Kepulauan Riau (confirmed via stations table & ARG_2026.xlsx)
+ARG_STATION_IDS = frozenset({
+    "21010603B",  # ARG Bintan Timur
+    "21010802B",  # ARG Tembeling
+    "21020402B",  # ARG Tanjung Balai Karimun
+    "21040101B",  # ARG Singkep
+    "21710501B",  # ARG Pulau Setokok
+})
+

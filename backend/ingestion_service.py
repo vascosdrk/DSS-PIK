@@ -404,14 +404,20 @@ def parse_rainfall_excel(
             "bpp sememal": "21020401A", "tanjung batu": "21020201A", "kundur utara": "21020701A",
             "moro": "21020101A", "pulau buru": "21020601A", "tarempa": "21050101A", "langir": "21050201A",
             "upt benih pertanian": "21050501A", "hang nadim": "21710401A", "sei temiang": "21710301A",
-            "rhf tanjungpinang": "21720201A", "senggarang": "21720301A", "rri tanjungpinang": "21720302A",
+            "rhf tanjungpinang": "21720201A", "stamet raja haji fisabilillah": "21720201A", "stamet rhf": "21720201A",
+            "senggarang": "21720301A", "rri tanjungpinang": "21720302A", "bukit bestari": "21720302A",
             "bpsip kepulauan riau": "21720302A", "dompak": "21720401A", "lancang kuning": "21010701A",
             "bintan utara": "21010701A", "ekang anculai": "21011001A", "teluk sebong": "21011001A",
             "poyotomo": "21011002A", "sri bintan": "21011002A", "bintan buyu": "21010801A",
-            "batu 18 kijang": "21010601A", "sungai enam": "21010602A", "toapaya": "21011201A",
+            "batu 18 kijang": "21010601A", "sungai enam": "21010602A", "toapaya": "21011201A", "toapaya asri": "21011201A",
             "kawal": "21010401A", "malang rapat": "21010402A", "berakit": "21011003A",
             "teluk sasa": "21011501A", "sebung pereh": "21011004A", "galang batang": "21010403A",
-            "ria bintan lagoi": "21010702A",
+            "ria bintan lagoi": "21010702A", "arg bintan timur": "21010603B", "arg tembeling": "21010802B",
+        }
+
+        _NON_STATION_COL_TOKENS = {
+            "no", "tanggal", "date", "tgl", "hari", "bulan", "tahun", "jumlah", "total",
+            "rata", "rata-rata", "average", "avg", "maks", "max", "min", "keterangan", "catatan",
         }
 
         for c_idx in range(2, len(headers)):
@@ -454,6 +460,8 @@ def parse_rainfall_excel(
                     "station_id": matched_sid,
                     "info": master_lookup[matched_sid]
                 })
+            elif c_low and c_low not in _NON_STATION_COL_TOKENS and s_low not in _NON_STATION_COL_TOKENS:
+                sheets_unrecognized.append(f"{bintan_sheet_name} [{raw_col_name}]")
 
         for other_sn in wb.sheetnames:
             if other_sn != bintan_sheet_name:

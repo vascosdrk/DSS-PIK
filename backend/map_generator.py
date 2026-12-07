@@ -424,8 +424,39 @@ def _load_truetype_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
+OFFICIAL_STATION_LINE1 = "STASIUN METEOROLOGI RHF TANJUNGPINANG"
+OFFICIAL_STATION_LINE2 = "Area Perkantoran Bandara RHF Tanjungpinang"
 OFFICIAL_CONTACT_LINE1 = "Telp. (0771) 4444005   Hp. 08117786091"
 OFFICIAL_CONTACT_LINE2 = "Email: stamet.tanjungpinang@bmkg.go.id"
+
+# Unified reusable typography specification for the bottom-left BMKG identity block
+# (used identically by PDKM, PDCHT, and UNIFIED official JPG maps).
+IDENTITY_BLOCK_CLEAR_BOX = (68, 1033, 573, 1138)
+IDENTITY_BLOCK_MAX_WIDTH = 492
+IDENTITY_BLOCK_FILL = (0, 0, 0)
+IDENTITY_BLOCK_LINES = (
+    {"text": OFFICIAL_STATION_LINE1, "y_top": 1036, "font_size": 20, "min_font_size": 16, "bold": True},
+    {"text": OFFICIAL_STATION_LINE2, "y_top": 1062, "font_size": 18, "min_font_size": 15, "bold": True},
+    {"text": OFFICIAL_CONTACT_LINE1, "y_top": 1088, "font_size": 17, "min_font_size": 14, "bold": True},
+    {"text": OFFICIAL_CONTACT_LINE2, "y_top": 1113, "font_size": 17, "min_font_size": 14, "bold": True},
+)
+
+
+def _fit_truetype_font(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    preferred_size: int,
+    min_size: int,
+    max_width: int,
+    bold: bool = True,
+) -> ImageFont.FreeTypeFont:
+    """Selects the largest TrueType font size in [min_size, preferred_size] fitting max_width."""
+    for sz in range(preferred_size, min_size - 1, -1):
+        font = _load_truetype_font(sz, bold=bold)
+        bbox = draw.textbbox((0, 0), text, font=font)
+        if (bbox[2] - bbox[0]) <= max_width:
+            return font
+    return _load_truetype_font(min_size, bold=bold)
 
 
 def _load_official_kecamatan_geometries(h: int = 1170, w: int = 1653) -> Dict[str, Any]:
@@ -692,19 +723,22 @@ def _render_map_typography_and_contact(
             f_use = _load_truetype_font(20, bold=True)
         draw_centered(target_top, line_txt, f_use, fill=(0, 0, 0))
 
-    # 2. Clear old contact info [68, 1081, 573, 1136] and draw updated official BMKG contacts
-    #    Both Telp/Hp AND Email line strictly use BOLD TrueType font (auto-fit within 495 px box)
-    #    Preserves BMKG logo (y=932..1008), station name (y=1014..1079), and outer border (y=1141)
-    draw.rectangle([68, 1081, 573, 1136], fill=(255, 255, 255))
-    for target_top, contact_txt in (
-        (1085, OFFICIAL_CONTACT_LINE1),
-        (1110, OFFICIAL_CONTACT_LINE2),
-    ):
-        f_contact = font_contact_bold
-        c_bbox = draw.textbbox((0, 0), contact_txt, font=f_contact)
-        if (c_bbox[2] - c_bbox[0]) > 495:
-            f_contact = _load_truetype_font(13, bold=True)
-        draw_centered(target_top, contact_txt, f_contact, fill=(0, 0, 0))
+    # 2. Clear and re-render the complete bottom-left BMKG identity block [68, 1033, 573, 1138]
+    #    using ONE unified TrueType typography configuration across station name, address,
+    #    Telp./Hp., and Email so font family, weight, anti-aliasing, alignment, and vertical
+    #    rhythm are 100% consistent on both PDKM and PDCHT JPG outputs.
+    #    Strictly preserves BMKG emblem (y=931..1009), "BMKG" label (y=1014..1028), and outer border (y=1141).
+    draw.rectangle(list(IDENTITY_BLOCK_CLEAR_BOX), fill=(255, 255, 255))
+    for spec in IDENTITY_BLOCK_LINES:
+        f_line = _fit_truetype_font(
+            draw=draw,
+            text=spec["text"],
+            preferred_size=spec["font_size"],
+            min_size=spec["min_font_size"],
+            max_width=IDENTITY_BLOCK_MAX_WIDTH,
+            bold=spec["bold"],
+        )
+        draw_centered(spec["y_top"], spec["text"], f_line, fill=IDENTITY_BLOCK_FILL)
 
     # 3. Render clean KLASIFIKASI legend with ONLY 4 official labels (no parenthetical threshold notes)
     draw.rectangle([605, 912, 1125, 1135], fill=(255, 255, 255))
