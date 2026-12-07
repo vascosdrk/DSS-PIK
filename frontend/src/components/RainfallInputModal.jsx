@@ -368,20 +368,20 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
       const body =
         method === 'FILE'
           ? {
-              batch_session_id: detectSession.batch_session_id,
-              confirm_conflicts: confirmConflicts,
-              correction_reason: correctionReason,
-              operator: operatorName,
-            }
+            batch_session_id: detectSession.batch_session_id,
+            confirm_conflicts: confirmConflicts,
+            correction_reason: correctionReason,
+            operator: operatorName,
+          }
           : {
-              regency_code: selectedRegency,
-              station_id: manualStationId,
-              rows: manualRows,
-              confirm_conflicts: confirmConflicts,
-              correction_reason: correctionReason,
-              operator: operatorName,
-              baseline_fingerprint: previewData?.baseline_fingerprint,
-            };
+            regency_code: selectedRegency,
+            station_id: manualStationId,
+            rows: manualRows,
+            confirm_conflicts: confirmConflicts,
+            correction_reason: correctionReason,
+            operator: operatorName,
+            baseline_fingerprint: previewData?.baseline_fingerprint,
+          };
 
       const res = await authFetch(endpoint, {
         method: 'POST',
@@ -455,9 +455,8 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
             return (
               <div
                 key={lbl}
-                className={`text-center py-1 rounded ${
-                  active ? 'bg-emerald-50 text-emerald-800 font-bold' : done ? 'text-emerald-600' : 'text-slate-400'
-                }`}
+                className={`text-center py-1 rounded ${active ? 'bg-emerald-50 text-emerald-800 font-bold' : done ? 'text-emerald-600' : 'text-slate-400'
+                  }`}
               >
                 {lbl}
               </div>
@@ -488,11 +487,10 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                           setSelectedRegency(reg.code);
                           setManualStationId('');
                         }}
-                        className={`text-left px-4 py-3.5 rounded-lg border transition-all duration-150 ${
-                          selected
-                            ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600/40 shadow-xs'
-                            : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/60 bg-white'
-                        }`}
+                        className={`text-left px-4 py-3.5 rounded-lg border transition-all duration-150 ${selected
+                          ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600/40 shadow-xs'
+                          : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/60 bg-white'
+                          }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-start gap-2 min-w-0">
@@ -502,7 +500,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                           {selected && <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" />}
                         </div>
                         <div className="mt-2 pl-5.5 text-[11px] text-slate-500 font-medium">
-                          {reg.stations_count} pos master
+                          {reg.is_arg_group ? `${reg.stations_count} pos ARG` : `${reg.stations_count} pos master`}
                           {reg.component_breakdown?.length > 0 && (
                             <span className="block text-[10px] text-slate-400 mt-0.5">
                               {reg.component_breakdown.map((c) => `${c.master_regency} (${c.stations_count})`).join(' • ')}
@@ -571,9 +569,8 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                     setDetectSession(null);
                   }
                 }}
-                className={`border-2 border-dashed rounded-xl p-5 text-center transition ${
-                  isDragging ? 'border-emerald-500 bg-emerald-50/60' : 'border-slate-300 bg-slate-50/50'
-                }`}
+                className={`border-2 border-dashed rounded-xl p-5 text-center transition ${isDragging ? 'border-emerald-500 bg-emerald-50/60' : 'border-slate-300 bg-slate-50/50'
+                  }`}
               >
                 <UploadCloud size={26} className="mx-auto text-sky-600 mb-1.5" />
                 <div className="text-xs font-semibold text-slate-800">
@@ -690,9 +687,8 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                       return (
                         <div
                           key={f.file_id}
-                          className={`rounded-lg border p-3 ${
-                            isOk ? 'border-slate-200 bg-white' : 'border-amber-200 bg-amber-50/40'
-                          }`}
+                          className={`rounded-lg border p-3 ${isOk ? 'border-slate-200 bg-white' : 'border-amber-200 bg-amber-50/40'
+                            }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
@@ -710,7 +706,9 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                               <span className="font-mono text-xs font-bold text-slate-800">{f.filename}</span>
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                  isOk ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                                  isOk && f.is_canonical_arg !== false
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-800'
                                 }`}
                               >
                                 {f.template_label}
@@ -928,21 +926,21 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                   >
                     {activeRegencyObj?.component_breakdown?.length > 0
                       ? activeRegencyObj.component_breakdown.map((comp) => (
-                          <optgroup key={comp.code} label={comp.label}>
-                            {(activeRegencyObj.stations || [])
-                              .filter((s) => (s.kabupaten || '').toLowerCase() === comp.master_regency.toLowerCase())
-                              .map((s) => (
-                                <option key={s.station_id} value={s.station_id}>
-                                  {s.station_name} ({s.station_id})
-                                </option>
-                              ))}
-                          </optgroup>
-                        ))
+                        <optgroup key={comp.code} label={comp.label}>
+                          {(activeRegencyObj.stations || [])
+                            .filter((s) => (s.kabupaten || '').toLowerCase() === comp.master_regency.toLowerCase())
+                            .map((s) => (
+                              <option key={s.station_id} value={s.station_id}>
+                                {s.station_name} ({s.station_id})
+                              </option>
+                            ))}
+                        </optgroup>
+                      ))
                       : (activeRegencyObj?.stations || []).map((s) => (
-                          <option key={s.station_id} value={s.station_id}>
-                            {s.station_name} ({s.station_id})
-                          </option>
-                        ))}
+                        <option key={s.station_id} value={s.station_id}>
+                          {s.station_name} ({s.station_id})
+                        </option>
+                      ))}
                   </select>
                 </div>
 
@@ -952,18 +950,16 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                     <button
                       type="button"
                       onClick={() => setManualPeriodMode('DASARIAN')}
-                      className={`flex-1 py-1.5 rounded border text-xs font-semibold ${
-                        manualPeriodMode === 'DASARIAN' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'
-                      }`}
+                      className={`flex-1 py-1.5 rounded border text-xs font-semibold ${manualPeriodMode === 'DASARIAN' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'
+                        }`}
                     >
                       Dasarian
                     </button>
                     <button
                       type="button"
                       onClick={() => setManualPeriodMode('RANGE')}
-                      className={`flex-1 py-1.5 rounded border text-xs font-semibold ${
-                        manualPeriodMode === 'RANGE' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'
-                      }`}
+                      className={`flex-1 py-1.5 rounded border text-xs font-semibold ${manualPeriodMode === 'RANGE' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'
+                        }`}
                     >
                       Rentang Tanggal
                     </button>
@@ -1120,19 +1116,53 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                         </span>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          rb.recognized_stations_count === 0
-                            ? 'bg-rose-50 text-rose-700 border-rose-200'
-                            : rb.missing_stations_count > 0
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        }`}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${rb.recognized_stations_count === 0
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : rb.missing_stations_count > 0
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }`}
                       >
                         {rb.recognized_stations_count === 0
                           ? 'Kosong'
                           : rb.missing_stations_count > 0
                             ? 'Parsial'
                             : 'Lengkap'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* ARG 5-Station Canonical Summary (only shown for Pos ARG uploads) */}
+              {previewData.is_arg_group && previewData.arg_station_summary?.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {previewData.arg_station_summary.map((st) => (
+                    <div
+                      key={st.station_id}
+                      className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/80 text-[11px] flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-bold text-slate-800 block truncate">{st.station_name}</span>
+                        <span className="block text-[10px] text-slate-500">
+                          {st.present
+                            ? `${st.records_count} hari (${st.valid_count} >0mm • ${st.zero_count} nol • ${st.missing_count} missing)`
+                            : `${st.kabupaten} • Tidak disertakan`}
+                        </span>
+                        {st.date_start && (
+                          <span className="block text-[10px] font-mono text-slate-400">
+                            {st.date_start} s/d {st.date_end}
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                          st.present
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-slate-100 text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        {st.present ? 'Termuat' : 'Opsional'}
                       </span>
                     </div>
                   ))}
@@ -1158,9 +1188,17 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                     <div key={fs.file_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px]">
                       <span className="font-mono font-bold text-slate-800">{fs.filename}</span>
                       <div className="flex flex-wrap items-center gap-2 text-slate-600">
-                        <span>{fs.recognized_stations_count} stasiun</span>
-                        <span>&bull;</span>
-                        <span>{fs.records_count} observasi</span>
+                        {fs.status === 'IGNORED' ? (
+                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold text-[10px]">
+                            Diabaikan (Non-Kanonikal)
+                          </span>
+                        ) : (
+                          <>
+                            <span>{fs.recognized_stations_count} stasiun</span>
+                            <span>&bull;</span>
+                            <span>{fs.records_count} observasi</span>
+                          </>
+                        )}
                         {fs.date_coverage?.start && (
                           <>
                             <span>&bull;</span>
@@ -1170,7 +1208,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                         {fs.out_of_range_count > 0 && (
                           <span className="text-slate-400">({fs.out_of_range_count} di luar rentang)</span>
                         )}
-                        {fs.unmapped_stations?.length > 0 && (
+                        {fs.unmapped_stations?.length > 0 && fs.status !== 'IGNORED' && (
                           <span className="text-amber-700 font-semibold">{fs.unmapped_stations.length} pos belum cocok</span>
                         )}
                       </div>

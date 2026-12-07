@@ -1,6 +1,16 @@
-import React from 'react';
-import { RefreshCw, Activity, MapPin, ShieldAlert, Database, BookOpen, User, LogOut } from 'lucide-react';
-import { INSTITUTION_SHORT_NAME } from '../config';
+import React, { useState, useEffect, useRef } from 'react';
+import { RefreshCw, Activity, MapPin, ShieldAlert, Database, BookOpen, User, LogOut, Clock } from 'lucide-react';
+import { API_ENDPOINTS, authFetch } from '../config';
+
+function formatClockParts(epochMs) {
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const utc = new Date(epochMs);
+  const wib = new Date(epochMs + 7 * 3600 * 1000);
+  return {
+    wib: `${pad2(wib.getUTCHours())}:${pad2(wib.getUTCMinutes())}:${pad2(wib.getUTCSeconds())} WIB`,
+    utc: `${pad2(utc.getUTCHours())}:${pad2(utc.getUTCMinutes())}:${pad2(utc.getUTCSeconds())} UTC`,
+  };
+}
 
 export default function Header({
   onRefresh,
@@ -12,6 +22,49 @@ export default function Header({
   currentUser,
   onLogout,
 }) {
+  const offsetMsRef = useRef(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [timeSource, setTimeSource] = useState('server_fallback');
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const syncClock = async () => {
+      try {
+        const t0 = Date.now();
+        const res = await authFetch(API_ENDPOINTS.SYSTEM_TIME);
+        const t1 = Date.now();
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!isMounted || typeof data?.epoch_ms !== 'number') return;
+        const halfRtt = Math.round((t1 - t0) / 2);
+        offsetMsRef.current = (data.epoch_ms + halfRtt) - t1;
+        setTimeSource(data.source || 'server_fallback');
+        setNowMs(Date.now() + offsetMsRef.current);
+      } catch {
+        // Offline / transient network issue: keep ticking smoothly with local offset
+      }
+    };
+
+    syncClock();
+    const tickId = setInterval(() => {
+      setNowMs(Date.now() + offsetMsRef.current);
+    }, 1000);
+    const resyncId = setInterval(syncClock, 5 * 60 * 1000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(tickId);
+      clearInterval(resyncId);
+    };
+  }, []);
+
+  const liveClock = formatClockParts(nowMs);
+  const clockTooltip =
+    timeSource === 'ntp.bmkg.go.id'
+      ? 'Sumber: ntp.bmkg.go.id (sinkronisasi otomatis tiap 5 menit)'
+      : 'Sumber: jam server lokal (fallback offline ntp.bmkg.go.id)';
+
   const formatTime = (isoStr) => {
     if (!isoStr) return '-';
     try {
@@ -86,6 +139,13 @@ export default function Header({
       </div>
 
       <div className="header-right">
+        <div className="header-meta-item" title={clockTooltip}>
+          <span className="meta-label">Waktu Standar BMKG</span>
+          <span className="meta-value font-mono" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <Clock size={13} className="meta-icon" /> {liveClock.wib} <span style={{ opacity: 0.6, margin: '0 2px' }}>|</span> {liveClock.utc}
+          </span>
+        </div>
+
         <div className="header-meta-item">
           <span className="meta-label">Cakupan Wilayah</span>
           <span className="meta-value font-mono">

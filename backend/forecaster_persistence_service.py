@@ -925,18 +925,33 @@ def _build_geojson_from_saved_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def get_historical_warning_maps_for_period(period_id: str) -> Dict[str, Any]:
+def get_historical_warning_maps_for_period(
+    period_id: str,
+    hazard_type: Optional[str] = None,
+) -> Dict[str, Any]:
     """
     Returns saved FINAL forecaster warning maps strictly for `period_id` (PDKM and/or PDCHT).
     - Strictly matches `period_id` (never period name, never another period).
     - Strictly returns active `FINAL` snapshots (ignores unsaved/staged outputs and DRAFTs).
     - NEVER recalculates DSS-PIK recommendations.
+    - Identifies `latest_hazard` (most recently saved active FINAL across PDKM & PDCHT, ordered
+      by saved_at DESC, created_at DESC, id DESC) so the frontend can auto-open the latest
+      saved FINAL map on login & period switch.
+    - Optional `hazard_type` ("AUTO" | None | "PDKM" | "PDCHT"):
+      - None / "AUTO": top-level `hazard_type`, `geojson`, `kecamatan_list` reflect `latest_hazard`.
+      - "PDKM" / "PDCHT": top-level `hazard_type`, `geojson`, `kecamatan_list` reflect that specific hazard.
     - Returns explicit empty state message when neither PDKM nor PDCHT has been saved.
     """
     ensure_forecaster_archive_table()
     pid = str(period_id or "").strip()
     if not pid:
         raise ValueError("period_id wajib diisi.")
+
+    requested_hz: Optional[str] = None
+    if hazard_type is not None and str(hazard_type).strip():
+        hz_raw = str(hazard_type).strip().upper()
+        if hz_raw != "AUTO":
+            requested_hz = _normalize_hazard(hz_raw)
 
     with get_db() as conn:
         with conn.cursor() as cur:
@@ -947,17 +962,20 @@ def get_historical_warning_maps_for_period(period_id: str) -> Dict[str, Any]:
                 WHERE period_id = %s
                   AND snapshot_status = 'FINAL'
                   AND is_active_version = 1
-                ORDER BY hazard_type ASC, version_number DESC
+                ORDER BY saved_at DESC, version_number DESC, id DESC
                 """,
                 (pid,),
             )
             rows = cur.fetchall()
 
     latest_by_hazard: Dict[str, Dict[str, Any]] = {}
+    latest_hazard: Optional[str] = None
     for r in rows:
         hz = str(r["hazard_type"]).upper()
         if hz in ("PDKM", "PDCHT") and hz not in latest_by_hazard:
             latest_by_hazard[hz] = r
+            if latest_hazard is None:
+                latest_hazard = hz
 
     available_hazards = [hz for hz in ("PDKM", "PDCHT") if hz in latest_by_hazard]
     maps_payload: Dict[str, Any] = {}
@@ -1000,12 +1018,20 @@ def get_historical_warning_maps_for_period(period_id: str) -> Dict[str, Any]:
             "category_counts": category_counts,
         }
 
+    resolved_hz = requested_hz if requested_hz else latest_hazard
+    active_entry = maps_payload.get(resolved_hz) if resolved_hz else None
+
     return {
         "period_id": pid,
         "available_hazards": available_hazards,
+        "latest_hazard": latest_hazard,
+        "hazard_type": resolved_hz if active_entry else None,
         "has_saved_maps": len(available_hazards) > 0,
-        "empty_message": None if available_hazards else EMPTY_HISTORICAL_MAP_MESSAGE,
-        "empty_panel_message": None if available_hazards else "Belum ada status kecamatan tersimpan untuk periode ini.",
+        "empty_message": None if active_entry else EMPTY_HISTORICAL_MAP_MESSAGE,
+        "empty_panel_message": None if active_entry else "Belum ada status kecamatan tersimpan untuk periode ini.",
+        "latest_snapshot": active_entry["snapshot"] if active_entry else None,
+        "geojson": active_entry["geojson"] if active_entry else None,
+        "kecamatan_list": active_entry["kecamatan_statuses"] if active_entry else [],
         "maps": maps_payload,
     }
 

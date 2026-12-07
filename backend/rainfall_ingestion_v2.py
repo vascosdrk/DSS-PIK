@@ -26,6 +26,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import openpyxl
 import pandas as pd
 
+from backend.config import ARG_STATION_IDS
 from backend.database import get_db, get_raw_connection
 from backend.ingestion_service import (
     INDONESIAN_MONTHS,
@@ -114,6 +115,17 @@ REGENCY_REGISTRY: Dict[str, Dict[str, Any]] = {
         "supports_raw": False,
         "supports_legacy": True,
         "raw_template_kind": None,
+        "visible_in_input": True,
+    },
+    "ARG": {
+        "code": "ARG",
+        "label": "Pos ARG",
+        "master_regency": "Pos ARG Kepulauan Riau",
+        "master_regencies": ["Kab. Bintan", "Kab. Karimun", "Kab. Lingga", "Kota Batam"],
+        "is_arg_group": True,
+        "supports_raw": True,
+        "supports_legacy": False,
+        "raw_template_kind": "ARG_BMKGSOFT_10MIN",
         "visible_in_input": True,
     },
     # Backward-compatible administrative entries preserved for legacy API/query/VOID callers
@@ -404,14 +416,35 @@ def _get_target_master_regencies(regency_code: str) -> List[str]:
     return [cfg["master_regency"]]
 
 
+# Canonical 5 BMKGSoft ARG IDs -> DSS-PIK master station_id (strictly aligned with ARG_STATION_IDS)
+ARG_BMKGSOFT_ID_MAP: Dict[str, str] = {
+    "150150": "21040101B",  # ARG Singkep
+    "150151": "21010603B",  # ARG Bintan Timur
+    "150152": "21020402B",  # ARG Tanjung Balai Karimun
+    "150268": "21710501B",  # ARG Pulau Setokok / ARG Pulau Setotok
+    "150269": "21010802B",  # ARG Tembeling
+}
+
+
 def get_regency_stations(regency_code: str) -> List[Dict[str, Any]]:
-    target_regs = {r.strip().lower() for r in _get_target_master_regencies(regency_code)}
+    rc = regency_code.strip().upper()
+    if rc not in REGENCY_REGISTRY:
+        raise ValueError(f"Wilayah '{regency_code}' tidak dikenali.")
+    cfg = REGENCY_REGISTRY[rc]
     master = get_master_station_lookup()
-    stations = [
-        info
-        for info in master.values()
-        if (info.get("kabupaten") or "").strip().lower() in target_regs
-    ]
+    if cfg.get("is_arg_group"):
+        stations = [
+            info
+            for info in master.values()
+            if (info.get("station_id") or "").strip().upper() in ARG_STATION_IDS
+        ]
+    else:
+        target_regs = {r.strip().lower() for r in _get_target_master_regencies(regency_code)}
+        stations = [
+            info
+            for info in master.values()
+            if (info.get("kabupaten") or "").strip().lower() in target_regs
+        ]
     stations.sort(key=lambda x: ((x.get("kabupaten") or "").lower(), x["station_name"]))
     return stations
 
@@ -423,17 +456,29 @@ def get_regencies_metadata(include_split_legacy: bool = False) -> List[Dict[str,
         if not include_split_legacy and not cfg.get("visible_in_input", True):
             continue
         target_regs = [r.strip() for r in cfg.get("master_regencies", [cfg["master_regency"]])]
-        target_regs_lower = {r.lower() for r in target_regs}
-        stns = [
-            {
-                "station_id": s["station_id"],
-                "station_name": s["station_name"],
-                "kabupaten": s["kabupaten"],
-                "is_arg": s["is_arg"],
-            }
-            for s in master.values()
-            if (s.get("kabupaten") or "").strip().lower() in target_regs_lower
-        ]
+        if cfg.get("is_arg_group"):
+            stns = [
+                {
+                    "station_id": s["station_id"],
+                    "station_name": s["station_name"],
+                    "kabupaten": s["kabupaten"],
+                    "is_arg": True,
+                }
+                for s in master.values()
+                if (s.get("station_id") or "").strip().upper() in ARG_STATION_IDS
+            ]
+        else:
+            target_regs_lower = {r.lower() for r in target_regs}
+            stns = [
+                {
+                    "station_id": s["station_id"],
+                    "station_name": s["station_name"],
+                    "kabupaten": s["kabupaten"],
+                    "is_arg": s["is_arg"],
+                }
+                for s in master.values()
+                if (s.get("kabupaten") or "").strip().lower() in target_regs_lower
+            ]
         stns.sort(key=lambda x: ((x.get("kabupaten") or "").lower(), x["station_name"]))
 
         item: Dict[str, Any] = {
@@ -442,11 +487,14 @@ def get_regencies_metadata(include_split_legacy: bool = False) -> List[Dict[str,
             "master_regency": cfg["master_regency"],
             "master_regencies": target_regs,
             "is_combined": bool(cfg.get("is_combined", False)),
+            "is_arg_group": bool(cfg.get("is_arg_group", False)),
             "supports_raw": cfg["supports_raw"],
             "supports_legacy": cfg["supports_legacy"],
             "stations_count": len(stns),
             "stations": stns,
         }
+        if cfg.get("helper_text"):
+            item["helper_text"] = cfg["helper_text"]
         if cfg.get("component_regencies"):
             breakdown = []
             for comp_code in cfg["component_regencies"]:
@@ -1076,6 +1124,100 @@ def _inspect_legacy_template(wb) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _normalize_bmkgsoft_station_id(val: Any) -> str:
+    if val is None:
+        return ""
+    if isinstance(val, bool):
+        return ""
+    if isinstance(val, int):
+        return str(val)
+    if isinstance(val, float):
+        return str(int(val)) if val.is_integer() else str(val).strip().upper()
+    s = str(val).strip().upper()
+    if s.endswith(".0") and s[:-2].isdigit():
+        s = s[:-2]
+    return s
+
+
+def _find_arg_bmkgsoft_header(wb) -> Optional[Tuple[str, int, Dict[str, int]]]:
+    """
+    Locates the BMKGSoft 10-minute ARG export header on sheet 'Worksheet' (fallback: first sheet).
+    Required columns (case-insensitive, trimmed):
+      ID Stasiun, Nama Stasiun, Lattitude/Latitude, Longitude, Tanggal, rr, rr_flag
+    """
+    if not wb.sheetnames:
+        return None
+    target_sheet = wb.sheetnames[0]
+    for sname in wb.sheetnames:
+        if sname.strip().lower() == "worksheet":
+            target_sheet = sname
+            break
+
+    ws = wb[target_sheet]
+    for row_idx, row_vals in enumerate(ws.iter_rows(min_row=1, max_row=5, max_col=30, values_only=True), start=1):
+        col_map: Dict[str, int] = {}
+        for col_idx, v in enumerate(row_vals or (), start=1):
+            if v is None:
+                continue
+            norm = " ".join(str(v).strip().lower().split())
+            if norm in ("id stasiun", "nama stasiun", "lattitude", "latitude", "longitude", "tanggal", "rr", "rr_flag"):
+                key = "latitude" if norm in ("lattitude", "latitude") else norm
+                if key not in col_map:
+                    col_map[key] = col_idx
+        required = {"id stasiun", "nama stasiun", "latitude", "longitude", "tanggal", "rr", "rr_flag"}
+        if required.issubset(col_map.keys()):
+            return target_sheet, row_idx, col_map
+    return None
+
+
+def _inspect_arg_bmkgsoft_10min(wb) -> Optional[Dict[str, Any]]:
+    found = _find_arg_bmkgsoft_header(wb)
+    if not found:
+        return None
+    sheet_name, header_row, col_map = found
+    ws = wb[sheet_name]
+
+    bmkg_id = ""
+    bmkg_name = ""
+    for r in range(header_row + 1, min(header_row + 25, (ws.max_row or 0) + 1)):
+        rid = _normalize_bmkgsoft_station_id(ws.cell(r, col_map["id stasiun"]).value)
+        rname = ws.cell(r, col_map["nama stasiun"]).value
+        if rid:
+            bmkg_id = rid
+            bmkg_name = str(rname).strip() if rname is not None else rid
+            break
+
+    mapped_sid = ARG_BMKGSOFT_ID_MAP.get(bmkg_id)
+    is_canonical = mapped_sid is not None
+    metadata_conflicts: List[str] = []
+    if bmkg_id and not is_canonical:
+        label = f"BMKGSoft ARG Non-Kanonikal ({bmkg_id} — {bmkg_name}, Diabaikan)"
+        metadata_conflicts.append(
+            f"{bmkg_id} ({bmkg_name}) tidak termasuk 5 pos ARG resmi DSS-PIK dan diabaikan."
+        )
+    elif bmkg_id:
+        label = f"BMKGSoft ARG 10-Menitan ({bmkg_id} — {bmkg_name})"
+    else:
+        label = "BMKGSoft ARG 10-Menitan"
+
+    return {
+        "template_kind": "ARG_BMKGSOFT_10MIN",
+        "template_label": label,
+        "is_raw": False,
+        "target_sheet": sheet_name,
+        "period_confirmation_required": False,
+        "suggested_year": None,
+        "suggested_month": None,
+        "suggested_dasarian": None,
+        "bmkgsoft_station_id": bmkg_id or None,
+        "bmkgsoft_station_name": bmkg_name or None,
+        "mapped_station_id": mapped_sid,
+        "is_canonical_arg": is_canonical,
+        "metadata_conflicts": metadata_conflicts,
+        "confidence": "HIGH",
+    }
+
+
 def detect_rainfall_template(
     file_bytes: bytes,
     filename: str,
@@ -1122,14 +1264,15 @@ def detect_rainfall_template(
         preview_grid = _extract_sheet_preview(first_ws) if first_ws else []
 
         # Ordered structural detectors:
+        # 0. BMKGSoft ARG 10-minute export (distinct 7-column header signature)
         # 1. Explicit Bintan Macro (Data_Pos_Hujan) FIRST so its Col-B vertical dates never collide with Lingga raw
         # 2. Specific raw formats (Karimun, Anambas, Natuna, Lingga)
         # 3. Legacy multi-sheet
         has_bintan_sheet = any(s.strip().lower() == "data_pos_hujan" for s in sheetnames)
         detected = (
-            _inspect_legacy_template(wb) if has_bintan_sheet else None
-        ) or (
-            _inspect_karimun_raw(wb)
+            _inspect_arg_bmkgsoft_10min(wb)
+            or (_inspect_legacy_template(wb) if has_bintan_sheet else None)
+            or _inspect_karimun_raw(wb)
             or _inspect_anambas_raw(wb)
             or _inspect_natuna_raw(wb)
             or _inspect_lingga_raw(wb)
@@ -1170,6 +1313,38 @@ def detect_rainfall_template(
 
         # Enforce Regency Support Matrix
         tk = detected["template_kind"]
+        if rc == "ARG" and tk != "ARG_BMKGSOFT_10MIN" and tk != "CUSTOM_MAPPED":
+            return {
+                "filename": filename,
+                "status": "REGENCY_TEMPLATE_MISMATCH",
+                "template_kind": tk,
+                "template_label": detected["template_label"],
+                "is_raw": bool(detected.get("is_raw", False)),
+                "structure_fingerprint": fingerprint,
+                "sheetnames": sheetnames,
+                "error_reason": (
+                    f"Wilayah {reg_cfg['label']} hanya mendukung berkas Excel BMKGSoft 10-menitan (access_data_*.xlsx). "
+                    f"Berkas terdeteksi sebagai {detected['template_label']}."
+                ),
+                "metadata_conflicts": detected.get("metadata_conflicts", []),
+            }
+
+        if rc != "ARG" and tk == "ARG_BMKGSOFT_10MIN":
+            return {
+                "filename": filename,
+                "status": "REGENCY_TEMPLATE_MISMATCH",
+                "template_kind": tk,
+                "template_label": detected["template_label"],
+                "is_raw": False,
+                "structure_fingerprint": fingerprint,
+                "sheetnames": sheetnames,
+                "error_reason": (
+                    f"Berkas terdeteksi sebagai {detected['template_label']}. "
+                    f"Pilih wilayah 'Pos ARG' untuk mengunggah data ARG."
+                ),
+                "metadata_conflicts": detected.get("metadata_conflicts", []),
+            }
+
         if detected["is_raw"] and not reg_cfg["supports_raw"]:
             return {
                 "filename": filename,
@@ -1950,6 +2125,194 @@ def parse_custom_mapped_profile(
     }
 
 
+def parse_arg_bmkgsoft_10min(
+    file_bytes: bytes,
+    filename: str,
+    regency_stations: List[Dict[str, Any]],
+    start_date_str: Optional[str] = None,
+    end_date_str: Optional[str] = None,
+    target_sheet: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Parses a BMKGSoft 10-minute ARG export (`access_data_*.xlsx`) and aggregates
+    cumulative `rr` readings to daily rainfall synchronized with the 52 manual
+    stations' occurrence-date convention (07.00 WIB D -> 07.00 WIB D+1):
+      - `observation_date = (ts_utc - 1 minute).date()`
+      - Initial boundary carryover exclusion when earliest timestamp is 00:00:00 UTC
+        and the shifted prior date has <= 1 reading
+      - Missing/blank/`rr_flag == 9` ticks are ignored (NEVER zero-filled); full-day
+        missing yields `rainfall_mm = None`, `obs_status = "MISSING"`, `original_symbol = "ARG_NO_DATA"`
+      - Non-canonical ARG IDs (e.g., STG1016 / ARG Lingga) are skipped safely with
+        a non-blocking warning and zero DB entries.
+    """
+    wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True, read_only=True)
+    try:
+        found = _find_arg_bmkgsoft_header(wb)
+        if not found:
+            raise ValueError(
+                f"Header BMKGSoft ARG 10-menitan (ID Stasiun, Nama Stasiun, Lattitude/Latitude, Longitude, Tanggal, rr, rr_flag) "
+                f"tidak ditemukan pada berkas '{filename}'."
+            )
+        detected_sheet, header_row, col_map = found
+        sheet_name = target_sheet if (target_sheet and target_sheet in wb.sheetnames) else detected_sheet
+        ws = wb[sheet_name]
+
+        idx_id = col_map["id stasiun"] - 1
+        idx_name = col_map["nama stasiun"] - 1
+        idx_ts = col_map["tanggal"] - 1
+        idx_rr = col_map["rr"] - 1
+        idx_flag = col_map["rr_flag"] - 1
+        max_needed = max(idx_id, idx_name, idx_ts, idx_rr, idx_flag)
+
+        rows_by_raw_id: Dict[str, Dict[str, Any]] = {}
+        for row_idx, row_vals in enumerate(ws.iter_rows(min_row=header_row + 1, values_only=True), start=header_row + 1):
+            if not row_vals or len(row_vals) <= max_needed:
+                continue
+            raw_id = _normalize_bmkgsoft_station_id(row_vals[idx_id])
+            raw_ts = row_vals[idx_ts]
+            if not raw_id and raw_ts is None:
+                continue
+            if not raw_id:
+                continue
+            raw_name_val = row_vals[idx_name]
+            raw_name = str(raw_name_val).strip() if raw_name_val is not None else raw_id
+            bucket = rows_by_raw_id.setdefault(
+                raw_id,
+                {"raw_name": raw_name, "ts": [], "rr": [], "flag": []},
+            )
+            if not bucket["raw_name"] and raw_name:
+                bucket["raw_name"] = raw_name
+            bucket["ts"].append(raw_ts)
+            bucket["rr"].append(row_vals[idx_rr])
+            bucket["flag"].append(row_vals[idx_flag])
+    finally:
+        wb.close()
+
+    if not rows_by_raw_id:
+        raise ValueError(f"Tidak ada baris data observasi ARG pada berkas '{filename}'.")
+
+    master_by_id = {s["station_id"].strip().upper(): s for s in regency_stations}
+    if len(master_by_id) < len(ARG_STATION_IDS):
+        full_master = get_master_station_lookup()
+        for sid in ARG_STATION_IDS:
+            if sid in full_master:
+                master_by_id[sid] = full_master[sid]
+
+    d_start_filter = date.fromisoformat(start_date_str) if start_date_str else None
+    d_end_filter = date.fromisoformat(end_date_str) if end_date_str else None
+
+    entries: List[Dict[str, Any]] = []
+    recognized_stations: Dict[str, Dict[str, Any]] = {}
+    unmapped_stations: List[str] = []
+    ignored_warnings: List[str] = []
+    anomalies: List[str] = []
+    excluded_carryover_dates: List[str] = []
+    out_of_range_count = 0
+
+    for raw_id, bucket in rows_by_raw_id.items():
+        raw_name = bucket["raw_name"] or raw_id
+        mapped_sid = ARG_BMKGSOFT_ID_MAP.get(raw_id)
+        if not mapped_sid:
+            unmapped_stations.append(f"{raw_id} ({raw_name})")
+            ignored_warnings.append(
+                f"{raw_id} ({raw_name}) tidak termasuk 5 pos ARG resmi DSS-PIK dan diabaikan."
+            )
+            continue
+
+        stn_info = master_by_id.get(mapped_sid)
+        if not stn_info:
+            raise ValueError(
+                f"Stasiun ARG kanonikal {mapped_sid} (BMKGSoft ID {raw_id}) tidak ditemukan di tabel master stations."
+            )
+
+        df = pd.DataFrame({
+            "raw_ts": bucket["ts"],
+            "raw_rr": bucket["rr"],
+            "raw_flag": bucket["flag"],
+        })
+        df["ts_utc"] = pd.to_datetime(df["raw_ts"], utc=True, errors="coerce")
+        invalid_ts_cnt = int(df["ts_utc"].isna().sum())
+        if invalid_ts_cnt > 0:
+            anomalies.append(f"{filename} ({raw_id}): {invalid_ts_cnt} baris Tanggal tidak valid diabaikan.")
+        df = df[df["ts_utc"].notna()].copy()
+        if df.empty:
+            anomalies.append(f"{filename} ({raw_id}): seluruh baris memiliki Tanggal tidak valid.")
+            continue
+
+        df["rr_num"] = pd.to_numeric(df["raw_rr"], errors="coerce")
+        df["flag_num"] = pd.to_numeric(df["raw_flag"], errors="coerce")
+        df["obs_date"] = (df["ts_utc"] - pd.Timedelta(minutes=1)).dt.date
+
+        # Initial boundary carryover exclusion:
+        # If earliest timestamp is exactly 00:00:00 UTC and its shifted prior date has <= 1 row,
+        # exclude that partial carryover date so incomplete prior-day totals are not ingested.
+        first_ts = df["ts_utc"].min()
+        if first_ts.hour == 0 and first_ts.minute == 0 and first_ts.second == 0:
+            carryover_date = (first_ts - pd.Timedelta(minutes=1)).date()
+            if carryover_date < first_ts.date() and int((df["obs_date"] == carryover_date).sum()) <= 1:
+                df = df[df["obs_date"] != carryover_date]
+                excluded_carryover_dates.append(carryover_date.isoformat())
+
+        recognized_stations[mapped_sid] = stn_info
+
+        for obs_date, grp in df.groupby("obs_date", sort=True):
+            if d_start_filter and obs_date < d_start_filter:
+                out_of_range_count += 1
+                continue
+            if d_end_filter and obs_date > d_end_filter:
+                out_of_range_count += 1
+                continue
+
+            valid_mask = grp["rr_num"].notna() & (grp["flag_num"].fillna(-1) != 9)
+            valid_rr = grp.loc[valid_mask, "rr_num"]
+
+            if len(valid_rr) == 0:
+                rainfall_mm: Optional[float] = None
+                obs_status = "MISSING"
+                original_symbol = "ARG_NO_DATA"
+            else:
+                if float(valid_rr.min()) < 0.0:
+                    raise ValueError(
+                        f"Nilai curah hujan negatif tidak valid pada {stn_info['station_name']} ({mapped_sid}) "
+                        f"tanggal {obs_date.isoformat()}: {float(valid_rr.min())}"
+                    )
+                daily_val = round(float(valid_rr.max()), 2)
+                if daily_val == 0.0:
+                    rainfall_mm = 0.0
+                    obs_status = "OBSERVED_ZERO"
+                    original_symbol = "0"
+                else:
+                    rainfall_mm = daily_val
+                    obs_status = "OBSERVED_VALID"
+                    original_symbol = f"{daily_val:.2f}".rstrip("0").rstrip(".")
+
+            p_id, _, _, _, _ = date_to_dasarian_info(obs_date)
+            entries.append({
+                "station_id": mapped_sid,
+                "station_name": stn_info["station_name"],
+                "kabupaten": stn_info["kabupaten"],
+                "observation_date": obs_date.isoformat(),
+                "period_id": p_id,
+                "rainfall_mm": rainfall_mm,
+                "obs_status": obs_status,
+                "original_symbol": original_symbol,
+                "raw_value": original_symbol,
+                "is_gap_filled": False,
+                "source_file": filename,
+                "bmkgsoft_station_id": raw_id,
+            })
+
+    return {
+        "entries": entries,
+        "recognized_stations": list(recognized_stations.values()),
+        "unmapped_stations": unmapped_stations,
+        "ignored_warnings": ignored_warnings,
+        "anomalies": anomalies,
+        "out_of_range_count": out_of_range_count,
+        "excluded_carryover_dates": excluded_carryover_dates,
+    }
+
+
 def parse_legacy_via_existing(
     file_bytes: bytes,
     filename: str,
@@ -2199,6 +2562,8 @@ def preview_batch_session(
     all_entries: List[Dict[str, Any]] = []
     file_summaries = []
     global_seen: Set[Tuple[str, str]] = set()
+    global_seen_source: Dict[Tuple[str, str], str] = {}
+    arg_ignored_warnings: List[str] = []
     cross_file_duplicates = 0
 
     for fcfg in file_configs:
@@ -2217,7 +2582,11 @@ def preview_batch_session(
         fname = fr["filename"]
 
         try:
-            if tk == "RAW_KARIMUN":
+            if tk == "ARG_BMKGSOFT_10MIN":
+                parsed = parse_arg_bmkgsoft_10min(
+                    fbytes, fname, regency_stations, fcfg.get("start_date"), fcfg.get("end_date"), det.get("target_sheet"),
+                )
+            elif tk == "RAW_KARIMUN":
                 parsed = parse_raw_karimun(
                     fbytes, fname, int(fcfg["year"]), int(fcfg["month"]), fcfg.get("dasarian"),
                     regency_stations, db_aliases, overrides,
@@ -2252,6 +2621,33 @@ def preview_batch_session(
             else:
                 raise ValueError(f"Template berkas '{fname}' belum teridentifikasi atau tidak didukung.")
 
+            if tk == "ARG_BMKGSOFT_10MIN" and parsed.get("ignored_warnings"):
+                arg_ignored_warnings.extend(parsed["ignored_warnings"])
+
+            # Strict duplicate-station overlap guard for multi-file ARG uploads
+            if rc == "ARG" or tk == "ARG_BMKGSOFT_10MIN":
+                overlaps_by_stn: Dict[Tuple[str, str, str], List[str]] = {}
+                for e in parsed["entries"]:
+                    k = (e["station_id"], e["observation_date"])
+                    prev_file = global_seen_source.get(k)
+                    if prev_file and prev_file != fname:
+                        overlaps_by_stn.setdefault(
+                            (e["station_id"], e["station_name"], prev_file), []
+                        ).append(e["observation_date"])
+                if overlaps_by_stn:
+                    (dup_sid, dup_name, prev_file), dup_dates = next(iter(overlaps_by_stn.items()))
+                    dup_dates_sorted = sorted(set(dup_dates))
+                    date_span = (
+                        dup_dates_sorted[0]
+                        if len(dup_dates_sorted) == 1
+                        else f"{dup_dates_sorted[0]} s/d {dup_dates_sorted[-1]}"
+                    )
+                    raise ValueError(
+                        f"Duplikasi stasiun ARG terdeteksi: {dup_name} ({dup_sid}) memiliki {len(dup_dates_sorted)} tanggal "
+                        f"tumpang tindih ({date_span}) pada berkas '{prev_file}' dan '{fname}'. "
+                        f"Hapus salah satu berkas duplikat sebelum melanjutkan."
+                    )
+
             file_entries = []
             for e in parsed["entries"]:
                 k = (e["station_id"], e["observation_date"])
@@ -2259,25 +2655,55 @@ def preview_batch_session(
                     cross_file_duplicates += 1
                     continue
                 global_seen.add(k)
+                global_seen_source[k] = fname
                 file_entries.append(e)
 
             all_entries.extend(file_entries)
             dates_present = sorted(set(e["observation_date"] for e in file_entries))
+            is_ignored_arg = (
+                tk == "ARG_BMKGSOFT_10MIN"
+                and len(file_entries) == 0
+                and len(parsed.get("unmapped_stations") or []) > 0
+            )
             file_summaries.append({
                 "file_id": fid,
                 "filename": fname,
                 "template_kind": tk,
-                "status": "PARSED",
+                "status": "IGNORED" if is_ignored_arg else "PARSED",
                 "records_count": len(file_entries),
                 "recognized_stations_count": len(parsed["recognized_stations"]),
+                "recognized_station_names": [
+                    (s["station_name"] if isinstance(s, dict) else str(s))
+                    for s in parsed["recognized_stations"]
+                ],
                 "unmapped_stations": parsed["unmapped_stations"],
+                "ignored_warnings": parsed.get("ignored_warnings", []),
                 "anomalies_count": len(parsed["anomalies"]),
                 "out_of_range_count": parsed.get("out_of_range_count", 0),
+                "excluded_carryover_dates": parsed.get("excluded_carryover_dates", []),
                 "date_coverage": {
                     "start": dates_present[0] if dates_present else None,
                     "end": dates_present[-1] if dates_present else None,
                     "days_count": len(dates_present),
                 },
+            })
+        except ValueError as ve:
+            if (rc == "ARG" or tk == "ARG_BMKGSOFT_10MIN") and (
+                "Duplikasi stasiun ARG" in str(ve) or "Nilai curah hujan negatif" in str(ve)
+            ):
+                raise
+            file_summaries.append({
+                "file_id": fid,
+                "filename": fname,
+                "template_kind": tk,
+                "status": "PARSE_ERROR",
+                "error": str(ve),
+                "records_count": 0,
+                "recognized_stations_count": 0,
+                "unmapped_stations": [],
+                "anomalies_count": 0,
+                "out_of_range_count": 0,
+                "date_coverage": {"start": None, "end": None, "days_count": 0},
             })
         except Exception as exc:
             file_summaries.append({
@@ -2349,11 +2775,55 @@ def preview_batch_session(
                     f"{master_reg_name}: {len(present_sids)}/{len(expected_stns)} pos terdeteksi ({len(missing_stns)} pos belum tercantum)."
                 )
 
-    total_unmapped = sum(len(fs.get("unmapped_stations") or []) for fs in file_summaries)
-    if total_unmapped > 0:
-        completeness_warnings.append(
-            f"Terdapat {total_unmapped} kolom/sheet pos tidak dikenal pada berkas yang dilewati (tidak disimpan ke database)."
-        )
+    arg_station_summary: List[Dict[str, Any]] = []
+    if reg_cfg.get("is_arg_group"):
+        for w in arg_ignored_warnings:
+            if w not in completeness_warnings:
+                completeness_warnings.append(w)
+
+        present_arg_names: List[str] = []
+        missing_arg_names: List[str] = []
+        for s in regency_stations:
+            sid = s["station_id"].upper()
+            stn_entries = [e for e in enriched if e["station_id"].upper() == sid]
+            stn_dates = sorted({e["observation_date"] for e in stn_entries})
+            is_present = len(stn_entries) > 0
+            if is_present:
+                present_arg_names.append(s["station_name"])
+            else:
+                missing_arg_names.append(s["station_name"])
+            arg_station_summary.append({
+                "station_id": sid,
+                "station_name": s["station_name"],
+                "kabupaten": s["kabupaten"],
+                "present": is_present,
+                "records_count": len(stn_entries),
+                "valid_count": sum(1 for e in stn_entries if e.get("obs_status") == "OBSERVED_VALID"),
+                "zero_count": sum(1 for e in stn_entries if e.get("obs_status") == "OBSERVED_ZERO"),
+                "missing_count": sum(1 for e in stn_entries if e.get("obs_status") == "MISSING"),
+                "new_count": sum(1 for e in stn_entries if e.get("change_type") == "NEW"),
+                "conflict_count": sum(1 for e in stn_entries if e.get("change_type") == "CONFLICT"),
+                "identical_count": sum(1 for e in stn_entries if e.get("change_type") == "IDENTICAL"),
+                "date_start": stn_dates[0] if stn_dates else None,
+                "date_end": stn_dates[-1] if stn_dates else None,
+            })
+
+        if len(present_arg_names) == 0:
+            completeness_warnings.append(
+                f"Belum ada data dari 5 pos ARG kanonikal pada berkas yang dipilih (0/{len(regency_stations)} pos)."
+            )
+        elif len(missing_arg_names) > 0:
+            completeness_warnings.append(
+                f"Cakupan Pos ARG: {len(present_arg_names)}/{len(regency_stations)} pos kanonikal termuat "
+                f"({', '.join(present_arg_names)}). Belum disertakan pada unggahan ini: {', '.join(missing_arg_names)} "
+                f"(tetap dapat disimpan secara parsial)."
+            )
+    else:
+        total_unmapped = sum(len(fs.get("unmapped_stations") or []) for fs in file_summaries)
+        if total_unmapped > 0:
+            completeness_warnings.append(
+                f"Terdapat {total_unmapped} kolom/sheet pos tidak dikenal pada berkas yang dilewati (tidak disimpan ke database)."
+            )
 
     session["preview"] = {
         "entries": enriched,
@@ -2361,6 +2831,7 @@ def preview_batch_session(
         "baseline_fingerprint": baseline_fp,
         "file_summaries": file_summaries,
         "regency_breakdown": regency_breakdown,
+        "arg_station_summary": arg_station_summary,
         "completeness_warnings": completeness_warnings,
         "cross_file_duplicates": cross_file_duplicates,
         "date_range": {"start": dates_all[0] if dates_all else None, "end": dates_all[-1] if dates_all else None},
@@ -2371,8 +2842,10 @@ def preview_batch_session(
         "regency_code": rc,
         "regency_label": session["regency_label"],
         "is_combined": bool(reg_cfg.get("is_combined", False)),
+        "is_arg_group": bool(reg_cfg.get("is_arg_group", False)),
         "counts": counts,
         "regency_breakdown": regency_breakdown,
+        "arg_station_summary": arg_station_summary,
         "completeness_warnings": completeness_warnings,
         "cross_file_duplicates": cross_file_duplicates,
         "date_range": session["preview"]["date_range"],
@@ -2514,7 +2987,7 @@ def _commit_entries_to_mariadb(
                         """
                         UPDATE cews_rainfall_daily
                         SET rainfall_mm = %s, obs_status = %s, original_symbol = %s,
-                            data_quality = %s, is_observed = %s, is_missing = %s,
+                            data_quality = %s, is_observed = %s, is_missing = %s, is_gap_filled = 0,
                             rainfall_source = %s, updated_at = CURRENT_TIMESTAMP
                         WHERE station_id = %s AND observation_date = %s
                         """,
@@ -2567,15 +3040,16 @@ def _commit_entries_to_mariadb(
     finally:
         conn.close()
 
-    # Clear runtime caches to ensure immediate UI visibility
+    # Clear runtime caches to ensure immediate UI visibility (including Dashboard HTH for ARG)
     for mod_clear in ("backend.data_service", "backend.main"):
         try:
             if mod_clear == "backend.data_service":
                 from backend.data_service import clear_spi_cache
                 clear_spi_cache()
             else:
-                from backend.main import _SNAPSHOTS_CACHE
-                _SNAPSHOTS_CACHE.clear()
+                import backend.main as _main_mod
+                _main_mod._SNAPSHOTS_CACHE.clear()
+                _main_mod._PERIODS_MANIFEST = None
         except Exception:
             pass
 

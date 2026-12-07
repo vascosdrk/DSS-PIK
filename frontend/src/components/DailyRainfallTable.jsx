@@ -35,9 +35,9 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
   const [endDateFilter, setEndDateFilter] = useState('');
   const [sortOrder, setSortOrder] = useState('desc');
 
-  // Pagination State
+  // Pagination State (default 31 so full 28-31 day months always render on Page 1)
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(30);
+  const [pageSize, setPageSize] = useState(31);
 
   // Available Years (1981 - 2026)
   const availableYears = useMemo(() => {
@@ -477,6 +477,7 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
             >
               <option value={15}>15 baris</option>
               <option value={30}>30 baris</option>
+              <option value={31}>31 baris</option>
               <option value={50}>50 baris</option>
               <option value={100}>100 baris</option>
             </select>

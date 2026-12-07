@@ -75,6 +75,7 @@ export async function authFetch(url, options = {}) {
 
 export const API_ENDPOINTS = {
   HEALTH: `${API_BASE_URL}/health`,
+  SYSTEM_TIME: `${API_BASE_URL}/api/v1/system/time`,
   LOGIN: `${API_BASE_URL}/api/v1/auth/login`,
   LOGOUT: `${API_BASE_URL}/api/v1/auth/logout`,
   AUTH_ME: `${API_BASE_URL}/api/v1/auth/me`,

@@ -35,6 +35,7 @@ export default function App() {
 
   // Multi-Period State (10 Dasarians) & Readiness
   const [periods, setPeriods] = useState([]);
+  const [periodsLoaded, setPeriodsLoaded] = useState(false);
   const [selectedPeriodId, setSelectedPeriodId] = useState('2026-09-das2');
   const [readinessInfo, setReadinessInfo] = useState(null);
   const [periodMode, setPeriodMode] = useState('auto');
@@ -98,23 +99,11 @@ export default function App() {
   const historicalSeqRef = React.useRef(0);
   const historicalAbortRef = React.useRef(null);
 
-  // Reset map mode to Titik Pos Hujan & clear all stale historical state whenever selectedPeriodId changes
-  useEffect(() => {
-    if (historicalAbortRef.current) {
-      historicalAbortRef.current.abort();
-      historicalAbortRef.current = null;
-    }
-    historicalSeqRef.current += 1;
-    setMapViewMode('stations');
-    setHistoricalMapData(null);
-    setHistoricalError(null);
-    setHistoricalLoading(false);
-    setSelectedSavedHazard(null);
-    setSelectedHistoricalKecId(null);
-  }, [selectedPeriodId]);
-
-  // Fetch saved FINAL warning maps strictly by selectedPeriodId when Peta Peringatan Dini is active
-  const fetchHistoricalWarningMaps = useCallback(async (targetPeriodId) => {
+  // Fetch saved FINAL warning maps strictly by targetPeriodId.
+  // When `applySmartDefault` is true (ONLY on initial login load & period switch),
+  // auto-opens the latest saved FINAL snapshot (hazard tab + Peta Final + Daftar Status Kecamatan),
+  // or falls back to Pos Hujan if no FINAL snapshot exists for that period.
+  const fetchHistoricalWarningMaps = useCallback(async (targetPeriodId, { applySmartDefault = false } = {}) => {
     if (!currentUser || !targetPeriodId) return;
     if (historicalAbortRef.current) {
       historicalAbortRef.current.abort();
@@ -144,8 +133,19 @@ export default function App() {
 
       setHistoricalMapData(data);
       const avail = Array.isArray(data.available_hazards) ? data.available_hazards : [];
-      if (avail.length > 0) {
-        setSelectedSavedHazard((prev) => (prev && avail.includes(prev) ? prev : avail[0]));
+      const latestHz = data.latest_hazard || (avail.length > 0 ? avail[0] : null);
+
+      if (applySmartDefault) {
+        if (data.has_saved_maps && latestHz) {
+          setActiveHazardTab(latestHz);
+          setSelectedSavedHazard(latestHz);
+          setMapViewMode('warning_map');
+        } else {
+          setSelectedSavedHazard(null);
+          setMapViewMode('stations');
+        }
+      } else if (avail.length > 0) {
+        setSelectedSavedHazard((prev) => (prev && avail.includes(prev) ? prev : latestHz));
       } else {
         setSelectedSavedHazard(null);
       }
@@ -153,6 +153,9 @@ export default function App() {
       if (err?.name === 'AbortError') return;
       if (reqSeq !== historicalSeqRef.current) return;
       setHistoricalError(err.message || 'Gagal memuat peta peringatan dini tersimpan.');
+      if (applySmartDefault) {
+        setMapViewMode('stations');
+      }
     } finally {
       if (reqSeq === historicalSeqRef.current) {
         setHistoricalLoading(false);
@@ -160,11 +163,25 @@ export default function App() {
     }
   }, [currentUser]);
 
+  // Smart Default View: runs ONLY on initial post-login period resolution and explicit period switches.
+  // Never overrides manual user clicks on Pos Hujan / Peta Final / PDKM / PDCHT within the same period.
   useEffect(() => {
-    if (mapViewMode === 'warning_map' && currentUser && selectedPeriodId) {
-      fetchHistoricalWarningMaps(selectedPeriodId);
+    if (!currentUser || !periodsLoaded || !selectedPeriodId) return;
+    fetchHistoricalWarningMaps(selectedPeriodId, { applySmartDefault: true });
+    return () => {
+      if (historicalAbortRef.current) {
+        historicalAbortRef.current.abort();
+        historicalAbortRef.current = null;
+      }
+    };
+  }, [currentUser, periodsLoaded, selectedPeriodId, fetchHistoricalWarningMaps]);
+
+  // Refresh saved map payload when forecaster explicitly saves a new FINAL map (without overriding manual view)
+  useEffect(() => {
+    if (savedMapRefreshKey > 0 && currentUser && selectedPeriodId) {
+      fetchHistoricalWarningMaps(selectedPeriodId, { applySmartDefault: false });
     }
-  }, [mapViewMode, currentUser, selectedPeriodId, savedMapRefreshKey, fetchHistoricalWarningMaps]);
+  }, [savedMapRefreshKey, currentUser, selectedPeriodId, fetchHistoricalWarningMaps]);
 
   const handleSelectHistoricalKecamatan = useCallback((kecIdOrObj, shouldFocusMap = true) => {
     const kid = typeof kecIdOrObj === 'string' ? kecIdOrObj : kecIdOrObj?.kecamatan_id;
@@ -247,7 +264,10 @@ export default function App() {
 
   // 1. Fetch available periods on initial load when authenticated
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser) {
+      setPeriodsLoaded(false);
+      return;
+    }
     let isMounted = true;
     authFetch(API_ENDPOINTS.PERIODS)
       .then((res) => {
@@ -272,10 +292,12 @@ export default function App() {
           if (data.server_time) {
             setServerTime(data.server_time);
           }
+          setPeriodsLoaded(true);
         }
       })
       .catch((err) => {
         console.warn('Failed to load periods manifest:', err);
+        if (isMounted) setPeriodsLoaded(true);
       });
 
     return () => {
@@ -387,6 +409,7 @@ export default function App() {
     } catch (e) {
       console.warn('Logout error:', e);
     }
+    setPeriodsLoaded(false);
     setStoredAuthToken(null);
     setCurrentUser(null);
   };

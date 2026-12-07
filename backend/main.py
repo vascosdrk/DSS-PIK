@@ -617,6 +617,124 @@ def health_check():
 
 
 # ==============================================================================
+# 1A. BMKG-SYNCED SYSTEM TIME ENDPOINT (WIB & UTC)
+# ==============================================================================
+_BMKG_TIME_SYNC_LOCK = threading.Lock()
+_BMKG_TIME_SYNC_TTL_SECONDS = 300.0
+_BMKG_TIME_SYNC_CACHE: Dict[str, Any] = {
+    "synced_monotonic": 0.0,
+    "offset_ms": 0,
+    "source": "server_fallback",
+}
+
+
+def _fetch_bmkg_utc_ms(timeout_sec: float = 2.0) -> Optional[int]:
+    """
+    Attempts to read authoritative BMKG UTC time within `timeout_sec`:
+    1. HTTP HEAD (then GET fallback) to https://ntp.bmkg.go.id/JamServerFD.html using HTTP Date header
+    2. UDP SNTP query to ntp.bmkg.go.id:123
+    Returns epoch milliseconds adjusted for half RTT, or None if unreachable.
+    """
+    import email.utils
+    import socket
+    import struct
+    import time as _time
+    import urllib.request
+
+    bmkg_url = "https://ntp.bmkg.go.id/JamServerFD.html"
+    for method in ("HEAD", "GET"):
+        try:
+            req = urllib.request.Request(
+                bmkg_url,
+                method=method,
+                headers={"User-Agent": "DSS-PIK-BMKG-Kepri/1.0"},
+            )
+            t0 = _time.time()
+            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                t1 = _time.time()
+                date_hdr = resp.headers.get("Date")
+            if date_hdr:
+                parsed_dt = email.utils.parsedate_to_datetime(date_hdr)
+                if parsed_dt.tzinfo is None:
+                    parsed_dt = parsed_dt.replace(tzinfo=timezone.utc)
+                rtt_ms = (t1 - t0) * 1000.0
+                return int(parsed_dt.timestamp() * 1000.0 + rtt_ms / 2.0)
+        except Exception:
+            continue
+
+    # Secondary fallback: UDP SNTP ntp.bmkg.go.id:123 (NTP epoch 1900 -> Unix epoch 1970 = 2208988800s)
+    sock = None
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(timeout_sec)
+        packet = b"\x1b" + 47 * b"\0"
+        t0 = _time.time()
+        sock.sendto(packet, ("ntp.bmkg.go.id", 123))
+        data, _ = sock.recvfrom(1024)
+        t1 = _time.time()
+        if len(data) >= 48:
+            sec, frac = struct.unpack("!II", data[40:48])
+            ntp_unix_sec = (sec - 2208988800) + (frac / float(1 << 32))
+            rtt_ms = (t1 - t0) * 1000.0
+            return int(ntp_unix_sec * 1000.0 + rtt_ms / 2.0)
+    except Exception:
+        return None
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except Exception:
+                pass
+    return None
+
+
+def get_bmkg_synced_time(force_refresh: bool = False) -> Dict[str, Any]:
+    """Returns current WIB/UTC timestamps synced to ntp.bmkg.go.id with 5-minute offset cache and offline fallback."""
+    import time as _time
+
+    now_mono = _time.monotonic()
+    with _BMKG_TIME_SYNC_LOCK:
+        stale = (
+            force_refresh
+            or _BMKG_TIME_SYNC_CACHE["synced_monotonic"] == 0.0
+            or (now_mono - _BMKG_TIME_SYNC_CACHE["synced_monotonic"]) >= _BMKG_TIME_SYNC_TTL_SECONDS
+        )
+        if stale:
+            bmkg_ms = _fetch_bmkg_utc_ms(timeout_sec=2.0)
+            local_ms = int(_time.time() * 1000)
+            if bmkg_ms is not None:
+                _BMKG_TIME_SYNC_CACHE["offset_ms"] = int(bmkg_ms - local_ms)
+                _BMKG_TIME_SYNC_CACHE["source"] = "ntp.bmkg.go.id"
+            else:
+                _BMKG_TIME_SYNC_CACHE["offset_ms"] = 0
+                _BMKG_TIME_SYNC_CACHE["source"] = "server_fallback"
+            _BMKG_TIME_SYNC_CACHE["synced_monotonic"] = _time.monotonic()
+
+        offset_ms = int(_BMKG_TIME_SYNC_CACHE["offset_ms"])
+        source = str(_BMKG_TIME_SYNC_CACHE["source"])
+
+    epoch_ms = int(_time.time() * 1000) + offset_ms
+    utc_dt = datetime.fromtimestamp(epoch_ms / 1000.0, tz=timezone.utc)
+    wib_dt = utc_dt.astimezone(WIB)
+    return {
+        "epoch_ms": epoch_ms,
+        "utc_iso": utc_dt.isoformat(),
+        "wib_iso": wib_dt.isoformat(),
+        "source": source,
+        "offset_ms": offset_ms,
+    }
+
+
+@app.get(
+    "/api/v1/system/time",
+    tags=["System Health"],
+    summary="Get authoritative WIB/UTC system time synced with ntp.bmkg.go.id (offline fallback safe)",
+)
+def system_time_endpoint():
+    return get_bmkg_synced_time()
+
+
+# ==============================================================================
 # 1B. AUTHENTICATION ENDPOINTS (TAHAP 3)
 # ==============================================================================
 @app.post(
@@ -1102,6 +1220,22 @@ def get_station_detail(
         except Exception:
             pass
 
+    def _coerce_level_int(val: Any) -> int:
+        if isinstance(val, bool) or val is None:
+            return 0
+        if isinstance(val, int):
+            return val
+        s = str(val).strip().upper()
+        if s.isdigit():
+            return int(s)
+        if "AWAS" in s:
+            return 3
+        if "SIAGA" in s:
+            return 2
+        if "WASPADA" in s:
+            return 1
+        return 0
+
     return StationDetailResponse(
         station_id=stn_item["station_id"],
         station_name=stn_item["station_name"],
@@ -1123,10 +1257,10 @@ def get_station_detail(
         hazard_type=stn_item["hazard_type"],
         warning_level=stn_item["warning_level"],
         pdkm_status=stn_item.get("pdkm_status", "NORMAL"),
-        pdkm_level=stn_item.get("pdkm_level", 0),
+        pdkm_level=_coerce_level_int(stn_item.get("pdkm_level", 0)),
         pdkm_reasons=stn_item.get("pdkm_reasons"),
         pdcht_status=stn_item.get("pdcht_status", "NORMAL"),
-        pdcht_level=stn_item.get("pdcht_level", 0),
+        pdcht_level=_coerce_level_int(stn_item.get("pdcht_level", 0)),
         pdcht_reasons=stn_item.get("pdcht_reasons"),
         pdcht_resolution_mode=stn_item.get("pdcht_resolution_mode", snap.get("pdcht_resolution_mode", "DASARIAN")),
         trigger_reason=trigger_reason,
@@ -1617,7 +1751,7 @@ def get_rainfall_columns():
 )
 def get_rainfall_daily_table(
     page: int = Query(1, ge=1, description="Page number"),
-    page_size: int = Query(30, ge=10, le=100, description="Page size (number of calendar dates)"),
+    page_size: int = Query(31, ge=10, le=100, description="Page size (number of calendar dates)"),
     year: Optional[int] = Query(None, description="Filter by year (e.g. 2026)"),
     month: Optional[int] = Query(None, ge=1, le=12, description="Filter by month (1–12)"),
     dasarian: Optional[int] = Query(None, ge=1, le=3, description="Filter by dasarian (1, 2, or 3)"),
@@ -4118,12 +4252,16 @@ def save_generated_output_endpoint(
 )
 def get_historical_warning_maps_endpoint(
     period_id: str,
+    hazard_type: Optional[str] = Query(
+        None,
+        description="Optional hazard selector: AUTO (default — most recently saved FINAL), PDKM, or PDCHT",
+    ),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
 ):
     _require_authenticated_forecaster(current_user)
     from backend.forecaster_persistence_service import get_historical_warning_maps_for_period
     try:
-        return get_historical_warning_maps_for_period(period_id=period_id)
+        return get_historical_warning_maps_for_period(period_id=period_id, hazard_type=hazard_type)
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
     except Exception as e:

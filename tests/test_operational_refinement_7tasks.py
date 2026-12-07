@@ -277,10 +277,10 @@ def test_task06_unified_bintan_tanjungpinang_all_10_scenarios():
         query_rainfall_records_v2,
     )
 
-    # Scenario 10a: Regency list exposes ONE unified entry for Bintan+Tanjungpinang & keeps other 5 untouched
+    # Scenario 10a: Regency list exposes ONE unified entry for Bintan+Tanjungpinang & keeps other entries intact
     regs = get_regencies_metadata()
     reg_codes = [r["code"] for r in regs]
-    assert reg_codes == ["KARIMUN", "LINGGA", "NATUNA", "ANAMBAS", "BATAM", "BINTAN_TANJUNGPINANG"]
+    assert reg_codes == ["KARIMUN", "LINGGA", "NATUNA", "ANAMBAS", "BATAM", "BINTAN_TANJUNGPINANG", "ARG"]
     assert "BINTAN" not in reg_codes
     assert "TANJUNGPINANG" not in reg_codes
 
