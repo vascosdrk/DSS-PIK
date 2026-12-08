@@ -1025,13 +1025,13 @@ export default function MapLeaflet({
       {/* Top Map Control Overlay */}
       <div className="map-floating-controls">
         {/* Primary 2-Mode Switcher: Pos Hujan | Peta Final */}
-        <div className="map-hazard-mode-selector bg-white/95 backdrop-blur-xs p-1 rounded-lg border border-slate-300 shadow-md flex items-center space-x-1">
+        <div className="map-hazard-mode-selector bg-white/95 backdrop-blur-xs p-1 rounded-md border border-slate-200 shadow-xs flex items-center space-x-1">
           <button
             type="button"
-            className={`px-2.5 py-1 rounded text-xs font-bold transition flex items-center space-x-1.5 ${
+            className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors flex items-center space-x-1.5 ${
               mapViewMode === 'stations'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
+                ? 'bg-[#1e3a5f] text-white'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
             onClick={() => setMapViewMode('stations')}
             title="Tampilkan titik lokasi 57 pos pengamatan hujan dan status evaluasinya"
@@ -1041,10 +1041,10 @@ export default function MapLeaflet({
           </button>
           <button
             type="button"
-            className={`px-2.5 py-1 rounded text-xs font-bold transition flex items-center space-x-1.5 ${
+            className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors flex items-center space-x-1.5 ${
               mapViewMode === 'warning_map'
-                ? 'bg-slate-800 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
+                ? 'bg-[#1e3a5f] text-white'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
             onClick={() => setMapViewMode('warning_map')}
             title="Tampilkan peta peringatan dini final yang telah disimpan forecaster untuk periode ini"

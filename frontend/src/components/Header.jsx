@@ -104,7 +104,7 @@ export default function Header({
           <div className="header-brand-text">
             <div className="header-title-row">
               <span className="header-brand-title">
-                <em>Decision Support System</em> - Peringatan Iklim Kepri
+                Decision Support System - Peringatan Iklim Kepri
               </span>
             </div>
             <p className="header-subtitle">

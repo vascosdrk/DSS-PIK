@@ -793,12 +793,12 @@ export default function OfficialMapModal({
           </div>
 
           <div className="flex-align gap-2 flex-wrap">
-            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/90 p-0.5 gap-0.5" role="group" aria-label="Pilih Rekomendasi Awal">
+            <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 gap-0.5" role="group" aria-label="Pilih Rekomendasi Awal">
               <button
                 type="button"
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition inline-flex items-center gap-1 ${
+                className={`px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors inline-flex items-center gap-1 ${
                   activeRecPreset === 'PDKM'
-                    ? 'bg-amber-600 text-white shadow-2xs'
+                    ? 'bg-[#1e3a5f] text-white'
                     : 'text-slate-700 hover:bg-white'
                 }`}
                 onClick={() => handleApplyRecommendationPreset('PDKM')}
@@ -810,9 +810,9 @@ export default function OfficialMapModal({
               </button>
               <button
                 type="button"
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition inline-flex items-center gap-1 ${
+                className={`px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors inline-flex items-center gap-1 ${
                   activeRecPreset === 'PDCHT'
-                    ? 'bg-blue-600 text-white shadow-2xs'
+                    ? 'bg-[#1e3a5f] text-white'
                     : 'text-slate-700 hover:bg-white'
                 }`}
                 onClick={() => handleApplyRecommendationPreset('PDCHT')}
@@ -1167,7 +1167,7 @@ export default function OfficialMapModal({
 
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#15803d] hover:bg-[#166534] text-white font-semibold text-xs transition-colors disabled:opacity-60"
                 onClick={handleGenerateAman}
                 disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
                 title="Tetapkan seluruh 80 kecamatan berstatus AMAN tanpa membuat peta JPG"
@@ -1197,7 +1197,7 @@ export default function OfficialMapModal({
 
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-xs transition disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-semibold text-xs transition-colors disabled:opacity-60"
                 onClick={handleGenerateTable}
                 disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
                 title="Buat tabel status peringatan dini resmi BMKG (.docx & salin ke Word)"

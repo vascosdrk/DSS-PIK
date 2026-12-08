@@ -225,7 +225,7 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
           {onOpenGenerator && (
             <button
               type="button"
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold rounded-lg shadow-sm transition"
+              className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-semibold rounded-md transition-colors"
               onClick={() => onOpenGenerator(periodType, timescale)}
               title="Perhitungan nilai SPI manual dari data curah hujan harian MariaDB berbasis distribusi konsensus terbaik"
             >
@@ -236,7 +236,7 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
           {onOpenIngestion && (
             <button
               type="button"
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+              className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-md border border-slate-300 transition-colors"
               onClick={() => onOpenIngestion(periodType === 'BULANAN' ? 'SPI_BULANAN' : periodType === 'DAILY' ? 'SPI_HARIAN' : 'SPI_DASARIAN')}
               title="Buka modul upload file Parquet / Excel SPI"
             >
@@ -247,7 +247,7 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
           {onOpenManagement && (
             <button
               type="button"
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition"
+              className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-md border border-slate-300 transition-colors"
               onClick={() => onOpenManagement('CORRECTIONS', 'SPI')}
               title="Buka panel Kelola Data SPI (Pembatalan Data)"
             >

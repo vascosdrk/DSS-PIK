@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { 
-  Calendar, 
-  ChevronLeft, 
-  ChevronRight, 
-  ChevronsLeft, 
-  ChevronsRight, 
-  Search, 
-  RotateCcw, 
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Search,
+  RotateCcw,
   Table as TableIcon,
   Download,
   AlertCircle,
@@ -170,13 +170,12 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
             <span className="badge-meta-label">Total Tanggal Tersimpan</span>
             <span className="badge-meta-value">
               {meta?.total_records != null
-                ? `${meta.total_records.toLocaleString('id-ID')} Hari ${
-                    meta.year
-                      ? `(${meta.year})`
-                      : meta.start_date || meta.end_date
-                        ? `(${meta.start_date || '…'}–${meta.end_date || '…'})`
-                        : '(Semua Tahun)'
-                  }`
+                ? `${meta.total_records.toLocaleString('id-ID')} Hari ${meta.year
+                  ? `(${meta.year})`
+                  : meta.start_date || meta.end_date
+                    ? `(${meta.start_date || '…'}–${meta.end_date || '…'})`
+                    : '(Semua Tahun)'
+                }`
                 : 'Memuat...'}
             </span>
           </div>
@@ -197,7 +196,7 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
             {onOpenManagement && (
               <button
                 type="button"
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition"
+                className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-md border border-slate-300 transition-colors"
                 onClick={() => onOpenManagement('CORRECTIONS', 'CURAH_HUJAN')}
                 title="Buka panel Kelola Data Curah Hujan (Koreksi & Pembatalan Data)"
               >
