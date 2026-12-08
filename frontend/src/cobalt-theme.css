@@ -1115,7 +1115,7 @@ html, body, #root, .app-container {
   overflow-x: clip;
 }
 
-/* Persistent Docked Left Sidebar (toggled exclusively via DSS-PIK logo) */
+/* Persistent Docked Left Sidebar (toggled exclusively via DSS-PIK logo; sticky on scroll) */
 .sidebar-docked {
   flex: 0 0 auto;
   width: 0;
@@ -1126,55 +1126,33 @@ html, body, #root, .app-container {
   border-right: 0 solid #e2e8f0;
   box-shadow: none;
   transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease, border-right-width 0.16s ease;
-  position: sticky;
-  top: 0;
   align-self: stretch;
 }
 
 .sidebar-docked.open {
   width: 228px;
   opacity: 1;
+  overflow-x: clip;
+  overflow-y: visible;
   pointer-events: auto;
   border-right-width: 1px;
   box-shadow: 2px 0 12px rgba(15, 23, 42, 0.04);
 }
 
 .sidebar-docked-inner {
+  position: sticky;
+  top: 0;
   width: 228px;
-  min-height: calc(100vh - 64px);
-  height: 100%;
+  height: calc(100vh - 64px);
+  max-height: calc(100vh - 64px);
   display: flex;
   flex-direction: column;
   background: #ffffff;
 }
 
-.sidebar-brand-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 16px 14px 16px;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.sidebar-brand-logo {
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-  display: block;
-  flex-shrink: 0;
-}
-
-.sidebar-brand-title {
-  font-size: 1.125rem;
-  font-weight: 800;
-  color: #0f172a;
-  letter-spacing: -0.025em;
-  line-height: 1;
-}
-
 .sidebar-nav {
   flex: 1;
-  padding: 14px 12px 12px 12px;
+  padding: 18px 14px 12px 14px;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -1472,10 +1450,10 @@ html, body, #root, .app-container {
   min-width: 0;
 }
 
-/* Main Map + Right Status Panel Grid: Proportional ~58% Map / ~42% Status Panel (no 440px cap) */
+/* Main Map + Right Status Panel Grid: Flipped ~42% Compact Map / ~58% Status Panel */
 .dashboard-split-layout {
   display: grid !important;
-  grid-template-columns: minmax(0, 58fr) minmax(420px, 42fr) !important;
+  grid-template-columns: minmax(340px, 42fr) minmax(0, 58fr) !important;
   gap: 14px !important;
   width: 100%;
   min-width: 0;
@@ -1484,7 +1462,7 @@ html, body, #root, .app-container {
 
 @media (max-width: 1279px) and (min-width: 1024px) {
   .dashboard-split-layout {
-    grid-template-columns: minmax(0, 56fr) minmax(360px, 44fr) !important;
+    grid-template-columns: minmax(300px, 42fr) minmax(0, 58fr) !important;
   }
 }
 

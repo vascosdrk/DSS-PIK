@@ -1,6 +1,5 @@
 import React from 'react';
 import { ShieldAlert, Database, BookOpen } from 'lucide-react';
-import dssPikLogoHitam from '../assets/dss-pik-logo-hitam.png';
 
 // Extensible navigation registry — add future DSS-PIK pages in 1 line
 export const NAV_ITEMS = [
@@ -43,15 +42,6 @@ export default function Sidebar({
       aria-hidden={!isOpen}
     >
       <div className="sidebar-docked-inner">
-        <div className="sidebar-brand-header">
-          <img
-            src={dssPikLogoHitam}
-            alt="Logo DSS-PIK"
-            className="sidebar-brand-logo"
-          />
-          <span className="sidebar-brand-title">DSS-PIK</span>
-        </div>
-
         <nav className="sidebar-nav" role="navigation" aria-label="Menu Utama">
           <span className="sidebar-section-label">MENU UTAMA</span>
           <div className="sidebar-nav-list">

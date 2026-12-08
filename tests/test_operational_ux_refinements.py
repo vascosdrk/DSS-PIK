@@ -375,21 +375,23 @@ def test_bintan_xlsm_manual_completeness_14_of_14_and_zero_false_unmapped():
 # TASK 1–7 — DOCKED SIDEBAR, BLACK LOGO, PROPORTIONAL SPLIT & POPUP CONTRACTS
 # ==============================================================================
 def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
+    # Unused black logo asset must be removed
     logo_asset = ROOT / "frontend" / "src" / "assets" / "dss-pik-logo-hitam.png"
-    assert logo_asset.is_file() and logo_asset.stat().st_size > 10_000
+    assert not logo_asset.exists()
 
     sidebar_path = ROOT / "frontend" / "src" / "components" / "Sidebar.jsx"
     assert sidebar_path.is_file()
     sidebar_src = sidebar_path.read_text(encoding="utf-8")
-    assert "dss-pik-logo-hitam.png" in sidebar_src
+    assert "dss-pik-logo-hitam.png" not in sidebar_src
+    assert "sidebar-brand-header" not in sidebar_src
+    assert "sidebar-brand-logo" not in sidebar_src
+    assert "sidebar-brand-title" not in sidebar_src
     assert "export const NAV_ITEMS" in sidebar_src
     assert "'dashboard'" in sidebar_src and "Peringatan Dini" in sidebar_src
     assert "'data'" in sidebar_src and "Data Center" in sidebar_src
     assert "'kamus'" in sidebar_src and "Kamus" in sidebar_src
-    assert "DSS-PIK" in sidebar_src
     assert "MENU UTAMA" in sidebar_src
     assert "BMKG Kepulauan Riau" in sidebar_src
-    # No subtitle under DSS-PIK brand header
     assert "Stamet RHF Tanjungpinang" not in sidebar_src
     assert "Stasiun Meteorologi" not in sidebar_src
     # Persistent docked side panel (not floating overlay, no backdrop, no desktop close button)
@@ -457,13 +459,15 @@ def test_ui_ux_generator_aman_table_labels_zoom_responsive_and_popup_contracts()
 
     css_src = (ROOT / "frontend" / "src" / "cobalt-theme.css").read_text(encoding="utf-8")
     assert ".sidebar-docked" in css_src
-    assert ".sidebar-brand-logo" in css_src
+    assert ".sidebar-brand-logo" not in css_src
     assert ".header-logo-trigger" in css_src
     assert ".sidebar-overlay-backdrop" not in css_src
-    # Proportional ~58% map / ~42% right status panel without old 440px max cap
-    assert "minmax(0, 58fr) minmax(420px, 42fr)" in css_src
-    assert "minmax(0, 56fr) minmax(360px, 44fr)" in css_src
-    assert "minmax(360px, 440px)" not in css_src
+    assert "position: sticky" in css_src
+    assert "max-height: calc(100vh - 64px)" in css_src
+    # Flipped ~42% compact map / ~58% right status panel
+    assert "minmax(340px, 42fr) minmax(0, 58fr)" in css_src
+    assert "minmax(300px, 42fr) minmax(0, 58fr)" in css_src
+    assert "minmax(0, 58fr) minmax(420px, 42fr)" not in css_src
     assert ".kabkot-nav-tabs" in css_src
     assert "min-height: 36px" in css_src
     assert "repeat(auto-fit, minmax(160px, 1fr))" in css_src
