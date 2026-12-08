@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { RefreshCw, Activity, MapPin, User, LogOut, Clock, PanelLeftOpen, PanelLeftClose } from 'lucide-react';
+import { RefreshCw, Activity, MapPin, User, LogOut, Clock, ChevronDown } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 
 function formatClockParts(epochMs) {
@@ -86,38 +86,38 @@ export default function Header({
   return (
     <header className="header-container">
       <div className="header-left">
-        {onToggleSidebar && (
-          <button
-            type="button"
-            className="btn-sidebar-toggle"
-            onClick={onToggleSidebar}
-            aria-label={sidebarOpen ? 'Sembunyikan menu navigasi' : 'Buka menu navigasi'}
-            aria-expanded={sidebarOpen}
-            title={sidebarOpen ? 'Sembunyikan sidebar navigasi' : 'Tampilkan sidebar navigasi'}
-          >
-            {sidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
-          </button>
-        )}
-
-        <div className="header-brand-block">
+        <button
+          type="button"
+          className={`header-brand-trigger ${sidebarOpen ? 'open' : ''}`}
+          onClick={onToggleSidebar}
+          aria-expanded={sidebarOpen}
+          aria-haspopup="menu"
+          aria-label="Buka menu navigasi DSS-PIK"
+          title="Buka menu navigasi"
+        >
           <div className="header-wordmark-container">
             <img
               src="/dss_pik_shield_white_line_transparent.png"
               alt="Logo DSS-PIK"
               className="bmkg-header-logo"
             />
-            <div>
+            <div className="header-brand-text">
               <div className="header-title-row">
                 <span className="header-brand-title">
                   <em>Decision Support System</em> - Peringatan Iklim Kepri
                 </span>
+                <ChevronDown
+                  size={15}
+                  className={`header-brand-chevron ${sidebarOpen ? 'rotated' : ''}`}
+                  aria-hidden="true"
+                />
               </div>
               <p className="header-subtitle">
                 Stasiun Meteorologi Kelas II Raja Haji Fisabilillah Tanjungpinang
               </p>
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       <div className="header-right">

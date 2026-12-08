@@ -18,7 +18,9 @@ import {
   Layers,
   ArrowUp,
   CheckSquare,
-  Save
+  Save,
+  Table2,
+  FileText
 } from 'lucide-react';
 import { API_BASE_URL, API_ENDPOINTS, INSTITUTION_NAME, authFetch } from '../config';
 
@@ -74,13 +76,19 @@ export default function OfficialMapModal({
   const [searchTerm, setSearchTerm] = useState('');
   const [bulkStatus, setBulkStatus] = useState('AMAN');
 
+  // Active recommendation preset ('PDKM' | 'PDCHT' | 'AMAN') — inherits dashboard activeHazardTab on open
+  const [activeRecPreset, setActiveRecPreset] = useState(activeHazardTab === 'PDCHT' ? 'PDCHT' : 'PDKM');
+
   // 1 & 2. Staged JPG Generation State (Generate PDKM / Generate PDCHT -> JPG only, NOT saved)
   const [generatingJpgHazard, setGeneratingJpgHazard] = useState(null); // 'PDKM' | 'PDCHT' | null
   const [generateError, setGenerateError] = useState(null);
   const [stagedJpgResult, setStagedJpgResult] = useState(null);
   const [stagedJpgBlobUrl, setStagedJpgBlobUrl] = useState(null);
 
-  // Explicit Save State (Simpan Hasil — only available after JPG preview exists)
+  // Direct-Save AMAN Mode (No JPG Map Required)
+  const [amanDirectMode, setAmanDirectMode] = useState(false);
+
+  // Explicit Save State (Simpan Hasil — available after JPG preview OR direct AMAN)
   const [savingResult, setSavingResult] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [savedConfirmation, setSavedConfirmation] = useState(null);
@@ -91,6 +99,14 @@ export default function OfficialMapModal({
   const [jsonResult, setJsonResult] = useState(null);
   const [jsonPreviewOpen, setJsonPreviewOpen] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
+
+  // 4. Official BMKG Bulletin Status Table (.docx + Rich Preview & Copy for Word)
+  const [generatingTable, setGeneratingTable] = useState(false);
+  const [downloadingDocx, setDownloadingDocx] = useState(false);
+  const [tableError, setTableError] = useState(null);
+  const [tableResult, setTableResult] = useState(null);
+  const [tablePreviewOpen, setTablePreviewOpen] = useState(false);
+  const [copiedTable, setCopiedTable] = useState(false);
 
   // Cleanup preview object URL
   useEffect(() => {
@@ -104,7 +120,9 @@ export default function OfficialMapModal({
     if (!isOpen) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        if (jsonPreviewOpen) {
+        if (tablePreviewOpen) {
+          setTablePreviewOpen(false);
+        } else if (jsonPreviewOpen) {
           setJsonPreviewOpen(false);
         } else {
           onClose();
@@ -113,7 +131,7 @@ export default function OfficialMapModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, jsonPreviewOpen, onClose]);
+  }, [isOpen, jsonPreviewOpen, tablePreviewOpen, onClose]);
 
   // Dynamic official 80-kecamatan list from backend GDB-backed API
   const kecamatanList = useMemo(() => {
@@ -200,21 +218,19 @@ export default function OfficialMapModal({
     setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
   }, []);
 
-  const buildDecisionsFromDss = useCallback((recData) => {
+  const buildDecisionsForMode = useCallback((recData, mode = 'PDKM') => {
     const init = {};
+    const targetMode = String(mode || 'PDKM').toUpperCase();
     (recData?.kecamatan || []).forEach((recObj) => {
-      const pdkmLvl = String(recObj?.pdkm?.recommended_level || 'INSUFFICIENT_DATA').toUpperCase();
-      const pdchtLvl = String(recObj?.pdcht?.recommended_level || 'INSUFFICIENT_DATA').toUpperCase();
-      const pdkmActive = ['WASPADA', 'SIAGA', 'AWAS'].includes(pdkmLvl);
-      const pdchtActive = ['WASPADA', 'SIAGA', 'AWAS'].includes(pdchtLvl);
-
-      if (pdkmActive && !pdchtActive) {
-        init[recObj.kecamatan_id] = { warningType: 'PDKM', classification: pdkmLvl, overrideReason: '' };
-      } else if (pdchtActive && !pdkmActive) {
-        init[recObj.kecamatan_id] = { warningType: 'PDCHT', classification: pdchtLvl, overrideReason: '' };
-      } else if (pdkmActive && pdchtActive) {
-        init[recObj.kecamatan_id] = { warningType: 'PDKM', classification: pdkmLvl, overrideReason: '' };
-      } else if (pdkmLvl === 'INSUFFICIENT_DATA' && pdchtLvl === 'INSUFFICIENT_DATA') {
+      if (targetMode === 'AMAN') {
+        init[recObj.kecamatan_id] = { warningType: 'NONE', classification: 'AMAN', overrideReason: '' };
+        return;
+      }
+      const hazardKey = targetMode === 'PDCHT' ? 'pdcht' : 'pdkm';
+      const recLvl = String(recObj?.[hazardKey]?.recommended_level || 'INSUFFICIENT_DATA').toUpperCase();
+      if (['WASPADA', 'SIAGA', 'AWAS'].includes(recLvl)) {
+        init[recObj.kecamatan_id] = { warningType: targetMode, classification: recLvl, overrideReason: '' };
+      } else if (recLvl === 'INSUFFICIENT_DATA') {
         init[recObj.kecamatan_id] = { warningType: 'NONE', classification: 'INSUFFICIENT_DATA', overrideReason: '' };
       } else {
         init[recObj.kecamatan_id] = { warningType: 'NONE', classification: 'AMAN', overrideReason: '' };
@@ -224,7 +240,7 @@ export default function OfficialMapModal({
   }, []);
 
   // Load 80 official kecamatan DSS recommendations (PDCHT strictly DASARIAN)
-  const fetchRecommendations = useCallback(async () => {
+  const fetchRecommendations = useCallback(async (initialPreset = 'PDKM') => {
     if (!periodId) return;
     setLoadingRecs(true);
     try {
@@ -234,30 +250,36 @@ export default function OfficialMapModal({
       if (res.ok) {
         const recData = await res.json();
         setKecamatanRecs(recData);
-        setDecisions(buildDecisionsFromDss(recData));
+        setDecisions(buildDecisionsForMode(recData, initialPreset));
       }
     } catch (err) {
       console.warn('Gagal memuat rekomendasi 80 kecamatan:', err);
     } finally {
       setLoadingRecs(false);
     }
-  }, [periodId, buildDecisionsFromDss]);
+  }, [periodId, buildDecisionsForMode]);
 
   useEffect(() => {
     if (isOpen) {
+      const inheritedHazard = activeHazardTab === 'PDCHT' ? 'PDCHT' : 'PDKM';
+      setActiveRecPreset(inheritedHazard);
       setStagedJpgResult(null);
+      setAmanDirectMode(false);
       setGenerateError(null);
       setSaveError(null);
       setSavedConfirmation(null);
       setJsonResult(null);
       setJsonError(null);
+      setTableResult(null);
+      setTableError(null);
+      setTablePreviewOpen(false);
       setConfirmedKabkot({});
       setManualEditedIds(new Set());
       setFinalNarrative('');
       setChangeNotes('');
-      fetchRecommendations();
+      fetchRecommendations(inheritedHazard);
     }
-  }, [isOpen, periodId, fetchRecommendations]);
+  }, [isOpen, periodId, activeHazardTab, fetchRecommendations]);
 
   // Single kecamatan setter
   const handleQuickStatusSet = (kecId, unifiedValue) => {
@@ -320,9 +342,21 @@ export default function OfficialMapModal({
     });
   };
 
-  const handleApplyAllRecommendations = () => {
-    if (!kecamatanRecs) return;
-    setDecisions(buildDecisionsFromDss(kecamatanRecs));
+  const handleApplyRecommendationPreset = (presetMode) => {
+    const mode = String(presetMode || 'PDKM').toUpperCase();
+    setActiveRecPreset(mode);
+    setAmanDirectMode(false);
+    setSavedConfirmation(null);
+    setSaveError(null);
+    if (kecamatanRecs) {
+      setDecisions(buildDecisionsForMode(kecamatanRecs, mode));
+    } else if (mode === 'AMAN' && kecamatanList.length > 0) {
+      const allAman = {};
+      kecamatanList.forEach((k) => {
+        allAman[k.id] = { warningType: 'NONE', classification: 'AMAN', overrideReason: '' };
+      });
+      setDecisions(allAman);
+    }
     setManualEditedIds(new Set());
     setConfirmedKabkot({});
   };
@@ -451,6 +485,7 @@ export default function OfficialMapModal({
     }
 
     setGeneratingJpgHazard(targetHazard);
+    setAmanDirectMode(false);
     setGenerateError(null);
     setSaveError(null);
     setSavedConfirmation(null);
@@ -494,21 +529,56 @@ export default function OfficialMapModal({
     }
   };
 
-  // EXPLICIT SAVE: Simpan Hasil (persists exact approved generation_id as FINAL without recalculating!)
+  // ACTION 1A: Generate AMAN (No JPG Map Required — Direct Save Ready)
+  const handleGenerateAman = () => {
+    if (kecamatanList.length === 0) {
+      setGenerateError('Daftar 80 kecamatan resmi belum termuat.');
+      return;
+    }
+    const allAman = {};
+    kecamatanList.forEach((item) => {
+      allAman[item.id] = { warningType: 'NONE', classification: 'AMAN', overrideReason: '' };
+    });
+    setDecisions(allAman);
+    setActiveRecPreset('AMAN');
+    setManualEditedIds(new Set());
+    setGenerateError(null);
+    setSaveError(null);
+    setSavedConfirmation(null);
+    setStagedJpgResult(null);
+    if (stagedJpgBlobUrl) {
+      URL.revokeObjectURL(stagedJpgBlobUrl);
+      setStagedJpgBlobUrl(null);
+    }
+    setAmanDirectMode(true);
+  };
+
+  // EXPLICIT SAVE: Simpan Hasil (persists exact approved generation_id OR direct AMAN status as FINAL!)
   const handleSaveGeneratedResult = async () => {
-    if (!stagedJpgResult?.generation_id || savingResult) return;
+    if ((!stagedJpgResult?.generation_id && !amanDirectMode) || savingResult) return;
 
     setSavingResult(true);
     setSaveError(null);
     try {
+      const payloadBody = amanDirectMode
+        ? {
+            generation_id: null,
+            hazard_type: 'AMAN',
+            period_id: periodId,
+            period_title: periodLabel,
+            final_narrative: finalNarrative.trim() || undefined,
+            change_notes: changeNotes.trim() || undefined,
+          }
+        : {
+            generation_id: stagedJpgResult.generation_id,
+            final_narrative: finalNarrative.trim() || undefined,
+            change_notes: changeNotes.trim() || undefined,
+          };
+
       const res = await authFetch(API_ENDPOINTS.GENERATOR_OUTPUT_SAVE, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          generation_id: stagedJpgResult.generation_id,
-          final_narrative: finalNarrative.trim() || undefined,
-          change_notes: changeNotes.trim() || undefined,
-        }),
+        body: JSON.stringify(payloadBody),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -522,6 +592,132 @@ export default function OfficialMapModal({
       setSaveError(err.message || 'Gagal menyimpan hasil peringatan dini.');
     } finally {
       setSavingResult(false);
+    }
+  };
+
+  // Resolve target hazard for bulletin table generation from current modal working state
+  const resolveTableHazardType = useCallback(() => {
+    if (amanDirectMode) return 'AMAN';
+    if (stagedJpgResult?.hazard_type) return stagedJpgResult.hazard_type;
+    let pdkmWarn = 0;
+    let pdchtWarn = 0;
+    Object.values(decisions).forEach((d) => {
+      if (d && ['WASPADA', 'SIAGA', 'AWAS'].includes(String(d.classification || '').toUpperCase())) {
+        if (d.warningType === 'PDCHT') pdchtWarn += 1;
+        else if (d.warningType === 'PDKM') pdkmWarn += 1;
+      }
+    });
+    if (pdchtWarn > 0 && pdkmWarn === 0) return 'PDCHT';
+    if (pdkmWarn > 0 && pdchtWarn === 0) return 'PDKM';
+    if (activeRecPreset === 'AMAN' && pdkmWarn === 0 && pdchtWarn === 0) return 'AMAN';
+    if (activeRecPreset === 'PDCHT' || activeRecPreset === 'PDKM') return activeRecPreset;
+    return activeHazardTab === 'PDCHT' ? 'PDCHT' : 'PDKM';
+  }, [amanDirectMode, stagedJpgResult, decisions, activeRecPreset, activeHazardTab]);
+
+  // ACTION 4: Generate Official BMKG Bulletin Status Table (preview + .docx + copy for Word)
+  const handleGenerateTable = async () => {
+    if (kecamatanList.length === 0) {
+      setTableError('Daftar 80 kecamatan resmi belum termuat.');
+      return;
+    }
+    const targetHazard = resolveTableHazardType();
+    setGeneratingTable(true);
+    setTableError(null);
+    try {
+      const { kecamatanDecisionsMap } = buildKecamatanDecisionsPayload();
+      const res = await authFetch(API_ENDPOINTS.GENERATOR_OUTPUT_GENERATE_TABLE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          period_id: periodId,
+          hazard_type: targetHazard,
+          period_title: periodLabel,
+          kecamatan_decisions: kecamatanDecisionsMap,
+          response_format: 'json',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `Gagal menghasilkan tabel status (HTTP ${res.status})`);
+      }
+      setTableResult(data);
+      setTablePreviewOpen(true);
+    } catch (err) {
+      console.error('Generate bulletin table error:', err);
+      setTableError(err.message || 'Gagal menghasilkan tabel status buletin.');
+    } finally {
+      setGeneratingTable(false);
+    }
+  };
+
+  const handleDownloadBulletinDocx = async () => {
+    if (!tableResult || downloadingDocx) return;
+    setDownloadingDocx(true);
+    try {
+      const { kecamatanDecisionsMap } = buildKecamatanDecisionsPayload();
+      const res = await authFetch(API_ENDPOINTS.GENERATOR_OUTPUT_GENERATE_TABLE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          period_id: periodId,
+          hazard_type: tableResult.hazard_type,
+          period_title: periodLabel,
+          kecamatan_decisions: kecamatanDecisionsMap,
+          response_format: 'docx',
+        }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `Gagal mengunduh .docx (HTTP ${res.status})`);
+      }
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = tableResult.filename || `Tabel_Status_${tableResult.hazard_type}_${periodId}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+    } catch (err) {
+      alert(`Gagal mengunduh file Word (.docx): ${err.message}`);
+    } finally {
+      setDownloadingDocx(false);
+    }
+  };
+
+  const handleCopyBulletinTableForWord = async () => {
+    if (!tableResult?.html_table) return;
+    const plainLines = [
+      tableResult.heading,
+      tableResult.intro,
+      '',
+      tableResult.table_title,
+      `Waspada:\n${(tableResult.columns?.WASPADA || []).join('\n') || '-'}`,
+      `Siaga:\n${(tableResult.columns?.SIAGA || []).join('\n') || '-'}`,
+      `Awas:\n${(tableResult.columns?.AWAS || []).join('\n') || '-'}`,
+    ].join('\n');
+
+    try {
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        const htmlBlob = new Blob([tableResult.html_table], { type: 'text/html' });
+        const textBlob = new Blob([plainLines], { type: 'text/plain' });
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'text/html': htmlBlob, 'text/plain': textBlob }),
+        ]);
+      } else {
+        await navigator.clipboard.writeText(plainLines);
+      }
+      setCopiedTable(true);
+      setTimeout(() => setCopiedTable(false), 2200);
+    } catch {
+      try {
+        await navigator.clipboard.writeText(plainLines);
+        setCopiedTable(true);
+        setTimeout(() => setCopiedTable(false), 2200);
+      } catch (err) {
+        alert(`Gagal menyalin tabel ke clipboard: ${err.message}`);
+      }
     }
   };
 
@@ -596,17 +792,51 @@ export default function OfficialMapModal({
             </div>
           </div>
 
-          <div className="flex-align gap-2">
-            <button
-              type="button"
-              className="btn-apply-recommendation-clean"
-              onClick={handleApplyAllRecommendations}
-              title="Reset seluruh 80 kecamatan ke rekomendasi awal DSS-PIK"
-              disabled={loadingRecs}
-            >
-              <Sparkles size={13} />
-              <span>Reset Rekomendasi DSS</span>
-            </button>
+          <div className="flex-align gap-2 flex-wrap">
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/90 p-0.5 gap-0.5" role="group" aria-label="Pilih Rekomendasi Awal">
+              <button
+                type="button"
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition inline-flex items-center gap-1 ${
+                  activeRecPreset === 'PDKM'
+                    ? 'bg-amber-600 text-white shadow-2xs'
+                    : 'text-slate-700 hover:bg-white'
+                }`}
+                onClick={() => handleApplyRecommendationPreset('PDKM')}
+                title="Muat rekomendasi awal DSS PDKM untuk seluruh 80 kecamatan"
+                disabled={loadingRecs}
+              >
+                <Sparkles size={12} />
+                <span>Rekomendasi PDKM</span>
+              </button>
+              <button
+                type="button"
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition inline-flex items-center gap-1 ${
+                  activeRecPreset === 'PDCHT'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-slate-700 hover:bg-white'
+                }`}
+                onClick={() => handleApplyRecommendationPreset('PDCHT')}
+                title="Muat rekomendasi awal DSS PDCHT untuk seluruh 80 kecamatan"
+                disabled={loadingRecs}
+              >
+                <Sparkles size={12} />
+                <span>Rekomendasi PDCHT</span>
+              </button>
+              <button
+                type="button"
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition inline-flex items-center gap-1 ${
+                  activeRecPreset === 'AMAN'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-700 hover:bg-white'
+                }`}
+                onClick={() => handleApplyRecommendationPreset('AMAN')}
+                title="Set seluruh 80 kecamatan menjadi AMAN"
+                disabled={loadingRecs}
+              >
+                <CheckCircle2 size={12} />
+                <span>Set Semua AMAN</span>
+              </button>
+            </div>
             <button
               type="button"
               className="btn-close-compact"
@@ -901,15 +1131,21 @@ export default function OfficialMapModal({
               <span>{jsonError}</span>
             </div>
           )}
+          {tableError && (
+            <div className="map-error-banner">
+              <AlertTriangle size={16} />
+              <span>{tableError}</span>
+            </div>
+          )}
 
-          {/* 3 Primary Output Functions: Generate PDKM | Generate PDCHT | Generate JSON */}
+          {/* Primary Output Functions: Generate PDKM | Generate PDCHT | Generate AMAN | Generate JSON | Generate Tabel */}
           <div className="dual-output-action-strip">
             <div className="dual-output-btn-group flex-wrap">
               <button
                 type="button"
                 className="btn-dual-generate-map btn-peta-pdkm"
                 onClick={() => handleGenerateJpg('PDKM')}
-                disabled={Boolean(generatingJpgHazard) || generatingJson || loadingRecs}
+                disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
               >
                 {generatingJpgHazard === 'PDKM' ? (
                   <>
@@ -928,7 +1164,7 @@ export default function OfficialMapModal({
                 type="button"
                 className="btn-dual-generate-map btn-peta-pdcht"
                 onClick={() => handleGenerateJpg('PDCHT')}
-                disabled={Boolean(generatingJpgHazard) || generatingJson || loadingRecs}
+                disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
               >
                 {generatingJpgHazard === 'PDCHT' ? (
                   <>
@@ -945,9 +1181,20 @@ export default function OfficialMapModal({
 
               <button
                 type="button"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition disabled:opacity-60"
+                onClick={handleGenerateAman}
+                disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
+                title="Tetapkan seluruh 80 kecamatan berstatus AMAN tanpa membuat peta JPG"
+              >
+                <CheckCircle2 size={15} />
+                <span>Generate AMAN</span>
+              </button>
+
+              <button
+                type="button"
                 className="btn-dual-generate-json"
                 onClick={handleGenerateJson}
-                disabled={Boolean(generatingJpgHazard) || generatingJson || loadingRecs}
+                disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
               >
                 {generatingJson ? (
                   <>
@@ -961,8 +1208,85 @@ export default function OfficialMapModal({
                   </>
                 )}
               </button>
+
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-xs transition disabled:opacity-60"
+                onClick={handleGenerateTable}
+                disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
+                title="Buat tabel status peringatan dini resmi BMKG (.docx & salin ke Word)"
+              >
+                {generatingTable ? (
+                  <>
+                    <Loader2 size={14} className="spin" />
+                    <span>Memproses Tabel...</span>
+                  </>
+                ) : (
+                  <>
+                    <Table2 size={14} />
+                    <span>Generate Tabel</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
+
+          {/* Direct-Save AMAN Confirmation Banner (No JPG Map Required) */}
+          {amanDirectMode && (
+            <div className="generated-map-result-card border-emerald-300 bg-emerald-50/70">
+              <div className="result-card-header">
+                <div className="flex-align gap-2">
+                  <CheckCircle2 size={16} className="text-emerald-700 shrink-0" />
+                  <span className="result-card-title text-emerald-950">
+                    Konfirmasi Status AMAN — {periodLabel}
+                  </span>
+                </div>
+                <div className="result-download-actions">
+                  <button
+                    type="button"
+                    onClick={handleSaveGeneratedResult}
+                    disabled={savingResult}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-xs transition disabled:opacity-60"
+                  >
+                    {savingResult ? (
+                      <>
+                        <Loader2 size={13} className="spin" />
+                        <span>Menyimpan...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save size={13} />
+                        <span>Simpan Hasil</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="mx-3 my-2.5 rounded-lg border border-emerald-300 bg-emerald-100/70 px-3.5 py-2.5 text-xs text-emerald-950 flex items-center gap-2.5">
+                <ShieldCheck size={16} className="text-emerald-700 shrink-0" />
+                <span>
+                  Status AMAN (Seluruh 80 Kecamatan) — tidak memerlukan peta peringatan. Anda dapat langsung menekan <strong>Simpan Hasil</strong> untuk membekukan Peta Final.
+                </span>
+              </div>
+
+              {saveError && (
+                <div className="map-error-banner mx-3 mb-2">
+                  <AlertTriangle size={15} />
+                  <span>{saveError}</span>
+                </div>
+              )}
+
+              {savedConfirmation?.snapshot && (
+                <div className="mx-3 mb-2.5 rounded-lg border border-emerald-400 bg-white px-3 py-2 text-xs text-emerald-900 flex items-center gap-2">
+                  <CheckCircle2 size={15} className="text-emerald-700 shrink-0" />
+                  <span>
+                    <strong>{savedConfirmation.message}</strong> ({savedConfirmation.snapshot.saved_by} &bull; {savedConfirmation.snapshot.saved_at} WIB)
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* JPG Preview + Explicit Simpan Hasil Action (ONLY visible after JPG generated) */}
           {stagedJpgResult && (
@@ -1059,12 +1383,128 @@ export default function OfficialMapModal({
               type="button"
               className="btn-secondary-compact"
               onClick={onClose}
-              disabled={Boolean(generatingJpgHazard) || generatingJson || savingResult}
+              disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || savingResult}
             >
               Tutup
             </button>
           </div>
         </div>
+
+        {/* Official BMKG Bulletin Status Table Preview & Export Dialog */}
+        {tablePreviewOpen && tableResult && (
+          <div className="json-preview-overlay" onClick={() => setTablePreviewOpen(false)}>
+            <div className="json-preview-modal" style={{ maxWidth: '860px' }} onClick={(e) => e.stopPropagation()}>
+              <div className="json-preview-header">
+                <div className="flex-align gap-2">
+                  <FileText size={18} className="text-forest" />
+                  <div>
+                    <h4 className="json-preview-title">
+                      Pratinjau Tabel Buletin Resmi ({tableResult.hazard_type})
+                    </h4>
+                    <span className="json-preview-subtitle">
+                      Periode: <strong>{tableResult.period_label}</strong> ({tableResult.period_id})
+                      {' • '}Waspada: <strong>{tableResult.counts?.WASPADA || 0}</strong>
+                      {' • '}Siaga: <strong>{tableResult.counts?.SIAGA || 0}</strong>
+                      {' • '}Awas: <strong>{tableResult.counts?.AWAS || 0}</strong>
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close-compact"
+                  onClick={() => setTablePreviewOpen(false)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto bg-white" style={{ maxHeight: '62vh', fontFamily: 'Arial, sans-serif', color: '#000000' }}>
+                <p style={{ margin: '0 0 6px 0', fontWeight: 700, fontSize: '13px', color: '#000000' }}>
+                  {tableResult.heading}
+                </p>
+                <p style={{ margin: '0 0 12px 0', fontSize: '12.5px', lineHeight: 1.5, color: '#000000', textAlign: 'justify' }}>
+                  {tableResult.intro}
+                </p>
+                <p style={{ margin: '0 0 8px 0', fontWeight: 700, fontSize: '13px', textAlign: 'center', color: '#000000' }}>
+                  {tableResult.table_title}
+                </p>
+
+                <table style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid #000000', tableLayout: 'fixed', fontSize: '12px' }}>
+                  <thead>
+                    <tr>
+                      <th style={{ width: '33.33%', backgroundColor: '#FFFF00', color: '#000000', fontWeight: 700, textAlign: 'center', border: '1px solid #000000', padding: '7px 8px' }}>
+                        Waspada
+                      </th>
+                      <th style={{ width: '33.33%', backgroundColor: '#FFA500', color: '#000000', fontWeight: 700, textAlign: 'center', border: '1px solid #000000', padding: '7px 8px' }}>
+                        Siaga
+                      </th>
+                      <th style={{ width: '33.33%', backgroundColor: '#FF0000', color: '#000000', fontWeight: 700, textAlign: 'center', border: '1px solid #000000', padding: '7px 8px' }}>
+                        Awas
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      {(['WASPADA', 'SIAGA', 'AWAS']).map((lvlKey) => {
+                        const lines = tableResult.columns?.[lvlKey] || [];
+                        return (
+                          <td
+                            key={lvlKey}
+                            style={{
+                              width: '33.33%',
+                              verticalAlign: 'top',
+                              backgroundColor: '#FFFFFF',
+                              color: '#000000',
+                              border: '1px solid #000000',
+                              padding: '8px 10px',
+                              minHeight: '72px',
+                              lineHeight: 1.45,
+                            }}
+                          >
+                            {lines.length > 0 ? (
+                              lines.map((ln, idx) => (
+                                <div key={idx} style={{ marginBottom: idx < lines.length - 1 ? '4px' : 0 }}>
+                                  {ln}
+                                </div>
+                              ))
+                            ) : (
+                              <span>&nbsp;</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="json-preview-footer">
+                <div className="flex-align gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    className="btn-json-action"
+                    onClick={handleDownloadBulletinDocx}
+                    disabled={downloadingDocx}
+                  >
+                    {downloadingDocx ? <Loader2 size={13} className="spin" /> : <Download size={13} />}
+                    <span>{downloadingDocx ? 'Mengunduh...' : 'Unduh Tabel (.docx)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-json-action"
+                    onClick={handleCopyBulletinTableForWord}
+                  >
+                    {copiedTable ? <Check size={13} className="text-emerald" /> : <Copy size={13} />}
+                    <span>{copiedTable ? 'Disalin untuk Word' : 'Salin Tabel (untuk Word)'}</span>
+                  </button>
+                </div>
+                <button type="button" className="btn-secondary-compact" onClick={() => setTablePreviewOpen(false)}>
+                  Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Separate JSON Preview & Download Dialog */}
         {jsonPreviewOpen && jsonResult?.geojson && (

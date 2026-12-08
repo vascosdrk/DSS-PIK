@@ -14,6 +14,79 @@ function normalizeWarningLevel(raw) {
 
 const EMPTY_SAVED_MAP_MESSAGE = 'Belum ada peta peringatan dini yang disimpan untuk periode ini.';
 
+const SHORT_MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const FULL_MONTHS_ID = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+function escapePopupHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatPopupKabkot(rawKab) {
+  const s = String(rawKab || '').trim();
+  if (!s) return 'Provinsi Kepulauan Riau';
+  const up = s.toUpperCase();
+  if (up === 'BATAM' || up === 'KOTA BATAM') return 'Kota Batam';
+  if (up === 'TANJUNGPINANG' || up === 'TANJUNG PINANG' || up === 'KOTA TANJUNGPINANG' || up === 'KOTA TANJUNG PINANG') {
+    return 'Kota Tanjungpinang';
+  }
+  if (up === 'BINTAN' || up === 'KABUPATEN BINTAN' || up === 'KAB. BINTAN') return 'Kab. Bintan';
+  if (up === 'KARIMUN' || up === 'KABUPATEN KARIMUN' || up === 'KAB. KARIMUN') return 'Kab. Karimun';
+  if (up === 'LINGGA' || up === 'KABUPATEN LINGGA' || up === 'KAB. LINGGA') return 'Kab. Lingga';
+  if (up === 'NATUNA' || up === 'KABUPATEN NATUNA' || up === 'KAB. NATUNA') return 'Kab. Natuna';
+  if (up.includes('ANAMBAS')) return 'Kab. Kepulauan Anambas';
+  return s.replace(/^kabupaten\s+/i, 'Kab. ');
+}
+
+function formatPopupPeriodValidity(pid, fallbackLabel) {
+  const m = String(pid || '').trim().match(/^(\d{4})-(\d{1,2})-das([123])$/i);
+  if (!m) return fallbackLabel || pid || '-';
+  const year = parseInt(m[1], 10);
+  const month = parseInt(m[2], 10);
+  const das = parseInt(m[3], 10);
+  const roman = das === 1 ? 'I' : das === 2 ? 'II' : 'III';
+  const fullMonth = FULL_MONTHS_ID[month - 1] || '';
+  const shortMonth = SHORT_MONTHS_ID[month - 1] || '';
+  const lastDay = new Date(year, month, 0).getDate();
+  const rangeStr = das === 1
+    ? `1–10 ${shortMonth} ${year}`
+    : das === 2
+    ? `11–20 ${shortMonth} ${year}`
+    : `21–${lastDay} ${shortMonth} ${year}`;
+  const baseLabel = fallbackLabel || `Dasarian ${roman} ${fullMonth} ${year}`;
+  return `${baseLabel} (${rangeStr})`;
+}
+
+function formatPopupTimestampWib(rawTimestamp) {
+  const s = String(rawTimestamp || '').trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
+  if (!m) return s ? `${s} WIB` : '-';
+  const [, yyyy, mm, dd, hh, min] = m;
+  const monShort = SHORT_MONTHS_ID[parseInt(mm, 10) - 1] || mm;
+  return `${dd} ${monShort} ${yyyy}, ${hh}:${min} WIB`;
+}
+
+function getFinalPopupTheme(level) {
+  switch (level) {
+    case 'AWAS':
+      return { bg: '#fef2f2', border: '#ef4444', text: '#991b1b', dot: '#dc2626', title: 'Awas' };
+    case 'SIAGA':
+      return { bg: '#fff7ed', border: '#f97316', text: '#9a3412', dot: '#ea580c', title: 'Siaga' };
+    case 'WASPADA':
+      return { bg: '#fefce8', border: '#eab308', text: '#854d0e', dot: '#ca8a04', title: 'Waspada' };
+    case 'AMAN':
+      return { bg: '#ecfdf5', border: '#10b981', text: '#065f46', dot: '#059669', title: 'Aman' };
+    default:
+      return { bg: '#f1f5f9', border: '#94a3b8', text: '#334155', dot: '#64748b', title: 'Data Tidak Cukup' };
+  }
+}
+
 export default function MapLeaflet({
   stations = [],
   selectedStation,
@@ -246,7 +319,7 @@ export default function MapLeaflet({
     });
 
     map.fitBounds(KEPRI_BOUNDS, { padding: [20, 20] });
-    L.control.zoom({ position: 'topright' }).addTo(map);
+    L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
     const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -325,15 +398,28 @@ export default function MapLeaflet({
         const p = feature.properties || {};
         const kid = p.kecamatan_id || '';
         const kecName = p.kecamatan_name || kid || 'Kecamatan';
-        const kabName = p.kabkot || p.region_name || '';
-        const lvl = p.warning_level || 'INSUFFICIENT_DATA';
+        const kabDisplay = formatPopupKabkot(p.kabkot || p.region_name || '');
+        const lvl = String(p.warning_level || 'INSUFFICIENT_DATA').toUpperCase();
         const lvlLabel = lvl === 'INSUFFICIENT_DATA' ? 'Data Tidak Cukup' : lvl;
-        const hz = p.hazard_type || selectedSavedHazard;
-        const ver = p.version_number || 1;
-        const savedBy = p.saved_by || '-';
-        const savedAt = p.saved_at || '-';
-        const reasonHtml = p.override_reason
-          ? `<div><strong>Catatan Forecaster:</strong> ${p.override_reason}</div>`
+        const hz = String(p.hazard_type || selectedSavedHazard || 'AMAN').toUpperCase();
+        const theme = getFinalPopupTheme(lvl);
+        const heroBadgeText = hz === 'AMAN' ? 'AMAN' : `${hz} &bull; ${lvlLabel}`;
+        const validityText = formatPopupPeriodValidity(
+          p.period_id || periodId,
+          geojson?.metadata?.period_label || periodLabel
+        );
+        const updatedText = formatPopupTimestampWib(p.saved_at || savedEntry?.snapshot?.saved_at);
+
+        let keterangan = 'Tidak terdeteksi potensi bahaya iklim / kondisi normal.';
+        if (lvl === 'INSUFFICIENT_DATA') {
+          keterangan = 'Data pengamatan atau evaluasi belum mencukupi untuk penetapan status.';
+        } else if (lvl === 'WASPADA' || lvl === 'SIAGA' || lvl === 'AWAS') {
+          keterangan = hz === 'PDCHT'
+            ? `Potensi curah hujan tinggi kategori ${theme.title}.`
+            : `Potensi kekeringan meteorologis kategori ${theme.title}.`;
+        }
+        const overrideNoteHtml = p.override_reason
+          ? `<div class="final-popup-note"><strong>Catatan:</strong> ${escapePopupHtml(p.override_reason)}</div>`
           : '';
 
         if (kid) {
@@ -341,21 +427,33 @@ export default function MapLeaflet({
         }
 
         l.bindTooltip(
-          `<strong>Kec. ${kecName}</strong> (${kabName}) &bull; ${hz}: <strong>${lvlLabel}</strong>`,
+          `<strong>Kec. ${escapePopupHtml(kecName)}</strong> (${escapePopupHtml(kabDisplay)}) &bull; <strong>${hz === 'AMAN' ? 'AMAN' : `${hz}: ${lvlLabel}`}</strong>`,
           { sticky: true }
         );
         l.bindPopup(
-          `<div style="font-size:12px;line-height:1.45;color:#1e293b;">
-            <div style="font-weight:700;font-size:13px;border-bottom:1px solid #cbd5e1;padding-bottom:3px;margin-bottom:5px;">
-              Kec. ${kecName} &bull; ${kabName}
+          `<div class="final-kec-popup-card">
+            <div class="final-popup-header">
+              <div class="final-popup-kec">Kec. ${escapePopupHtml(kecName)}</div>
+              <div class="final-popup-kab">${escapePopupHtml(kabDisplay)}</div>
             </div>
-            <div><strong>Peta Final (${hz}):</strong> ${lvlLabel}</div>
-            <div><strong>Versi Tersimpan:</strong> FINAL v${ver}</div>
-            <div><strong>Forecaster:</strong> ${savedBy}</div>
-            <div><strong>Waktu Simpan:</strong> ${savedAt} WIB</div>
-            ${reasonHtml}
+            <div class="final-popup-hero" style="background:${theme.bg};border:1px solid ${theme.border};color:${theme.text};">
+              <span class="final-popup-dot" style="background:${theme.dot};"></span>
+              <span>${heroBadgeText}</span>
+            </div>
+            <div class="final-popup-meta">
+              <div class="final-popup-meta-row">
+                <span class="final-popup-meta-label">Periode Berlaku</span>
+                <span class="final-popup-meta-value">${escapePopupHtml(validityText)}</span>
+              </div>
+              <div class="final-popup-meta-row">
+                <span class="final-popup-meta-label">Keterangan</span>
+                <span class="final-popup-meta-value">${escapePopupHtml(keterangan)}</span>
+              </div>
+              ${overrideNoteHtml}
+            </div>
+            <div class="final-popup-footer">Pembaruan: ${escapePopupHtml(updatedText)}</div>
           </div>`,
-          { maxWidth: 280 }
+          { maxWidth: 300, className: 'dsspik-final-kec-popup' }
         );
         l.on('click', () => {
           if (onSelectHistoricalKecamatan && kid) {
@@ -368,7 +466,7 @@ export default function MapLeaflet({
     historicalWarningLayerRef.current = layer;
     historicalLayerByIdRef.current = layerMap;
     layer.addTo(map);
-  }, [mapViewMode, historicalData, selectedSavedHazard, onSelectHistoricalKecamatan]);
+  }, [mapViewMode, historicalData, selectedSavedHazard, onSelectHistoricalKecamatan, periodId, periodLabel]);
 
   // Bidirectional focus & temporary highlight when user clicks a kecamatan in Daftar Status Kecamatan
   useEffect(() => {
@@ -977,7 +1075,7 @@ export default function MapLeaflet({
           </label>
         </div>
 
-        {/* Peta Final: Dynamic PDKM / PDCHT selector strictly based on saved FINAL availability */}
+        {/* Peta Final: Dynamic PDKM / PDCHT / AMAN selector strictly based on saved FINAL availability */}
         {mapViewMode === 'warning_map' && !historicalLoading && availableSavedHazards.length > 0 && (
           <div className="bg-white/95 backdrop-blur-xs p-1 rounded-lg border border-slate-300 shadow-md flex items-center space-x-1">
             {availableSavedHazards.includes('PDKM') && (
@@ -1004,6 +1102,19 @@ export default function MapLeaflet({
                 }`}
               >
                 PDCHT
+              </button>
+            )}
+            {availableSavedHazards.includes('AMAN') && (
+              <button
+                type="button"
+                onClick={() => setSelectedSavedHazard('AMAN')}
+                className={`px-2.5 py-1 rounded text-xs font-bold transition ${
+                  selectedSavedHazard === 'AMAN'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                AMAN
               </button>
             )}
           </div>
@@ -1060,12 +1171,10 @@ export default function MapLeaflet({
         <div className="absolute bottom-3 left-3 right-3 z-[450] pointer-events-none flex flex-wrap items-end justify-between gap-2">
           <div className="bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg shadow-md px-3 py-1.5 text-[11px] text-slate-700 pointer-events-auto">
             <strong className="text-slate-900">
-              Peta Final {activeSavedMeta.hazard_type} (v{activeSavedMeta.version_number})
+              Peta Final {activeSavedMeta.hazard_type}
             </strong>
             <span className="mx-1.5 text-slate-400">&bull;</span>
-            <span>{activeSavedMeta.saved_by}</span>
-            <span className="mx-1.5 text-slate-400">&bull;</span>
-            <span className="font-mono">{activeSavedMeta.saved_at} WIB</span>
+            <span className="font-mono">{formatPopupTimestampWib(activeSavedMeta.saved_at)}</span>
           </div>
 
           <div className="bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg shadow-md px-2.5 py-1.5 flex items-center gap-2.5 text-[10px] font-semibold text-slate-700 pointer-events-auto">

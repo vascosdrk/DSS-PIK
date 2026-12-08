@@ -1220,22 +1220,6 @@ def get_station_detail(
         except Exception:
             pass
 
-    def _coerce_level_int(val: Any) -> int:
-        if isinstance(val, bool) or val is None:
-            return 0
-        if isinstance(val, int):
-            return val
-        s = str(val).strip().upper()
-        if s.isdigit():
-            return int(s)
-        if "AWAS" in s:
-            return 3
-        if "SIAGA" in s:
-            return 2
-        if "WASPADA" in s:
-            return 1
-        return 0
-
     return StationDetailResponse(
         station_id=stn_item["station_id"],
         station_name=stn_item["station_name"],
@@ -1257,10 +1241,10 @@ def get_station_detail(
         hazard_type=stn_item["hazard_type"],
         warning_level=stn_item["warning_level"],
         pdkm_status=stn_item.get("pdkm_status", "NORMAL"),
-        pdkm_level=_coerce_level_int(stn_item.get("pdkm_level", 0)),
+        pdkm_level=stn_item.get("pdkm_level", 0),
         pdkm_reasons=stn_item.get("pdkm_reasons"),
         pdcht_status=stn_item.get("pdcht_status", "NORMAL"),
-        pdcht_level=_coerce_level_int(stn_item.get("pdcht_level", 0)),
+        pdcht_level=stn_item.get("pdcht_level", 0),
         pdcht_reasons=stn_item.get("pdcht_reasons"),
         pdcht_resolution_mode=stn_item.get("pdcht_resolution_mode", snap.get("pdcht_resolution_mode", "DASARIAN")),
         trigger_reason=trigger_reason,
@@ -4113,9 +4097,21 @@ class GeneratorJsonRequest(BaseModel):
 
 
 class GeneratorSaveRequest(BaseModel):
-    generation_id: str
+    generation_id: Optional[str] = None
+    hazard_type: Optional[str] = None  # 'PDKM' | 'PDCHT' | 'AMAN'
+    period_id: Optional[str] = None
+    period_title: Optional[str] = None
+    kecamatan_decisions: Optional[Dict[str, Any]] = None
     final_narrative: Optional[str] = None
     change_notes: Optional[str] = None
+
+
+class GeneratorTableRequest(BaseModel):
+    period_id: str
+    hazard_type: str  # 'PDKM' | 'PDCHT' | 'AMAN'
+    period_title: Optional[str] = None
+    kecamatan_decisions: Dict[str, Any] = Field(default_factory=dict)
+    response_format: str = "docx"  # 'docx' | 'json'
 
 
 def _require_authenticated_forecaster(current_user: Optional[Dict[str, Any]]) -> str:
@@ -4219,7 +4215,7 @@ def generate_json_only_endpoint(
 @app.post(
     "/api/v1/generator-output/save",
     tags=["Generator Output"],
-    summary="Explicitly save a reviewed generated JPG & snapshot (generation_id) as FINAL version without recalculating DSS-PIK",
+    summary="Explicitly save a reviewed generated JPG & snapshot (generation_id) or direct AMAN status as FINAL version",
 )
 def save_generated_output_endpoint(
     payload: GeneratorSaveRequest,
@@ -4233,6 +4229,9 @@ def save_generated_output_endpoint(
             final_narrative=payload.final_narrative,
             change_notes=payload.change_notes,
             saved_by=saved_by,
+            hazard_type=payload.hazard_type,
+            period_id=payload.period_id,
+            period_title=payload.period_title,
         )
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
@@ -4242,6 +4241,52 @@ def save_generated_output_endpoint(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Gagal menyimpan hasil peringatan dini: {e}",
+        )
+
+
+@app.post(
+    "/api/v1/generator-output/generate-table",
+    tags=["Generator Output"],
+    summary="Generate official 3-column BMKG bulletin warning status table (.docx download or JSON/HTML preview)",
+)
+def generate_bulletin_table_endpoint(
+    payload: GeneratorTableRequest,
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    _require_authenticated_forecaster(current_user)
+    from fastapi.responses import Response
+    from backend.bulletin_table_service import (
+        build_bulletin_table_data,
+        generate_bulletin_table_docx,
+    )
+    try:
+        fmt = str(payload.response_format or "docx").strip().lower()
+        if fmt == "json":
+            return build_bulletin_table_data(
+                period_id=payload.period_id,
+                hazard_type=payload.hazard_type,
+                period_title=payload.period_title,
+                kecamatan_decisions=payload.kecamatan_decisions,
+            )
+        docx_bytes, filename, _ = generate_bulletin_table_docx(
+            period_id=payload.period_id,
+            hazard_type=payload.hazard_type,
+            period_title=payload.period_title,
+            kecamatan_decisions=payload.kecamatan_decisions,
+        )
+        return Response(
+            content=docx_bytes,
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+            },
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal menghasilkan tabel status buletin: {e}",
         )
 
 

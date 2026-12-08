@@ -372,7 +372,7 @@ def test_bintan_xlsm_manual_completeness_14_of_14_and_zero_false_unmapped():
 
 
 # ==============================================================================
-# TASK 4 (FOLLOW-UP) — COLLAPSIBLE SIDEBAR, HEADER TOGGLE & LEAFLET RESIZEOBSERVER
+# TASK 3–7 — FLOATING LOGO NAV POPOVER, GENERATOR AMAN/TABEL, LABELS, ZOOM & POPUP
 # ==============================================================================
 def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
     sidebar_path = ROOT / "frontend" / "src" / "components" / "Sidebar.jsx"
@@ -382,20 +382,62 @@ def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
     assert "'dashboard'" in sidebar_src and "Peringatan Dini" in sidebar_src
     assert "'data'" in sidebar_src and "Data Center" in sidebar_src
     assert "'kamus'" in sidebar_src and "Kamus" in sidebar_src
+    assert "nav-floating-popover" in sidebar_src
+    assert "btn-sidebar-collapse" not in sidebar_src
+    assert "Escape" in sidebar_src
 
     header_src = (ROOT / "frontend" / "src" / "components" / "Header.jsx").read_text(encoding="utf-8")
     assert "onToggleSidebar" in header_src
-    assert "btn-sidebar-toggle" in header_src
+    assert "header-brand-trigger" in header_src
+    assert "ChevronDown" in header_src
+    assert "btn-sidebar-toggle" not in header_src
     assert "header-nav-tabs" not in header_src
     # Live BMKG clock preserved untouched
     assert "API_ENDPOINTS.SYSTEM_TIME" in header_src
 
     app_src = (ROOT / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
     assert "import Sidebar from './components/Sidebar'" in app_src
-    assert "dss_pik_sidebar_open" in app_src
+    assert "dss_pik_sidebar_open" not in app_src
     assert "<Sidebar" in app_src
 
     map_src = (ROOT / "frontend" / "src" / "components" / "MapLeaflet.jsx").read_text(encoding="utf-8")
     assert "ResizeObserver" in map_src
     assert "invalidateSize" in map_src
+
+
+def test_ui_ux_generator_aman_table_labels_zoom_responsive_and_popup_contracts():
+    modal_src = (ROOT / "frontend" / "src" / "components" / "OfficialMapModal.jsx").read_text(encoding="utf-8")
+    assert "Generate AMAN" in modal_src
+    assert "Generate Tabel" in modal_src
+    assert "Rekomendasi PDKM" in modal_src
+    assert "Rekomendasi PDCHT" in modal_src
+    assert "Set Semua AMAN" in modal_src
+    assert "Reset Rekomendasi DSS" not in modal_src
+    assert "Unduh Tabel (.docx)" in modal_src
+    assert "Salin Tabel (untuk Word)" in modal_src
+    assert "GENERATOR_OUTPUT_GENERATE_TABLE" in modal_src
+
+    panel_src = (ROOT / "frontend" / "src" / "components" / "SavedKecamatanStatusPanel.jsx").read_text(encoding="utf-8")
+    assert "FINAL v{savedSnapshot.version_number}" not in panel_src
+    assert "({allKecamatan.length} Kec.)" not in panel_src
+
+    filter_src = (ROOT / "frontend" / "src" / "components" / "FilterBar.jsx").read_text(encoding="utf-8")
+    assert "Menampilkan <strong>{filteredCount}</strong> dari <strong>{totalCount}</strong> stasiun" not in filter_src
+
+    map_src = (ROOT / "frontend" / "src" / "components" / "MapLeaflet.jsx").read_text(encoding="utf-8")
+    assert "L.control.zoom({ position: 'bottomleft' })" in map_src
+    assert "final-kec-popup-card" in map_src
+    assert "Periode Berlaku" in map_src
+    assert "Keterangan" in map_src
+    assert "Pembaruan:" in map_src
+    assert "<strong>Forecaster:</strong>" not in map_src
+    assert "<strong>Versi Tersimpan:</strong>" not in map_src
+
+    css_src = (ROOT / "frontend" / "src" / "cobalt-theme.css").read_text(encoding="utf-8")
+    assert ".nav-floating-popover" in css_src
+    assert "z-index: 2000" in css_src
+    assert "minmax(0, 1fr) minmax(260px, 310px)" in css_src
+    assert "repeat(auto-fit, minmax(160px, 1fr))" in css_src
+    assert "overflow-x: clip" in css_src
+    assert ".leaflet-bottom.leaflet-left .leaflet-control-zoom" in css_src
 

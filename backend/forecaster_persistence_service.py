@@ -87,7 +87,7 @@ def ensure_forecaster_archive_table() -> None:
         archive_uid                     VARCHAR(64)     NULL,
         period_id                       VARCHAR(30)     NOT NULL,
         period_label                    VARCHAR(120)    NULL,
-        hazard_type                     ENUM('PDKM', 'PDCHT') NOT NULL,
+        hazard_type                     ENUM('PDKM', 'PDCHT', 'AMAN') NOT NULL,
         pdcht_resolution_mode           VARCHAR(20)     NOT NULL DEFAULT 'DASARIAN',
         version_number                  INT UNSIGNED    NOT NULL DEFAULT 1,
         snapshot_status                 ENUM('DRAFT', 'FINAL') NOT NULL DEFAULT 'FINAL',
@@ -135,6 +135,26 @@ def ensure_forecaster_archive_table() -> None:
             cur.execute(create_sql)
             cur.execute(alter_sql)
             try:
+                cur.execute(
+                    """
+                    SELECT COLUMN_TYPE
+                    FROM information_schema.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE()
+                      AND TABLE_NAME = 'cews_forecaster_warning_snapshots'
+                      AND COLUMN_NAME = 'hazard_type'
+                    LIMIT 1
+                    """
+                )
+                col_meta = cur.fetchone()
+                col_type = str((col_meta or {}).get("COLUMN_TYPE") or "").upper()
+                if "AMAN" not in col_type:
+                    cur.execute(
+                        "ALTER TABLE cews_forecaster_warning_snapshots "
+                        "MODIFY COLUMN hazard_type ENUM('PDKM', 'PDCHT', 'AMAN') NOT NULL"
+                    )
+            except Exception:
+                pass
+            try:
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_fc_snap_saved_at ON cews_forecaster_warning_snapshots (saved_at)")
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_fc_snap_archive_uid ON cews_forecaster_warning_snapshots (archive_uid)")
             except Exception:
@@ -143,10 +163,12 @@ def ensure_forecaster_archive_table() -> None:
     _TABLE_READY = True
 
 
-def _normalize_hazard(hazard_type: str) -> str:
+def _normalize_hazard(hazard_type: str, allow_aman: bool = True) -> str:
     h = str(hazard_type or "").strip().upper()
-    if h not in ("PDKM", "PDCHT"):
-        raise ValueError(f"Jenis peringatan '{hazard_type}' tidak valid. Gunakan 'PDKM' atau 'PDCHT'.")
+    allowed = ("PDKM", "PDCHT", "AMAN") if allow_aman else ("PDKM", "PDCHT")
+    if h not in allowed:
+        opts = "'PDKM', 'PDCHT', atau 'AMAN'" if allow_aman else "'PDKM' atau 'PDCHT'"
+        raise ValueError(f"Jenis peringatan '{hazard_type}' tidak valid. Gunakan {opts}.")
     return h
 
 
@@ -423,7 +445,7 @@ def generate_staged_jpg_output(
     pid = str(period_id or "").strip()
     if not pid:
         raise ValueError("period_id wajib diisi.")
-    hz = _normalize_hazard(hazard_type)
+    hz = _normalize_hazard(hazard_type, allow_aman=False)
     operator = str(saved_by or "forecaster").strip() or "forecaster"
 
     resolved_pid, default_label, obs_cutoff, dss_initial_map, final_kec_decisions, interventions_diff = (
@@ -552,7 +574,7 @@ def generate_webgis_json_output(
     has_manual_override = bool(kecamatan_decisions and len(kecamatan_decisions) > 0)
 
     # Check whether a matching FINAL forecaster snapshot already exists (never recalculate FINAL!)
-    config_matches_final = (hz == "PDKM") or (hz == "PDCHT" and eff_pdcht_mode == "DASARIAN")
+    config_matches_final = (hz in ("PDKM", "AMAN")) or (hz == "PDCHT" and eff_pdcht_mode == "DASARIAN")
     if config_matches_final and not has_manual_override:
         with get_db() as conn:
             with conn.cursor() as cur:
@@ -609,15 +631,34 @@ def generate_webgis_json_output(
                 "message": f"JSON WebGIS {hz} (Hasil FINAL Tersimpan v{ver}, 80 kecamatan) berhasil dibuat.",
             }
 
-    resolved_pid, default_label, obs_cutoff, _, final_kec_decisions, _ = (
-        _normalize_80_kecamatan_decisions(
-            pid,
-            hz,
-            kecamatan_decisions=kecamatan_decisions,
-            pdcht_resolution=eff_pdcht_mode or "DASARIAN",
+    if hz == "AMAN":
+        resolved_pid = pid
+        resolved_label = str(period_title or pid).strip()
+        obs_cutoff = None
+        if not KECAMATAN_GEOJSON_PATH.exists():
+            raise FileNotFoundError(f"Official Kecamatan GeoJSON not found at: {KECAMATAN_GEOJSON_PATH}")
+        raw_geo = json.loads(KECAMATAN_GEOJSON_PATH.read_text(encoding="utf-8"))
+        final_kec_decisions = {}
+        for feat in raw_geo.get("features", []):
+            props = feat.get("properties") or {}
+            kid = str(props.get("kecamatan_id") or f"{props.get('KABKOT','')}_{props.get('KECAMATAN','')}".replace(" ", "_")).upper()
+            if kid:
+                final_kec_decisions[kid] = {
+                    "warning_type": None,
+                    "classification": "AMAN",
+                    "level": "AMAN",
+                    "override_reason": "",
+                }
+    else:
+        resolved_pid, default_label, obs_cutoff, _, final_kec_decisions, _ = (
+            _normalize_80_kecamatan_decisions(
+                pid,
+                hz,
+                kecamatan_decisions=kecamatan_decisions,
+                pdcht_resolution=eff_pdcht_mode or "DASARIAN",
+            )
         )
-    )
-    resolved_label = str(period_title or default_label).strip()
+        resolved_label = str(period_title or default_label).strip()
 
     geojson = build_webgis_kecamatan_geojson(
         period_id=resolved_pid,
@@ -660,19 +701,194 @@ def generate_webgis_json_output(
 # ==============================================================================
 # 3. SIMPAN HASIL (EXPLICIT SAVE OF APPROVED `generation_id` — NO RECALCULATION)
 # ==============================================================================
-def save_generated_output(
-    generation_id: str,
+def _save_direct_aman_output(
+    period_id: str,
+    period_title: Optional[str] = None,
     final_narrative: Optional[str] = None,
     change_notes: Optional[str] = None,
     saved_by: str = "forecaster",
 ) -> Dict[str, Any]:
     """
+    Directly persists a FINAL AMAN snapshot (all 80 official kecamatans set to AMAN,
+    no JPG map file required: jpg_filename=None, jpg_file_path=None).
+    """
+    ensure_forecaster_archive_table()
+
+    pid = str(period_id or "").strip()
+    if not pid:
+        raise ValueError("period_id wajib diisi untuk menyimpan status AMAN.")
+    operator = str(saved_by or "").strip()
+    if not operator:
+        raise ValueError("Identitas forecaster (saved_by) wajib diisi.")
+
+    if not KECAMATAN_GEOJSON_PATH.exists():
+        raise FileNotFoundError(f"Official Kecamatan GeoJSON not found at: {KECAMATAN_GEOJSON_PATH}")
+
+    raw_geo = json.loads(KECAMATAN_GEOJSON_PATH.read_text(encoding="utf-8"))
+    final_kec_decisions: Dict[str, Dict[str, Any]] = {}
+    for feat in raw_geo.get("features", []):
+        props = feat.get("properties") or {}
+        kid = str(
+            props.get("kecamatan_id")
+            or f"{props.get('KABKOT','')}_{props.get('KECAMATAN','')}".replace(" ", "_")
+        ).strip().upper()
+        if not kid:
+            continue
+        final_kec_decisions[kid] = {
+            "warning_type": None,
+            "classification": "AMAN",
+            "level": "AMAN",
+            "override_reason": "",
+        }
+
+    resolved_label = str(period_title or pid).strip()
+    level_counts = {
+        "AWAS": 0,
+        "SIAGA": 0,
+        "WASPADA": 0,
+        "AMAN": len(final_kec_decisions),
+        "INSUFFICIENT_DATA": 0,
+    }
+    eff_narrative = (
+        (final_narrative or "").strip()
+        or f"Seluruh {len(final_kec_decisions)} kecamatan di Provinsi Kepulauan Riau berstatus AMAN untuk periode {resolved_label}."
+    )
+    eff_notes = (change_notes or "").strip()
+
+    conn = get_raw_connection()
+    conn.autocommit(False)
+    conn.begin()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT COALESCE(MAX(version_number), 0) AS max_ver
+                FROM cews_forecaster_warning_snapshots
+                WHERE period_id = %s AND hazard_type = 'AMAN'
+                FOR UPDATE
+                """,
+                (pid,),
+            )
+            max_ver = int(cur.fetchone()["max_ver"] or 0)
+            next_ver = max_ver + 1
+
+            safe_pid = _sanitize_path_segment(pid)
+            now_dt = datetime.now(WIB)
+            now_wib = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+            archive_uid = f"OUT-{safe_pid}-AMAN-v{next_ver}-{now_dt.strftime('%Y%m%d%H%M%S')}"
+
+            interventions_payload = {
+                "generation_id": None,
+                "mode": "DIRECT_AMAN",
+                "kecamatan_decisions": final_kec_decisions,
+                "diff": [],
+                "interventions_count": 0,
+            }
+            final_rec_payload = {
+                "hazard_type": "AMAN",
+                "pdcht_resolution_mode": "DASARIAN",
+                "total_kecamatan": len(final_kec_decisions),
+                "kecamatan_level_counts": level_counts,
+                "geometry_version": GEOMETRY_VERSION,
+                "generation_id": None,
+                "jpg_required": False,
+            }
+
+            cur.execute(
+                """
+                UPDATE cews_forecaster_warning_snapshots
+                SET is_active_version = 0
+                WHERE period_id = %s AND hazard_type = 'AMAN' AND is_active_version = 1
+                """,
+                (pid,),
+            )
+
+            cur.execute(
+                """
+                INSERT INTO cews_forecaster_warning_snapshots (
+                    archive_uid, period_id, period_label, hazard_type, pdcht_resolution_mode,
+                    version_number, snapshot_status, is_active_version,
+                    station_statuses_json, forecaster_interventions_json,
+                    dss_initial_recommendation_json, final_recommendation_json,
+                    final_narrative, change_notes,
+                    jpg_filename, jpg_file_path, json_filename, json_file_path,
+                    forecast_issue_date, evaluation_rule_version, geometry_version,
+                    source_snapshot_id, saved_by, saved_at
+                ) VALUES (
+                    %s, %s, %s, 'AMAN', 'DASARIAN',
+                    %s, 'FINAL', 1,
+                    %s, %s,
+                    %s, %s,
+                    %s, %s,
+                    NULL, NULL, NULL, NULL,
+                    NULL, %s, %s,
+                    NULL, %s, %s
+                )
+                """,
+                (
+                    archive_uid,
+                    pid,
+                    resolved_label,
+                    next_ver,
+                    json.dumps([], ensure_ascii=False),
+                    json.dumps(interventions_payload, ensure_ascii=False, default=str),
+                    json.dumps({}, ensure_ascii=False),
+                    json.dumps(final_rec_payload, ensure_ascii=False, default=str),
+                    eff_narrative,
+                    eff_notes or f"Disimpan langsung sebagai status AMAN (80 kecamatan) v{next_ver} oleh {operator}.",
+                    EVALUATION_RULE_VERSION,
+                    GEOMETRY_VERSION,
+                    operator,
+                    now_wib,
+                ),
+            )
+            new_id = cur.lastrowid
+            cur.execute("SELECT * FROM cews_forecaster_warning_snapshots WHERE id = %s", (new_id,))
+            saved_row = cur.fetchone()
+        conn.commit()
+        formatted = _format_row(saved_row)
+        return {
+            "success": True,
+            "status": "SUCCESS",
+            "message": f"Status AMAN (80 kecamatan) versi v{next_ver} berhasil disimpan sebagai hasil final untuk periode {resolved_label}.",
+            "snapshot": formatted,
+        }
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def save_generated_output(
+    generation_id: Optional[str] = None,
+    final_narrative: Optional[str] = None,
+    change_notes: Optional[str] = None,
+    saved_by: str = "forecaster",
+    hazard_type: Optional[str] = None,
+    period_id: Optional[str] = None,
+    period_title: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
     Explicitly persists a previously generated & reviewed `generation_id` snapshot + JPG
+    OR a direct AMAN confirmation (`hazard_type='AMAN'`, `generation_id=None`)
     as a FINAL versioned forecaster warning result in `cews_forecaster_warning_snapshots`.
     - Strictly uses the frozen staging snapshot & JPG (NEVER recalculates DSS-PIK).
     - Never overwrites prior versions: increments version_number (v1, v2, ...) and sets latest active.
     - Copies JPG from temporary staging into persistent archive directory (NO base64 in DB).
     """
+    if hazard_type and str(hazard_type).strip().upper() == "AMAN" and not generation_id:
+        return _save_direct_aman_output(
+            period_id=period_id or "",
+            period_title=period_title,
+            final_narrative=final_narrative,
+            change_notes=change_notes,
+            saved_by=saved_by,
+        )
+
+    if not generation_id:
+        raise ValueError("generation_id wajib diisi untuk penyimpanan PDKM/PDCHT (atau gunakan hazard_type='AMAN').")
+
     ensure_forecaster_archive_table()
     ensure_archive_root()
 
@@ -972,12 +1188,12 @@ def get_historical_warning_maps_for_period(
     latest_hazard: Optional[str] = None
     for r in rows:
         hz = str(r["hazard_type"]).upper()
-        if hz in ("PDKM", "PDCHT") and hz not in latest_by_hazard:
+        if hz in ("PDKM", "PDCHT", "AMAN") and hz not in latest_by_hazard:
             latest_by_hazard[hz] = r
             if latest_hazard is None:
                 latest_hazard = hz
 
-    available_hazards = [hz for hz in ("PDKM", "PDCHT") if hz in latest_by_hazard]
+    available_hazards = [hz for hz in ("PDKM", "PDCHT", "AMAN") if hz in latest_by_hazard]
     maps_payload: Dict[str, Any] = {}
     for hz in available_hazards:
         r = latest_by_hazard[hz]
@@ -1308,6 +1524,11 @@ def resolve_archive_artifact_path(archive_id: int, artifact_type: str) -> Tuple[
         fname = row.get("json_filename") or f"archive_{archive_id}.json"
         media_type = "application/json"
 
+    if not rel:
+        raise FileNotFoundError(
+            f"Arsip ini tidak memiliki file {atype.upper()} (misalnya status AMAN tidak memerlukan peta JPG)."
+        )
+
     resolved = _safe_resolve_under_archive(rel)
     if not resolved or not resolved.is_file():
         raise FileNotFoundError(f"File arsip {atype.upper()} tidak ditemukan pada penyimpanan persisten.")
@@ -1333,11 +1554,15 @@ def build_webgis_kecamatan_geojson(
 
     hz = _normalize_hazard(hazard_type)
     eff_mode = normalize_pdcht_resolution_mode(pdcht_resolution) if hz == "PDCHT" else "DASARIAN"
-    kec_bundle = compute_kecamatan_recommendations(
-        period_id=period_id,
-        pdcht_resolution=eff_mode,
-    )
-    resolved_pid = kec_bundle["period_id"]
+    if hz == "AMAN":
+        resolved_pid = str(period_id or "").strip() or str(get_active_period().get("period_id") or "")
+        kec_bundle = {"period_id": resolved_pid, "kecamatan": []}
+    else:
+        kec_bundle = compute_kecamatan_recommendations(
+            period_id=period_id,
+            pdcht_resolution=eff_mode,
+        )
+        resolved_pid = kec_bundle["period_id"]
 
     fc_final_map: Dict[str, str] = {}
     decision_source = decision_source_label or "DSS_RECOMMENDATION"
@@ -1377,6 +1602,8 @@ def build_webgis_kecamatan_geojson(
 
         if kid in fc_final_map:
             level = fc_final_map[kid]
+        elif hz == "AMAN":
+            level = "AMAN"
         elif k_rec:
             hz_key = "pdcht" if hz == "PDCHT" else "pdkm"
             level = str(k_rec.get(hz_key, {}).get("recommended_level") or "INSUFFICIENT_DATA").upper()

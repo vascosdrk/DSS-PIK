@@ -354,6 +354,7 @@ export const API_ENDPOINTS = {
   GENERATOR_OUTPUT_STAGING_JPG: (generationId) =>
     `${API_BASE_URL}/api/v1/generator-output/staging/${encodeURIComponent(generationId)}/jpg`,
   GENERATOR_OUTPUT_GENERATE_JSON: `${API_BASE_URL}/api/v1/generator-output/generate-json`,
+  GENERATOR_OUTPUT_GENERATE_TABLE: `${API_BASE_URL}/api/v1/generator-output/generate-table`,
   GENERATOR_OUTPUT_SAVE: `${API_BASE_URL}/api/v1/generator-output/save`,
   GENERATOR_OUTPUT_HISTORICAL_MAP: (periodId) =>
     `${API_BASE_URL}/api/v1/generator-output/historical-map/${encodeURIComponent(periodId)}`,

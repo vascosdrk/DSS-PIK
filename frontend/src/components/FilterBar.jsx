@@ -115,12 +115,8 @@ export default function FilterBar({
         </div>
       </div>
 
-      <div className="filter-meta-group">
-        <div className="filter-counter">
-          Menampilkan <strong>{filteredCount}</strong> dari <strong>{totalCount}</strong> stasiun
-        </div>
-
-        {isFiltered && (
+      {isFiltered && (
+        <div className="filter-meta-group">
           <button
             className="btn-reset-filter"
             onClick={onResetFilters}
@@ -129,8 +125,8 @@ export default function FilterBar({
             <RotateCcw size={13} />
             <span>Reset</span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

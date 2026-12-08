@@ -139,8 +139,16 @@ export default function SavedKecamatanStatusPanel({
           <h3 className="priority-title">Daftar Status Kecamatan</h3>
         </div>
         {savedSnapshot ? (
-          <span className="priority-count-badge">
-            {savedSnapshot.hazard_type} &bull; FINAL v{savedSnapshot.version_number} ({allKecamatan.length} Kec.)
+          <span
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide border ${
+              savedSnapshot.hazard_type === 'PDCHT'
+                ? 'bg-blue-100 text-blue-800 border-blue-300'
+                : savedSnapshot.hazard_type === 'AMAN'
+                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                : 'bg-amber-100 text-amber-800 border-amber-300'
+            }`}
+          >
+            {savedSnapshot.hazard_type}
           </span>
         ) : (
           <span className="priority-count-badge">
@@ -205,6 +213,8 @@ export default function SavedKecamatanStatusPanel({
                       selectedHazard === hz
                         ? hz === 'PDCHT'
                           ? 'bg-blue-600 text-white'
+                          : hz === 'AMAN'
+                          ? 'bg-emerald-600 text-white'
                           : 'bg-amber-600 text-white'
                         : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'
                     }`}

@@ -49,21 +49,8 @@ export default function App() {
   // Navigation Tab: 'dashboard' | 'data' | 'kamus'
   const [activeTab, setActiveTab] = useState('dashboard');
 
-  // Collapsible Left Navigation Sidebar (persisted in localStorage, closed by default on <1024px)
-  const [sidebarOpen, setSidebarOpen] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    if (window.innerWidth < 1024) return false;
-    const saved = localStorage.getItem('dss_pik_sidebar_open');
-    return saved === 'true';
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('dss_pik_sidebar_open', String(sidebarOpen));
-    } catch {
-      // Ignore storage quota / private mode restrictions
-    }
-  }, [sidebarOpen]);
+  // Floating Logo-Triggered Navigation Popover (always starts closed cleanly on load)
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // View Mode: 'map' | 'hth'
   const [currentView, setCurrentView] = useState('map');
@@ -154,7 +141,9 @@ export default function App() {
 
       if (applySmartDefault) {
         if (data.has_saved_maps && latestHz) {
-          setActiveHazardTab(latestHz);
+          if (latestHz === 'PDKM' || latestHz === 'PDCHT') {
+            setActiveHazardTab(latestHz);
+          }
           setSelectedSavedHazard(latestHz);
           setMapViewMode('warning_map');
         } else {
