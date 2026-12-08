@@ -2135,11 +2135,12 @@ def parse_arg_bmkgsoft_10min(
 ) -> Dict[str, Any]:
     """
     Parses a BMKGSoft 10-minute ARG export (`access_data_*.xlsx`) and aggregates
-    cumulative `rr` readings to daily rainfall synchronized with the 52 manual
-    stations' occurrence-date convention (07.00 WIB D -> 07.00 WIB D+1):
-      - `observation_date = (ts_utc - 1 minute).date()`
-      - Initial boundary carryover exclusion when earliest timestamp is 00:00:00 UTC
-        and the shifted prior date has <= 1 reading
+    cumulative `rr` readings to daily rainfall aligned to the `00:00 UTC`
+    (`07:00 WIB`) closing reading/transmission date:
+      - `observation_date = (ts_utc - 1 minute + 1 day).date()`
+      - Initial `00:00:00 UTC` row is KEPT as the closing reading for that date
+      - Incomplete trailing next-day tail (`observation_date > ts_utc.max().date()`)
+        is excluded so partial next-day accumulations before closing `00:00 UTC` are not ingested
       - Missing/blank/`rr_flag == 9` ticks are ignored (NEVER zero-filled); full-day
         missing yields `rainfall_mm = None`, `obs_status = "MISSING"`, `original_symbol = "ARG_NO_DATA"`
       - Non-canonical ARG IDs (e.g., STG1016 / ARG Lingga) are skipped safely with
@@ -2241,17 +2242,19 @@ def parse_arg_bmkgsoft_10min(
 
         df["rr_num"] = pd.to_numeric(df["raw_rr"], errors="coerce")
         df["flag_num"] = pd.to_numeric(df["raw_flag"], errors="coerce")
-        df["obs_date"] = (df["ts_utc"] - pd.Timedelta(minutes=1)).dt.date
+        # 00:00 UTC (07:00 WIB) sending/reading date rule:
+        # (D-1 00:01 UTC .. D 00:00 UTC] -> observation_date = D
+        df["obs_date"] = (df["ts_utc"] - pd.Timedelta(minutes=1) + pd.Timedelta(days=1)).dt.date
 
-        # Initial boundary carryover exclusion:
-        # If earliest timestamp is exactly 00:00:00 UTC and its shifted prior date has <= 1 row,
-        # exclude that partial carryover date so incomplete prior-day totals are not ingested.
-        first_ts = df["ts_utc"].min()
-        if first_ts.hour == 0 and first_ts.minute == 0 and first_ts.second == 0:
-            carryover_date = (first_ts - pd.Timedelta(minutes=1)).date()
-            if carryover_date < first_ts.date() and int((df["obs_date"] == carryover_date).sum()) <= 1:
-                df = df[df["obs_date"] != carryover_date]
-                excluded_carryover_dates.append(carryover_date.isoformat())
+        # Exclude incomplete trailing next-day tail whose closing 00:00 UTC reading is not in file:
+        # e.g., file ending 2026-11-30 23:50+00 -> max_ts_date = 2026-11-30 -> drop 2026-12-01.
+        # If file explicitly includes 2026-12-01 00:00+00 -> max_ts_date = 2026-12-01 -> keep 2026-12-01.
+        max_ts_date = df["ts_utc"].max().date()
+        trailing_mask = df["obs_date"] > max_ts_date
+        if bool(trailing_mask.any()):
+            trailing_dates = sorted({d.isoformat() for d in df.loc[trailing_mask, "obs_date"].tolist()})
+            excluded_carryover_dates.extend(trailing_dates)
+            df = df[~trailing_mask]
 
         recognized_stations[mapped_sid] = stn_info
 
@@ -2731,11 +2734,15 @@ def preview_batch_session(
     regency_breakdown: List[Dict[str, Any]] = []
     completeness_warnings: List[str] = []
 
+    is_arg_group = bool(reg_cfg.get("is_arg_group", False))
     for master_reg_name in target_master_regs:
         m_low = master_reg_name.strip().lower()
+        # For manual regencies (regency_code != "ARG"), exclude canonical ARG_STATION_IDS from
+        # the expected manual completeness denominator so Kab. Bintan reports 14/14 (not 14/16).
         expected_stns = [
             s for s in regency_stations
             if (s.get("kabupaten") or "").strip().lower() == m_low
+            and (is_arg_group or (s.get("station_id") or "").strip().upper() not in ARG_STATION_IDS)
         ]
         reg_entries = [
             e for e in enriched

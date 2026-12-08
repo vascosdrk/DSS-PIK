@@ -265,7 +265,21 @@ export default function MapLeaflet({
     markersLayerRef.current = markersLayer;
     mapInstanceRef.current = map;
 
+    // Automatically re-measure Leaflet canvas whenever container resizes (e.g., sidebar open/close)
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined' && mapContainerRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.invalidateSize({ animate: false });
+        }
+      });
+      resizeObserver.observe(mapContainerRef.current);
+    }
+
     return () => {
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
       map.remove();
       mapInstanceRef.current = null;
     };

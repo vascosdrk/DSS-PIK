@@ -339,10 +339,10 @@ def test_task06_unified_bintan_tanjungpinang_all_10_scenarios():
         assert any("Pos Fiktif Unknown" in u["source_name"] for u in unmapped)
         assert any("tidak dikenal" in w.lower() for w in prev["completeness_warnings"])
 
-        # Breakdown preserves separate administrative identities
+        # Breakdown preserves separate administrative identities (manual completeness excludes 2 Bintan ARG stations -> 14)
         bd = {b["kabupaten"]: b for b in prev["regency_breakdown"]}
         assert bd["Kab. Bintan"]["recognized_stations_count"] == 2
-        assert bd["Kab. Bintan"]["expected_stations_count"] == 16
+        assert bd["Kab. Bintan"]["expected_stations_count"] == 14
         assert bd["Kota Tanjung Pinang"]["recognized_stations_count"] == 2
         assert bd["Kota Tanjung Pinang"]["expected_stations_count"] == 4
 

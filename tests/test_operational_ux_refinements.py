@@ -301,3 +301,101 @@ def test_task_e_historical_map_auto_latest_final_and_empty_state():
                     (test_pid_saved, test_pid_empty),
                 )
             conn.commit()
+
+
+# ==============================================================================
+# TASK 2 & 3 (FOLLOW-UP) — BINTAN 14/14 COMPLETENESS & DATA_POS_HUJAN HELPER COLS
+# ==============================================================================
+def test_bintan_xlsm_manual_completeness_14_of_14_and_zero_false_unmapped():
+    import io
+    import openpyxl
+    from backend.rainfall_ingestion_v2 import create_detect_batch_session, preview_batch_session
+
+    # 1. Real Entry Data Pos Hujan Bintan.xlsm -> Kab. Bintan 14/14, Kota Tanjung Pinang 4/4, 0 unmapped
+    xlsm_path = ROOT / "tambahan" / "baru" / "Entry Data Pos Hujan Bintan.xlsm"
+    if xlsm_path.is_file():
+        det = create_detect_batch_session("BINTAN_TANJUNGPINANG", [(xlsm_path.name, xlsm_path.read_bytes())])
+        fid = det["files"][0]["file_id"]
+        prev = preview_batch_session(
+            det["batch_session_id"],
+            [{"file_id": fid, "include": True, "start_date": "2026-10-01", "end_date": "2026-10-10"}],
+        )
+        bd = {b["kabupaten"]: b for b in prev["regency_breakdown"]}
+        assert bd["Kab. Bintan"]["expected_stations_count"] == 14
+        assert bd["Kab. Bintan"]["recognized_stations_count"] == 14
+        assert bd["Kab. Bintan"]["missing_stations_count"] == 0
+        assert bd["Kota Tanjung Pinang"]["expected_stations_count"] == 4
+        assert bd["Kota Tanjung Pinang"]["recognized_stations_count"] == 4
+        assert bd["Kota Tanjung Pinang"]["missing_stations_count"] == 0
+        assert prev["file_summaries"][0]["unmapped_stations"] == []
+        assert prev["completeness_warnings"] == []
+
+    # 2. Synthetic Data_Pos_Hujan with trailing blank cols + Tanggal Sinkron helper col -> 0 unmapped
+    def _build_wb(extra_cols, extra_row_vals):
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Data_Pos_Hujan"
+        wb.create_sheet("Entry")
+        wb.create_sheet("Paste GIS")
+        wb.create_sheet("Sheet1")
+        ws.append(["", "", "", "", "", ""])
+        ws.append(["Tanggal Input", "Tanggal", "08_Kawal", "16_Dompak"] + extra_cols)
+        ws.append(["2098-11-01", "2098-11-01", 12.0, 5.5] + extra_row_vals)
+        buf = io.BytesIO()
+        wb.save(buf)
+        return buf.getvalue()
+
+    clean_bytes = _build_wb(
+        [None, "Unnamed: 21", "   ", "Status"],
+        ["Tanggal Sinkron", None, None, "Tanggal Sinkron"],
+    )
+    det_clean = create_detect_batch_session("BINTAN_TANJUNGPINANG", [("bintan_clean.xlsx", clean_bytes)])
+    prev_clean = preview_batch_session(
+        det_clean["batch_session_id"],
+        [{"file_id": det_clean["files"][0]["file_id"], "include": True}],
+    )
+    assert prev_clean["file_summaries"][0]["unmapped_stations"] == []
+
+    # 3. Genuine unknown station column MUST STILL trigger unmapped_stations (1 warning)
+    unknown_bytes = _build_wb(
+        ["18_Pos_Tidak_Dikenal", None, None],
+        [4.2, "Tanggal Sinkron", None],
+    )
+    det_unk = create_detect_batch_session("BINTAN_TANJUNGPINANG", [("bintan_unknown.xlsx", unknown_bytes)])
+    prev_unk = preview_batch_session(
+        det_unk["batch_session_id"],
+        [{"file_id": det_unk["files"][0]["file_id"], "include": True}],
+    )
+    unmapped = prev_unk["file_summaries"][0]["unmapped_stations"]
+    assert len(unmapped) == 1
+    assert "18_Pos_Tidak_Dikenal" in unmapped[0]["source_name"]
+
+
+# ==============================================================================
+# TASK 4 (FOLLOW-UP) — COLLAPSIBLE SIDEBAR, HEADER TOGGLE & LEAFLET RESIZEOBSERVER
+# ==============================================================================
+def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
+    sidebar_path = ROOT / "frontend" / "src" / "components" / "Sidebar.jsx"
+    assert sidebar_path.is_file()
+    sidebar_src = sidebar_path.read_text(encoding="utf-8")
+    assert "export const NAV_ITEMS" in sidebar_src
+    assert "'dashboard'" in sidebar_src and "Peringatan Dini" in sidebar_src
+    assert "'data'" in sidebar_src and "Data Center" in sidebar_src
+    assert "'kamus'" in sidebar_src and "Kamus" in sidebar_src
+
+    header_src = (ROOT / "frontend" / "src" / "components" / "Header.jsx").read_text(encoding="utf-8")
+    assert "onToggleSidebar" in header_src
+    assert "btn-sidebar-toggle" in header_src
+    assert "header-nav-tabs" not in header_src
+    # Live BMKG clock preserved untouched
+    assert "API_ENDPOINTS.SYSTEM_TIME" in header_src
+
+    app_src = (ROOT / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
+    assert "import Sidebar from './components/Sidebar'" in app_src
+    assert "dss_pik_sidebar_open" in app_src
+    assert "<Sidebar" in app_src
+
+    map_src = (ROOT / "frontend" / "src" / "components" / "MapLeaflet.jsx").read_text(encoding="utf-8")
+    assert "ResizeObserver" in map_src
+    assert "invalidateSize" in map_src
+

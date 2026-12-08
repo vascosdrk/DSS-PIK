@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { RefreshCw, Activity, MapPin, ShieldAlert, Database, BookOpen, User, LogOut, Clock } from 'lucide-react';
+import { RefreshCw, Activity, MapPin, User, LogOut, Clock, PanelLeftOpen, PanelLeftClose } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 
 function formatClockParts(epochMs) {
@@ -17,8 +17,8 @@ export default function Header({
   loading,
   totalStations,
   lastUpdated,
-  activeTab = 'dashboard',
-  onSelectTab,
+  sidebarOpen = false,
+  onToggleSidebar,
   currentUser,
   onLogout,
 }) {
@@ -86,6 +86,19 @@ export default function Header({
   return (
     <header className="header-container">
       <div className="header-left">
+        {onToggleSidebar && (
+          <button
+            type="button"
+            className="btn-sidebar-toggle"
+            onClick={onToggleSidebar}
+            aria-label={sidebarOpen ? 'Sembunyikan menu navigasi' : 'Buka menu navigasi'}
+            aria-expanded={sidebarOpen}
+            title={sidebarOpen ? 'Sembunyikan sidebar navigasi' : 'Tampilkan sidebar navigasi'}
+          >
+            {sidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+          </button>
+        )}
+
         <div className="header-brand-block">
           <div className="header-wordmark-container">
             <img
@@ -105,37 +118,6 @@ export default function Header({
             </div>
           </div>
         </div>
-
-        {/* Primary Navigation Menu */}
-        <nav className="header-nav-tabs" role="tablist">
-          <button
-            className={`header-nav-tab ${activeTab === 'dashboard' ? 'active' : ''}`}
-            onClick={() => onSelectTab && onSelectTab('dashboard')}
-            role="tab"
-            aria-selected={activeTab === 'dashboard'}
-          >
-            <ShieldAlert size={15} />
-            <span>Peringatan Dini</span>
-          </button>
-          <button
-            className={`header-nav-tab ${activeTab === 'data' || activeTab === 'rainfall-table' ? 'active' : ''}`}
-            onClick={() => onSelectTab && onSelectTab('data')}
-            role="tab"
-            aria-selected={activeTab === 'data' || activeTab === 'rainfall-table'}
-          >
-            <Database size={15} />
-            <span>Data Center</span>
-          </button>
-          <button
-            className={`header-nav-tab ${activeTab === 'kamus' ? 'active' : ''}`}
-            onClick={() => onSelectTab && onSelectTab('kamus')}
-            role="tab"
-            aria-selected={activeTab === 'kamus'}
-          >
-            <BookOpen size={15} />
-            <span>Kamus</span>
-          </button>
-        </nav>
       </div>
 
       <div className="header-right">

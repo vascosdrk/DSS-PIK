@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Header from './components/Header';
+import Sidebar from './components/Sidebar';
 import SimulationBanner from './components/SimulationBanner';
 import KpiCards from './components/KpiCards';
 import FilterBar from './components/FilterBar';
@@ -45,8 +46,24 @@ export default function App() {
   const [officialMapModalOpen, setOfficialMapModalOpen] = useState(false);
   const [officialMapType, setOfficialMapType] = useState('PDKM');
 
-  // Navigation Tab: 'dashboard' | 'rainfall-table'
+  // Navigation Tab: 'dashboard' | 'data' | 'kamus'
   const [activeTab, setActiveTab] = useState('dashboard');
+
+  // Collapsible Left Navigation Sidebar (persisted in localStorage, closed by default on <1024px)
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    if (window.innerWidth < 1024) return false;
+    const saved = localStorage.getItem('dss_pik_sidebar_open');
+    return saved === 'true';
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('dss_pik_sidebar_open', String(sidebarOpen));
+    } catch {
+      // Ignore storage quota / private mode restrictions
+    }
+  }, [sidebarOpen]);
 
   // View Mode: 'map' | 'hth'
   const [currentView, setCurrentView] = useState('map');
@@ -675,19 +692,28 @@ export default function App() {
 
   return (
     <div className="app-container">
-      {/* 1. Institutional Header with Navigation Tabs */}
+      {/* 1. Institutional Header with Sidebar Toggle */}
       <Header
         onRefresh={handleRefreshAndEvaluate}
         loading={loading}
         totalStations={stations.length}
         lastUpdated={lastUpdated}
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         currentUser={currentUser}
         onLogout={handleLogout}
       />
 
-      {/* Tab 1: Peringatan Dini (Decision Support Dashboard) */}
+      <div className="app-shell-body">
+        <Sidebar
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+        />
+
+        <div className="app-shell-main">
+          {/* Tab 1: Peringatan Dini (Decision Support Dashboard) */}
       {activeTab === 'dashboard' && (
         <>
           {/* 2. Institutional Metadata & Multi-Period Selector Banner */}
@@ -1018,17 +1044,19 @@ export default function App() {
         />
       </ErrorBoundary>
 
-      {/* 7. Institutional Footer */}
-      <footer className="dashboard-footer">
-        <div className="footer-left">
-          <span>&copy; 2026 {INSTITUTION_SHORT_NAME} &bull; DSS-PIK Operasional</span>
+          {/* 7. Institutional Footer */}
+          <footer className="dashboard-footer">
+            <div className="footer-left">
+              <span>&copy; 2026 {INSTITUTION_SHORT_NAME} &bull; DSS-PIK Operasional</span>
+            </div>
+            <div className="footer-right">
+              <span className="footer-disclaimer">
+                Sistem Pendukung Keputusan Peringatan Dini Iklim Kepulauan Riau
+              </span>
+            </div>
+          </footer>
         </div>
-        <div className="footer-right">
-          <span className="footer-disclaimer">
-            Sistem Pendukung Keputusan Peringatan Dini Iklim Kepulauan Riau
-          </span>
-        </div>
-      </footer>
+      </div>
     </div>
   );
 }

@@ -418,16 +418,42 @@ def parse_rainfall_excel(
         _NON_STATION_COL_TOKENS = {
             "no", "tanggal", "date", "tgl", "hari", "bulan", "tahun", "jumlah", "total",
             "rata", "rata-rata", "average", "avg", "maks", "max", "min", "keterangan", "catatan",
+            "tanggal input", "tanggal sinkron", "tanggal tidak sinkron", "status sinkron", "sinkron",
         }
+        _HELPER_VALUE_TOKENS = {"tanggal sinkron", "tanggal tidak sinkron"}
+
+        # Peek at first few data rows (up to 5) to detect formula/helper columns whose header is blank/generic
+        # (e.g., Col U in Entry Data Pos Hujan Bintan.xlsm containing "Tanggal Sinkron" / "Tanggal Tidak Sinkron")
+        buffered_rows = []
+        for _ in range(5):
+            try:
+                buffered_rows.append(next(row_iter))
+            except StopIteration:
+                break
 
         for c_idx in range(2, len(headers)):
             h_val = headers[c_idx]
-            if not h_val:
+            if h_val is None or str(h_val).strip() == "":
                 continue
             raw_col_name = str(h_val).strip()
+            s_low = " ".join(raw_col_name.lower().split())
+            if s_low.startswith("unnamed:") or s_low in _NON_STATION_COL_TOKENS:
+                continue
+
+            # Ignore helper/sync columns identified by sample values (e.g. "Tanggal Sinkron")
+            sample_vals = {
+                " ".join(str(r[c_idx]).strip().lower().split())
+                for r in buffered_rows
+                if r and c_idx < len(r) and r[c_idx] is not None and str(r[c_idx]).strip() != ""
+            }
+            if sample_vals and sample_vals.issubset(_HELPER_VALUE_TOKENS):
+                continue
+
             clean_name = re.sub(r'^\d+[\s_-]*', '', raw_col_name).strip()
-            s_low = raw_col_name.lower()
-            c_low = clean_name.lower()
+            c_low = " ".join(clean_name.lower().split())
+            if not c_low or c_low in _NON_STATION_COL_TOKENS:
+                continue
+
             matched_sid = None
 
             if s_low in sheet_mapping:
@@ -460,14 +486,19 @@ def parse_rainfall_excel(
                     "station_id": matched_sid,
                     "info": master_lookup[matched_sid]
                 })
-            elif c_low and c_low not in _NON_STATION_COL_TOKENS and s_low not in _NON_STATION_COL_TOKENS:
+            else:
                 sheets_unrecognized.append(f"{bintan_sheet_name} [{raw_col_name}]")
 
-        for other_sn in wb.sheetnames:
-            if other_sn != bintan_sheet_name:
-                sheets_unrecognized.append(other_sn)
+        # Note: Auxiliary workbook sheets in Bintan macro workbooks (e.g., 'Entry', 'Paste GIS', 'Sheet1')
+        # are UI/helper sheets, not station sheets, so they are intentionally NOT added to sheets_unrecognized.
 
-        for row_idx, row in enumerate(row_iter, start=3):
+        def _iter_all_bintan_rows():
+            for br in buffered_rows:
+                yield br
+            for rr in row_iter:
+                yield rr
+
+        for row_idx, row in enumerate(_iter_all_bintan_rows(), start=3):
             if max_rows_per_sheet is not None and (row_idx - 2) > max_rows_per_sheet:
                 break
             if not row or len(row) <= date_col_idx:

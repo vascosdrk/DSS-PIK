@@ -131,64 +131,76 @@ def test_arg_registry_and_all_five_canonical_stations_mapping():
         entry = parsed["entries"][0]
         assert entry["station_id"] == expected_sid
         assert entry["kabupaten"] == expected_kab
-        assert entry["observation_date"] == "2097-11-01"
+        # 00:00 UTC reading-date rule: (2097-11-01 00:10 .. 2097-11-02 00:00] -> 2097-11-02
+        assert entry["observation_date"] == "2097-11-02"
         assert entry["rainfall_mm"] == rr_max
         assert entry["obs_status"] == expected_status
         assert entry["original_symbol"] == expected_sym
 
 
 # ==============================================================================
-# 2. TEMBELING CLOCK-DRIFT, CARRYOVER EXCLUSION & FULL-DAY MISSING (NULL)
+# 2. TEMBELING CLOCK-DRIFT, 00:00 UTC READING DATE, TRAILING TAIL EXCLUSION & MISSING
 # ==============================================================================
-def test_arg_tembeling_clock_drift_carryover_and_missing_day():
+def test_arg_tembeling_clock_drift_reading_date_and_missing_day():
     arg_stations = get_regency_stations("ARG")
-    # Simulate ARG Tembeling (150269):
-    # - Initial boundary carryover tick at 2097-11-01 00:00:00+00 (shifted -> 2097-10-31, <=1 row -> MUST BE EXCLUDED)
-    # - Day 2097-11-01: -1 min clock drift (:09, :19, 23:59) + rr_flag=9 NaN ticks + 2097-11-02 00:00:00+00 attribution
-    # - Day 2097-11-02: full-day NaN / rr_flag=9 -> MISSING (NULL), NEVER 0.0
-    # - Day 2097-11-03: 0.0 readings -> OBSERVED_ZERO ('0')
+    # Simulate ARG Tembeling (150269) under 00:00 UTC reading-date rule:
+    # - Initial 2097-11-01 00:00:00+00 -> KEPT as closing reading for 2097-11-01 (14.6 mm)
+    # - 2097-11-01 00:09..23:59 + 2097-11-02 00:00:00+00 -> observation_date = 2097-11-02 (22.8 mm)
+    # - 2097-11-02 00:09..23:59 + 2097-11-03 00:00:00+00 (all NaN/rr_flag=9) -> 2097-11-03 MISSING (NULL)
+    # - 2097-11-03 00:09..23:59 + 2097-11-04 00:00:00+00 (all 0.0) -> 2097-11-04 OBSERVED_ZERO ('0')
+    # - 2097-11-04 00:09..23:50 (trailing next-day tail without 2097-11-05 00:00:00+00) -> 2097-11-05 EXCLUDED!
     fbytes = _make_bmkgsoft_xlsx(
         "150269",
         "ARG Tembeling",
         lat_header="Latitude",
         rows=[
-            ("2097-11-01 00:00:00+00", 14.6, 0),   # Carryover from 2097-10-31 -> excluded
+            ("2097-11-01 00:00:00+00", 14.6, 0),   # Initial 00:00 UTC -> KEPT as 2097-11-01
             ("2097-11-01 00:09:00+00", None, 9),   # Blank/flag 9 drift tick -> ignored
             ("2097-11-01 00:19:00+00", 0.2, 0),
             ("2097-11-01 14:29:00+00", None, 9),   # Mid-day NaN tick -> ignored, not zero-filled
             ("2097-11-01 23:59:00+00", 19.4, 0),
-            ("2097-11-02 00:00:00+00", 22.8, 0),   # Midnight reading belongs to 2097-11-01!
-            ("2097-11-02 00:09:00+00", None, 9),   # Full-day missing on 2097-11-02
+            ("2097-11-02 00:00:00+00", 22.8, 0),   # Closing reading -> 2097-11-02
+            ("2097-11-02 00:09:00+00", None, 9),   # Full-day missing -> 2097-11-03
             ("2097-11-02 12:09:00+00", None, 9),
             ("2097-11-02 23:59:00+00", "", 9),
-            ("2097-11-03 00:09:00+00", 0.0, 0),    # True zero day on 2097-11-03
+            ("2097-11-03 00:00:00+00", None, 9),
+            ("2097-11-03 00:09:00+00", 0.0, 0),    # True zero day -> 2097-11-04
             ("2097-11-03 23:59:00+00", 0.0, 0),
+            ("2097-11-04 00:00:00+00", 0.0, 0),
+            ("2097-11-04 00:09:00+00", 5.0, 0),    # Incomplete trailing tail for 2097-11-05 -> EXCLUDED
+            ("2097-11-04 23:50:00+00", 9.0, 0),
         ],
     )
     parsed = parse_arg_bmkgsoft_10min(fbytes, "access_data_150269_209711.xlsx", arg_stations)
 
-    assert parsed["excluded_carryover_dates"] == ["2097-10-31"]
+    assert parsed["excluded_carryover_dates"] == ["2097-11-05"]
     by_date = {e["observation_date"]: e for e in parsed["entries"]}
-    assert sorted(by_date.keys()) == ["2097-11-01", "2097-11-02", "2097-11-03"]
-    assert "2097-10-31" not in by_date
+    assert sorted(by_date.keys()) == ["2097-11-01", "2097-11-02", "2097-11-03", "2097-11-04"]
+    assert "2097-11-05" not in by_date
 
-    # 2097-11-01 includes 2097-11-02 00:00:00+00 -> 22.8 mm
+    # Initial 00:00 UTC row KEPT on 2097-11-01 -> 14.6 mm
     d1 = by_date["2097-11-01"]
-    assert d1["rainfall_mm"] == 22.8
+    assert d1["rainfall_mm"] == 14.6
     assert d1["obs_status"] == "OBSERVED_VALID"
-    assert d1["original_symbol"] == "22.8"
+    assert d1["original_symbol"] == "14.6"
 
-    # 2097-11-02 full-day NaN/flag=9 -> MISSING (NULL, NOT 0.0)
+    # (2097-11-01 00:09 .. 2097-11-02 00:00] -> 2097-11-02 = 22.8 mm
     d2 = by_date["2097-11-02"]
-    assert d2["rainfall_mm"] is None
-    assert d2["obs_status"] == "MISSING"
-    assert d2["original_symbol"] == "ARG_NO_DATA"
+    assert d2["rainfall_mm"] == 22.8
+    assert d2["obs_status"] == "OBSERVED_VALID"
+    assert d2["original_symbol"] == "22.8"
 
-    # 2097-11-03 -> OBSERVED_ZERO
+    # Full-day NaN/flag=9 -> 2097-11-03 MISSING (NULL, NOT 0.0)
     d3 = by_date["2097-11-03"]
-    assert d3["rainfall_mm"] == 0.0
-    assert d3["obs_status"] == "OBSERVED_ZERO"
-    assert d3["original_symbol"] == "0"
+    assert d3["rainfall_mm"] is None
+    assert d3["obs_status"] == "MISSING"
+    assert d3["original_symbol"] == "ARG_NO_DATA"
+
+    # 2097-11-04 -> OBSERVED_ZERO
+    d4 = by_date["2097-11-04"]
+    assert d4["rainfall_mm"] == 0.0
+    assert d4["obs_status"] == "OBSERVED_ZERO"
+    assert d4["original_symbol"] == "0"
 
 
 def test_arg_negative_rainfall_raises_validation_error():
@@ -198,7 +210,7 @@ def test_arg_negative_rainfall_raises_validation_error():
         "ARG Bintan Timur",
         rows=[
             ("2097-11-01 00:10:00+00", -1.2, 0),
-            ("2097-11-01 00:20:00+00", 0.0, 0),
+            ("2097-11-02 00:00:00+00", 0.0, 0),
         ],
     )
     with pytest.raises(ValueError, match="negatif"):
@@ -209,7 +221,7 @@ def test_arg_negative_rainfall_raises_validation_error():
 # 3. STG1016 (ARG LINGGA) IGNORED + DUPLICATE OVERLAP REJECTION + E2E COMMIT
 # ==============================================================================
 def test_arg_multi_file_stg1016_ignored_duplicate_rejected_and_e2e_commit_idempotent():
-    test_dates = ["2097-10-31", "2097-11-01", "2097-11-02"]
+    test_dates = ["2097-11-01", "2097-11-02", "2097-11-03", "2097-11-04"]
     test_sids = sorted(ARG_STATION_IDS)
     _cleanup_arg_test_dates(test_dates, test_sids)
 
@@ -217,11 +229,13 @@ def test_arg_multi_file_stg1016_ignored_duplicate_rejected_and_e2e_commit_idempo
         150151,
         "ARG Bintan Timur",
         rows=[
-            ("2097-11-01 00:00:00+00", 9.8, 0),   # Carryover -> excluded
+            ("2097-11-01 00:00:00+00", 9.8, 0),   # Initial 00:00 UTC -> KEPT as 2097-11-01 (9.8 mm)
             ("2097-11-01 00:10:00+00", 0.0, 0),
             ("2097-11-01 18:00:00+00", 15.6, 0),
-            ("2097-11-02 00:00:00+00", 15.6, 0),
-            ("2097-11-02 06:00:00+00", None, 9),  # Full-day missing
+            ("2097-11-02 00:00:00+00", 21.0, 0),  # Closing reading -> 2097-11-02 (21.0 mm)
+            ("2097-11-02 06:00:00+00", None, 9),  # Full-day missing -> 2097-11-03 (MISSING)
+            ("2097-11-03 00:00:00+00", None, 9),
+            ("2097-11-03 06:00:00+00", 4.0, 0),   # Incomplete trailing tail for 2097-11-04 -> EXCLUDED
         ],
     )
     tmb_bytes = _make_bmkgsoft_xlsx(
@@ -230,8 +244,10 @@ def test_arg_multi_file_stg1016_ignored_duplicate_rejected_and_e2e_commit_idempo
         rows=[
             ("2097-11-01 00:09:00+00", 0.0, 0),
             ("2097-11-01 23:59:00+00", 0.0, 0),
+            ("2097-11-02 00:00:00+00", 0.0, 0),   # -> 2097-11-02 (0.0 mm)
             ("2097-11-02 00:09:00+00", 4.2, 0),
             ("2097-11-02 23:59:00+00", 8.4, 0),
+            ("2097-11-03 00:00:00+00", 8.4, 0),   # -> 2097-11-03 (8.4 mm)
         ],
     )
     lingga_stg_bytes = _make_bmkgsoft_xlsx(
@@ -239,7 +255,7 @@ def test_arg_multi_file_stg1016_ignored_duplicate_rejected_and_e2e_commit_idempo
         "ARG Lingga",
         rows=[
             ("2097-11-01 00:10:00+00", 10.0, 0),
-            ("2097-11-01 23:50:00+00", 25.0, 0),
+            ("2097-11-02 00:00:00+00", 25.0, 0),
         ],
     )
 
@@ -263,7 +279,7 @@ def test_arg_multi_file_stg1016_ignored_duplicate_rejected_and_e2e_commit_idempo
         prev = preview_batch_session(det["batch_session_id"], file_cfgs)
 
         assert prev["is_arg_group"] is True
-        assert prev["counts"]["new"] == 4  # 2 days Bintan Timur + 2 days Tembeling (0 from STG1016!)
+        assert prev["counts"]["new"] == 5  # 3 days Bintan Timur (Nov 1..3) + 2 days Tembeling (Nov 2..3)
         assert prev["counts"]["missing"] == 1
         assert prev["counts"]["conflict"] == 0
         assert any("STG1016" in w and "diabaikan" in w for w in prev["completeness_warnings"])
@@ -281,31 +297,39 @@ def test_arg_multi_file_stg1016_ignored_duplicate_rejected_and_e2e_commit_idempo
             operator="TEST_ARG_V2",
         )
         assert committed["success"] is True
-        assert committed["records_added"] == 4
+        assert committed["records_added"] == 5
         assert committed["records_updated"] == 0
 
-        # Verify MariaDB rows (STG1016 NOT written; 2097-10-31 NOT written; MISSING stored as NULL)
+        # Verify MariaDB rows (STG1016 NOT written; trailing partial 2097-11-04 NOT written; MISSING stored as NULL)
         with get_db() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT station_id, observation_date, rainfall_mm, obs_status, original_symbol, is_gap_filled, rainfall_source "
-                    "FROM cews_rainfall_daily WHERE observation_date IN ('2097-10-31', '2097-11-01', '2097-11-02')"
+                    "FROM cews_rainfall_daily WHERE observation_date IN ('2097-11-01', '2097-11-02', '2097-11-03', '2097-11-04')"
                 )
                 db_rows = cur.fetchall()
 
-        assert len(db_rows) == 4
+        assert len(db_rows) == 5
         assert all(r["station_id"].upper() in ("21010603B", "21010802B") for r in db_rows)
-        assert all(str(r["observation_date"]) != "2097-10-31" for r in db_rows)
+        assert all(str(r["observation_date"]) != "2097-11-04" for r in db_rows)
         assert all(r["is_gap_filled"] == 0 and r["rainfall_source"] == "FILE_UPLOAD_V2" for r in db_rows)
 
+        bt_day1 = next(
+            r for r in db_rows if r["station_id"].upper() == "21010603B" and str(r["observation_date"]) == "2097-11-01"
+        )
+        assert float(bt_day1["rainfall_mm"]) == 9.8
         bt_day2 = next(
             r for r in db_rows if r["station_id"].upper() == "21010603B" and str(r["observation_date"]) == "2097-11-02"
         )
-        assert bt_day2["rainfall_mm"] is None
-        assert bt_day2["obs_status"] == "MISSING"
-        assert bt_day2["original_symbol"] == "ARG_NO_DATA"
+        assert float(bt_day2["rainfall_mm"]) == 21.0
+        bt_day3 = next(
+            r for r in db_rows if r["station_id"].upper() == "21010603B" and str(r["observation_date"]) == "2097-11-03"
+        )
+        assert bt_day3["rainfall_mm"] is None
+        assert bt_day3["obs_status"] == "MISSING"
+        assert bt_day3["original_symbol"] == "ARG_NO_DATA"
 
-        # C. Idempotency check: re-previewing identical files yields 0 new, 4 identical, 0 conflict
+        # C. Idempotency check: re-previewing identical files yields 0 new, 5 identical, 0 conflict
         det2 = create_detect_batch_session(
             "ARG",
             [
@@ -318,7 +342,7 @@ def test_arg_multi_file_stg1016_ignored_duplicate_rejected_and_e2e_commit_idempo
             [{"file_id": f["file_id"], "include": True} for f in det2["files"]],
         )
         assert prev2["counts"]["new"] == 0
-        assert prev2["counts"]["identical"] == 4
+        assert prev2["counts"]["identical"] == 5
         assert prev2["counts"]["conflict"] == 0
 
         # D. Duplicate ARG station with overlapping dates MUST raise clean ValueError in preview
