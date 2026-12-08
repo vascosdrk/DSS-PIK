@@ -49,8 +49,8 @@ export default function App() {
   // Navigation Tab: 'dashboard' | 'data' | 'kamus'
   const [activeTab, setActiveTab] = useState('dashboard');
 
-  // Floating Logo-Triggered Navigation Popover (always starts closed cleanly on load)
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Icon-Only Vertical Rail Sidebar (open by default on load; toggled strictly by clicking the DSS-PIK logo)
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // View Mode: 'map' | 'hth'
   const [currentView, setCurrentView] = useState('map');

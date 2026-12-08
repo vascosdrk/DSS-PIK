@@ -127,22 +127,28 @@ export default function KpiCards({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 p-0.5 rounded-md bg-slate-100 border border-slate-200" role="tablist">
+          <div className="inline-flex items-center gap-1.5" role="tablist" aria-label="Mode Bahaya">
             <button
               type="button"
               role="tab"
               aria-selected={activeHazardTab === 'PDKM'}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-[5px] text-xs font-semibold transition-colors ${
+              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
                 activeHazardTab === 'PDKM'
-                  ? 'bg-[#1e3a5f] text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
+                  ? 'bg-[#b45309] border-[#b45309] text-white'
+                  : 'bg-white border-[#fed7aa] text-slate-700 hover:bg-[#fffbeb] hover:border-[#f59e0b] hover:text-[#92400e]'
               }`}
               onClick={() => onSelectHazardTab && onSelectHazardTab('PDKM')}
               title="Tampilkan statistik Peringatan Dini Kekeringan Meteorologis"
             >
-              <Sun size={14} />
+              <Sun size={14} className={activeHazardTab === 'PDKM' ? 'text-white' : 'text-[#b45309]'} />
               <span>PDKM (Kekeringan)</span>
-              <span className={`ml-1 px-1.5 py-0.2 rounded font-mono text-[11px] ${activeHazardTab === 'PDKM' ? 'bg-white/15 text-white' : 'bg-slate-200/80 text-slate-700'}`}>
+              <span
+                className={`ml-1 px-1.5 py-0.2 rounded font-mono text-[11px] ${
+                  activeHazardTab === 'PDKM'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-amber-50 text-[#92400e] border border-amber-200/80'
+                }`}
+              >
                 {pdkmAlerts}
               </span>
             </button>
@@ -151,17 +157,23 @@ export default function KpiCards({
               type="button"
               role="tab"
               aria-selected={activeHazardTab === 'PDCHT'}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-[5px] text-xs font-semibold transition-colors ${
+              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
                 activeHazardTab === 'PDCHT'
-                  ? 'bg-[#1e3a5f] text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
+                  ? 'bg-[#1d4ed8] border-[#1d4ed8] text-white'
+                  : 'bg-white border-[#bfdbfe] text-slate-700 hover:bg-[#eff6ff] hover:border-[#60a5fa] hover:text-[#1e40af]'
               }`}
               onClick={() => onSelectHazardTab && onSelectHazardTab('PDCHT')}
               title="Tampilkan statistik Peringatan Dini Curah Hujan Tinggi"
             >
-              <CloudRain size={14} />
+              <CloudRain size={14} className={activeHazardTab === 'PDCHT' ? 'text-white' : 'text-[#1d4ed8]'} />
               <span>PDCHT (Hujan Tinggi)</span>
-              <span className={`ml-1 px-1.5 py-0.2 rounded font-mono text-[11px] ${activeHazardTab === 'PDCHT' ? 'bg-white/15 text-white' : 'bg-slate-200/80 text-slate-700'}`}>
+              <span
+                className={`ml-1 px-1.5 py-0.2 rounded font-mono text-[11px] ${
+                  activeHazardTab === 'PDCHT'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-blue-50 text-[#1e40af] border border-blue-200/80'
+                }`}
+              >
                 {pdchtAlerts}
               </span>
             </button>
@@ -196,7 +208,7 @@ export default function KpiCards({
                     <span
                       className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-[3px] border text-[9px] ${
                         isSelected
-                          ? 'bg-[#1e3a5f] border-[#1e3a5f] text-white'
+                          ? 'bg-[#1d4ed8] border-[#1d4ed8] text-white'
                           : 'border-slate-300 bg-white text-transparent'
                       }`}
                     >

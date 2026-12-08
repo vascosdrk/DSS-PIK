@@ -372,35 +372,29 @@ def test_bintan_xlsm_manual_completeness_14_of_14_and_zero_false_unmapped():
 
 
 # ==============================================================================
-# TASK 1–7 — DOCKED SIDEBAR, BLACK LOGO, PROPORTIONAL SPLIT & POPUP CONTRACTS
+# TASK 1–3 — ICON-ONLY RAIL SIDEBAR, PDKM ORANGE / PDCHT BLUE & CLEAN HEADER
 # ==============================================================================
 def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
-    # Unused black logo asset must be removed
+    # Unused black logo asset must remain absent
     logo_asset = ROOT / "frontend" / "src" / "assets" / "dss-pik-logo-hitam.png"
     assert not logo_asset.exists()
 
     sidebar_path = ROOT / "frontend" / "src" / "components" / "Sidebar.jsx"
     assert sidebar_path.is_file()
     sidebar_src = sidebar_path.read_text(encoding="utf-8")
-    assert "dss-pik-logo-hitam.png" not in sidebar_src
-    assert "sidebar-brand-header" not in sidebar_src
-    assert "sidebar-brand-logo" not in sidebar_src
-    assert "sidebar-brand-title" not in sidebar_src
     assert "export const NAV_ITEMS" in sidebar_src
     assert "'dashboard'" in sidebar_src and "Peringatan Dini" in sidebar_src
     assert "'data'" in sidebar_src and "Data Center" in sidebar_src
     assert "'kamus'" in sidebar_src and "Kamus" in sidebar_src
-    assert "MENU UTAMA" in sidebar_src
-    assert "BMKG Kepulauan Riau" in sidebar_src
-    assert "Stamet RHF Tanjungpinang" not in sidebar_src
-    assert "Stasiun Meteorologi" not in sidebar_src
-    # Persistent docked side panel (not floating overlay, no backdrop, no desktop close button)
-    assert "sidebar-docked" in sidebar_src
+    # Pure icon-only vertical rail: NO visible text labels or footer text inside sidebar
+    assert "sidebar-icon-rail" in sidebar_src
+    assert "data-tooltip={item.label}" in sidebar_src
+    assert "aria-label={item.label}" in sidebar_src
+    assert "MENU UTAMA" not in sidebar_src
+    assert "BMKG Kepulauan Riau" not in sidebar_src
     assert "sidebar-overlay-drawer" not in sidebar_src
     assert "sidebar-overlay-backdrop" not in sidebar_src
     assert "nav-floating-popover" not in sidebar_src
-    assert "btn-sidebar-collapse" not in sidebar_src
-    assert "window.innerWidth < 900" in sidebar_src
 
     header_src = (ROOT / "frontend" / "src" / "components" / "Header.jsx").read_text(encoding="utf-8")
     assert "onToggleSidebar" in header_src
@@ -409,7 +403,8 @@ def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
     assert "ChevronDown" not in header_src
     assert "btn-sidebar-toggle" not in header_src
     assert "header-nav-tabs" not in header_src
-    # Clean header micro-labels removed; live BMKG clock preserved
+    # Task 1: PEMBARUAN SISTEM, Waktu Standar BMKG, Cakupan Wilayah, (57 Titik) removed; live clock preserved
+    assert "Pembaruan Sistem" not in header_src
     assert "Waktu Standar BMKG" not in header_src
     assert "Cakupan Wilayah" not in header_src
     assert "Titik)" not in header_src
@@ -418,8 +413,14 @@ def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
 
     app_src = (ROOT / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
     assert "import Sidebar from './components/Sidebar'" in app_src
+    assert "useState(true)" in app_src
     assert "dss_pik_sidebar_open" not in app_src
     assert "<Sidebar" in app_src
+
+    kpi_src = (ROOT / "frontend" / "src" / "components" / "KpiCards.jsx").read_text(encoding="utf-8")
+    # Task 2: Distinct PDKM (orange #b45309) vs PDCHT (blue #1d4ed8) switcher
+    assert "#b45309" in kpi_src
+    assert "#1d4ed8" in kpi_src
 
     map_src = (ROOT / "frontend" / "src" / "components" / "MapLeaflet.jsx").read_text(encoding="utf-8")
     assert "ResizeObserver" in map_src
@@ -458,16 +459,15 @@ def test_ui_ux_generator_aman_table_labels_zoom_responsive_and_popup_contracts()
     assert "<strong>Versi Tersimpan:</strong>" not in map_src
 
     css_src = (ROOT / "frontend" / "src" / "cobalt-theme.css").read_text(encoding="utf-8")
-    assert ".sidebar-docked" in css_src
-    assert ".sidebar-brand-logo" not in css_src
+    assert ".sidebar-icon-rail" in css_src
+    assert "width: 60px" in css_src
+    assert "#0f2137" in css_src
     assert ".header-logo-trigger" in css_src
     assert ".sidebar-overlay-backdrop" not in css_src
     assert "position: sticky" in css_src
-    assert "max-height: calc(100vh - 64px)" in css_src
-    # Flipped ~42% compact map / ~58% right status panel
+    # Flipped ~42% compact map / ~58% right status panel preserved
     assert "minmax(340px, 42fr) minmax(0, 58fr)" in css_src
     assert "minmax(300px, 42fr) minmax(0, 58fr)" in css_src
-    assert "minmax(0, 58fr) minmax(420px, 42fr)" not in css_src
     assert ".kabkot-nav-tabs" in css_src
     assert "min-height: 36px" in css_src
     assert "repeat(auto-fit, minmax(160px, 1fr))" in css_src

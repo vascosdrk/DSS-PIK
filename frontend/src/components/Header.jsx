@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { RefreshCw, Activity, MapPin, User, LogOut, Clock } from 'lucide-react';
+import { RefreshCw, MapPin, User, LogOut, Clock } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 
 function formatClockParts(epochMs) {
@@ -65,24 +65,6 @@ export default function Header({
       ? 'Sumber: ntp.bmkg.go.id (sinkronisasi otomatis tiap 5 menit)'
       : 'Sumber: jam server lokal (fallback offline ntp.bmkg.go.id)';
 
-  const formatTime = (isoStr) => {
-    if (!isoStr) return '-';
-    try {
-      const d = new Date(isoStr);
-      return d.toLocaleString('id-ID', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        timeZoneName: 'short',
-      });
-    } catch {
-      return isoStr;
-    }
-  };
-
   return (
     <header className="header-container">
       <div className="header-left">
@@ -124,13 +106,6 @@ export default function Header({
         <div className="header-meta-item header-meta-compact">
           <span className="meta-value font-mono">
             <MapPin size={13} className="meta-icon" /> Kepulauan Riau
-          </span>
-        </div>
-
-        <div className="header-meta-item">
-          <span className="meta-label">Pembaruan Sistem</span>
-          <span className="meta-value font-mono">
-            <Activity size={13} className="meta-icon" /> {formatTime(lastUpdated)}
           </span>
         </div>
 

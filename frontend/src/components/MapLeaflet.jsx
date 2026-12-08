@@ -1084,15 +1084,15 @@ export default function MapLeaflet({
 
         {/* Peta Final: Dynamic PDKM / PDCHT / AMAN selector strictly based on saved FINAL availability */}
         {mapViewMode === 'warning_map' && !historicalLoading && availableSavedHazards.length > 0 && (
-          <div className="bg-white/95 backdrop-blur-xs p-1 rounded-lg border border-slate-300 shadow-md flex items-center space-x-1">
+          <div className="bg-white/95 backdrop-blur-xs p-1 rounded-md border border-slate-200 shadow-xs flex items-center space-x-1">
             {availableSavedHazards.includes('PDKM') && (
               <button
                 type="button"
                 onClick={() => setSelectedSavedHazard('PDKM')}
-                className={`px-2.5 py-1 rounded text-xs font-bold transition ${
+                className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
                   selectedSavedHazard === 'PDKM'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-[#b45309] text-white'
+                    : 'text-slate-700 hover:bg-amber-50 hover:text-[#92400e]'
                 }`}
               >
                 PDKM
@@ -1102,10 +1102,10 @@ export default function MapLeaflet({
               <button
                 type="button"
                 onClick={() => setSelectedSavedHazard('PDCHT')}
-                className={`px-2.5 py-1 rounded text-xs font-bold transition ${
+                className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
                   selectedSavedHazard === 'PDCHT'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-[#1d4ed8] text-white'
+                    : 'text-slate-700 hover:bg-blue-50 hover:text-[#1e40af]'
                 }`}
               >
                 PDCHT
@@ -1115,10 +1115,10 @@ export default function MapLeaflet({
               <button
                 type="button"
                 onClick={() => setSelectedSavedHazard('AMAN')}
-                className={`px-2.5 py-1 rounded text-xs font-bold transition ${
+                className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
                   selectedSavedHazard === 'AMAN'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-[#15803d] text-white'
+                    : 'text-slate-700 hover:bg-emerald-50 hover:text-[#15803d]'
                 }`}
               >
                 AMAN
