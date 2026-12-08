@@ -17,6 +17,7 @@
   --bmkg-header-border-color: #1e3a5f;
   --bmkg-primary: #1e3a5f;
   --bmkg-primary-hover: #162d4a;
+  --sidebar-rail-width: 64px;
 
   /* Inks & Text */
   --color-ink: #0f172a;
@@ -136,7 +137,9 @@ h1, h2, h3, h4, .heading-display, .header-brand-title {
 .header-container {
   background: var(--bmkg-header-bg) !important;
   color: #ffffff !important;
-  padding: 10px 24px;
+  height: 60px;
+  min-height: 60px;
+  padding: 0 20px 0 0 !important;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -150,13 +153,32 @@ h1, h2, h3, h4, .heading-display, .header-brand-title {
 .header-left {
   display: flex;
   align-items: center;
-  gap: 20px;
+  height: 100%;
+  gap: 0 !important;
+}
+
+.header-wordmark-container {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 0 !important;
+}
+
+.header-logo-slot {
+  width: var(--sidebar-rail-width);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-right: 1px solid transparent;
 }
 
 .bmkg-header-logo {
-  height: 46px;
-  width: auto;
+  height: 34px !important;
+  width: 34px !important;
   object-fit: contain;
+  display: block;
   filter: none;
 }
 
@@ -1203,22 +1225,24 @@ html, body, #root, .app-container {
 }
 
 .header-logo-trigger {
+  width: 42px;
+  height: 42px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: transparent;
-  border: 1.5px solid transparent;
-  border-radius: 10px;
-  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  padding: 0;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
 }
 
 .header-logo-trigger:hover,
 .header-logo-trigger.open {
   background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.22);
   box-shadow: none;
 }
 
@@ -1233,6 +1257,7 @@ html, body, #root, .app-container {
 
 .header-brand-text {
   min-width: 0;
+  margin-left: 12px;
 }
 
 .header-title-row {
@@ -1267,7 +1292,7 @@ html, body, #root, .app-container {
   overflow-x: clip;
 }
 
-/* Sleek 60px Matte Institutional Navy Icon-Only Vertical Rail (Open by default, toggled via DSS-PIK logo) */
+/* Sleek 64px Matte Institutional Navy Icon-Only Vertical Rail (Exact x=32px axis with Header Logo) */
 .sidebar-icon-rail {
   flex: 0 0 auto;
   width: 0;
@@ -1282,7 +1307,8 @@ html, body, #root, .app-container {
 }
 
 .sidebar-icon-rail.open {
-  width: 60px;
+  width: var(--sidebar-rail-width);
+  flex-shrink: 0;
   opacity: 1;
   overflow: visible;
   pointer-events: auto;
@@ -1292,13 +1318,14 @@ html, body, #root, .app-container {
 .sidebar-rail-inner {
   position: sticky;
   top: 0;
-  width: 60px;
+  width: 100%;
   height: calc(100vh - 60px);
   max-height: calc(100vh - 60px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 14px 0;
+  padding: 12px 0;
+  gap: 8px;
   background: #0f2137;
 }
 
@@ -1310,11 +1337,12 @@ html, body, #root, .app-container {
   width: 100%;
 }
 
+.sidebar-rail-btn,
 .sidebar-rail-item {
   position: relative;
   width: 42px;
   height: 42px;
-  border-radius: 12px;
+  border-radius: 11px;
   border: none;
   background: transparent;
   color: #94a3b8;
@@ -1325,17 +1353,20 @@ html, body, #root, .app-container {
   transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
+.sidebar-rail-btn:hover,
 .sidebar-rail-item:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #f8fafc;
 }
 
+.sidebar-rail-btn.active,
 .sidebar-rail-item.active {
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 
+.sidebar-rail-btn:focus-visible,
 .sidebar-rail-item:focus-visible {
   outline: 2px solid #93c5fd;
   outline-offset: 2px;
@@ -1381,7 +1412,7 @@ html, body, #root, .app-container {
     left: 0;
     bottom: 0;
     z-index: 1500;
-    width: 60px;
+    width: var(--sidebar-rail-width);
     box-shadow: 4px 0 18px rgba(15, 23, 42, 0.28);
   }
 
@@ -1543,7 +1574,7 @@ html, body, #root, .app-container {
 .header-left {
   min-width: 0;
   flex: 1 1 auto;
-  gap: 12px !important;
+  gap: 0 !important;
 }
 
 .header-right {
@@ -1650,11 +1681,12 @@ html, body, #root, .app-container {
 
 @media (max-width: 1440px) {
   .header-container {
-    padding: 9px 16px !important;
+    padding: 0 16px 0 0 !important;
   }
 
   .bmkg-header-logo {
-    height: 42px !important;
+    height: 32px !important;
+    width: 32px !important;
   }
 
   .header-brand-title {
@@ -1735,7 +1767,8 @@ html, body, #root, .app-container {
 @media (max-width: 900px) {
   .header-container {
     flex-wrap: wrap;
-    padding: 8px 12px !important;
+    height: auto;
+    padding: 6px 12px 6px 0 !important;
   }
 
   .header-right {

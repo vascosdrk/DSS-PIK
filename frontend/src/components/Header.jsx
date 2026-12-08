@@ -69,20 +69,22 @@ export default function Header({
     <header className="header-container">
       <div className="header-left">
         <div className="header-wordmark-container">
-          <button
-            type="button"
-            className={`header-logo-trigger ${sidebarOpen ? 'open' : ''}`}
-            onClick={onToggleSidebar}
-            aria-expanded={sidebarOpen}
-            aria-label={sidebarOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-            title={sidebarOpen ? 'Tutup Menu Navigasi' : 'Buka Menu Navigasi'}
-          >
-            <img
-              src="/dss_pik_shield_white_line_transparent.png"
-              alt="Logo DSS-PIK"
-              className="bmkg-header-logo"
-            />
-          </button>
+          <div className="header-logo-slot">
+            <button
+              type="button"
+              className={`header-logo-trigger ${sidebarOpen ? 'open' : ''}`}
+              onClick={onToggleSidebar}
+              aria-expanded={sidebarOpen}
+              aria-label={sidebarOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+              title={sidebarOpen ? 'Tutup Menu Navigasi' : 'Buka Menu Navigasi'}
+            >
+              <img
+                src="/dss_pik_shield_white_line_transparent.png"
+                alt="Logo DSS-PIK"
+                className="bmkg-header-logo"
+              />
+            </button>
+          </div>
           <div className="header-brand-text">
             <div className="header-title-row">
               <span className="header-brand-title">

@@ -398,6 +398,7 @@ def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
 
     header_src = (ROOT / "frontend" / "src" / "components" / "Header.jsx").read_text(encoding="utf-8")
     assert "onToggleSidebar" in header_src
+    assert "header-logo-slot" in header_src
     assert "header-logo-trigger" in header_src
     assert "header-brand-trigger" not in header_src
     assert "ChevronDown" not in header_src
@@ -460,7 +461,9 @@ def test_ui_ux_generator_aman_table_labels_zoom_responsive_and_popup_contracts()
 
     css_src = (ROOT / "frontend" / "src" / "cobalt-theme.css").read_text(encoding="utf-8")
     assert ".sidebar-icon-rail" in css_src
-    assert "width: 60px" in css_src
+    assert "--sidebar-rail-width: 64px" in css_src
+    assert ".header-logo-slot" in css_src
+    assert "border-radius: 11px" in css_src
     assert "#0f2137" in css_src
     assert ".header-logo-trigger" in css_src
     assert ".sidebar-overlay-backdrop" not in css_src

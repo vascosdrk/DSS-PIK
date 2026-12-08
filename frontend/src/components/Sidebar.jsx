@@ -57,7 +57,7 @@ export default function Sidebar({
                 aria-current={isActive ? 'page' : undefined}
                 title={item.label}
                 data-tooltip={item.label}
-                className={`sidebar-rail-item ${isActive ? 'active' : ''}`}
+                className={`sidebar-rail-btn sidebar-rail-item ${isActive ? 'active' : ''}`}
                 onClick={() => handleSelect(item.id)}
               >
                 <IconComp size={20} className="sidebar-rail-icon" />
