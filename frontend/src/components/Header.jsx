@@ -92,9 +92,8 @@ export default function Header({
             className={`header-logo-trigger ${sidebarOpen ? 'open' : ''}`}
             onClick={onToggleSidebar}
             aria-expanded={sidebarOpen}
-            aria-haspopup="menu"
-            aria-label="Buka menu navigasi"
-            title="Menu Navigasi"
+            aria-label={sidebarOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+            title={sidebarOpen ? 'Tutup Menu Navigasi' : 'Buka Menu Navigasi'}
           >
             <img
               src="/dss_pik_shield_white_line_transparent.png"

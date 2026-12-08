@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
-import { ShieldAlert, Database, BookOpen, X } from 'lucide-react';
+import React from 'react';
+import { ShieldAlert, Database, BookOpen } from 'lucide-react';
+import dssPikLogoHitam from '../assets/dss-pik-logo-hitam.png';
 
 // Extensible navigation registry — add future DSS-PIK pages in 1 line
 export const NAV_ITEMS = [
@@ -26,90 +27,61 @@ export default function Sidebar({
   activeTab = 'dashboard',
   onSelectTab,
 }) {
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && onClose) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
-
   const handleSelect = (itemId) => {
     if (onSelectTab) onSelectTab(itemId);
-    if (onClose) onClose();
+    // Persistent docked panel on desktop (>= 900px): stays open until DSS-PIK logo is clicked again.
+    // On narrow mobile viewports (< 900px), collapse after navigation so workspace remains readable.
+    if (onClose && typeof window !== 'undefined' && window.innerWidth < 900) {
+      onClose();
+    }
   };
 
   return (
-    <>
-      <div
-        className="sidebar-overlay-backdrop"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <aside
-        className="sidebar-overlay-drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Navigasi Utama DSS-PIK"
-      >
-        <div className="sidebar-drawer-header">
-          <div className="sidebar-drawer-brand">
-            <span className="sidebar-drawer-logo-badge">
-              <img
-                src="/dss_pik_shield_white_line_transparent.png"
-                alt="Logo DSS-PIK"
-                className="sidebar-drawer-logo"
-              />
-            </span>
-            <div className="sidebar-drawer-brand-text">
-              <span className="sidebar-drawer-brand-title">DSS-PIK</span>
-              <span className="sidebar-drawer-brand-sub">Stamet RHF Tanjungpinang</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="sidebar-drawer-close"
-            onClick={onClose}
-            aria-label="Tutup menu navigasi"
-            title="Tutup menu"
-          >
-            <X size={16} />
-          </button>
+    <aside
+      className={`sidebar-docked ${isOpen ? 'open' : 'closed'}`}
+      aria-label="Navigasi Utama DSS-PIK"
+      aria-hidden={!isOpen}
+    >
+      <div className="sidebar-docked-inner">
+        <div className="sidebar-brand-header">
+          <img
+            src={dssPikLogoHitam}
+            alt="Logo DSS-PIK"
+            className="sidebar-brand-logo"
+          />
+          <span className="sidebar-brand-title">DSS-PIK</span>
         </div>
 
-        <nav className="sidebar-drawer-nav" role="menu" aria-label="Menu Utama">
-          {NAV_ITEMS.map((item) => {
-            const IconComp = item.icon;
-            const isActive =
-              item.id === 'data'
-                ? activeTab === 'data' || activeTab === 'rainfall-table'
-                : activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="menuitem"
-                aria-current={isActive ? 'page' : undefined}
-                className={`sidebar-drawer-item ${isActive ? 'active' : ''}`}
-                onClick={() => handleSelect(item.id)}
-              >
-                <IconComp size={18} className="sidebar-drawer-item-icon" />
-                <span className="sidebar-drawer-item-label">{item.label}</span>
-              </button>
-            );
-          })}
+        <nav className="sidebar-nav" role="navigation" aria-label="Menu Utama">
+          <span className="sidebar-section-label">MENU UTAMA</span>
+          <div className="sidebar-nav-list">
+            {NAV_ITEMS.map((item) => {
+              const IconComp = item.icon;
+              const isActive =
+                item.id === 'data'
+                  ? activeTab === 'data' || activeTab === 'rainfall-table'
+                  : activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  tabIndex={isOpen ? 0 : -1}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
+                  onClick={() => handleSelect(item.id)}
+                >
+                  <IconComp size={18} className="sidebar-nav-icon" />
+                  <span className="sidebar-nav-label">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
-        <div className="sidebar-drawer-footer">
+        <div className="sidebar-footer">
           <span>BMKG Kepulauan Riau</span>
         </div>
-      </aside>
-    </>
+      </div>
+    </aside>
   );
 }

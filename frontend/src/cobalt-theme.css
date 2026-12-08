@@ -1039,7 +1039,7 @@ tbody tr:hover .td-sticky-col {
 }
 
 /* ==============================================================================
-   LOGO-ONLY TRIGGER & CLEAN LIGHT SLIDE-IN OVERLAY SIDEBAR (NUSABELAJAR-STYLE)
+   LOGO-ONLY TRIGGER & PERSISTENT DOCKED SIDE-PANEL SIDEBAR (LIGHT MODERN)
    ============================================================================== */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -1103,204 +1103,188 @@ html, body, #root, .app-container {
   min-width: 0;
   position: relative;
   width: 100%;
+  align-items: stretch;
 }
 
 .app-shell-main {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   width: 100%;
+  overflow-x: clip;
 }
 
-.sidebar-overlay-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1990;
-  background: rgba(15, 23, 42, 0.32);
-  backdrop-filter: blur(1px);
-  animation: sidebarBackdropFade 0.18s ease-out;
-}
-
-@keyframes sidebarBackdropFade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.sidebar-overlay-drawer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 260px;
-  max-width: 82vw;
-  z-index: 2000;
+/* Persistent Docked Left Sidebar (toggled exclusively via DSS-PIK logo) */
+.sidebar-docked {
+  flex: 0 0 auto;
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
   background: #ffffff;
-  color: #334155;
-  border-right: 1px solid #e2e8f0;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08);
+  border-right: 0 solid #e2e8f0;
+  box-shadow: none;
+  transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease, border-right-width 0.16s ease;
+  position: sticky;
+  top: 0;
+  align-self: stretch;
+}
+
+.sidebar-docked.open {
+  width: 228px;
+  opacity: 1;
+  pointer-events: auto;
+  border-right-width: 1px;
+  box-shadow: 2px 0 12px rgba(15, 23, 42, 0.04);
+}
+
+.sidebar-docked-inner {
+  width: 228px;
+  min-height: calc(100vh - 64px);
+  height: 100%;
   display: flex;
   flex-direction: column;
-  animation: sidebarSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  background: #ffffff;
 }
 
-@keyframes sidebarSlideIn {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.sidebar-drawer-header {
+.sidebar-brand-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
-  padding: 16px 14px 14px 16px;
+  padding: 16px 16px 14px 16px;
   border-bottom: 1px solid #e2e8f0;
 }
 
-.sidebar-drawer-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.sidebar-drawer-logo-badge {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
-}
-
-.sidebar-drawer-logo {
-  height: 24px;
-  width: auto;
+.sidebar-brand-logo {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
   display: block;
+  flex-shrink: 0;
 }
 
-.sidebar-drawer-brand-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.2;
-}
-
-.sidebar-drawer-brand-title {
-  font-size: 0.96rem;
+.sidebar-brand-title {
+  font-size: 1.125rem;
   font-weight: 800;
   color: #0f172a;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
+  line-height: 1;
 }
 
-.sidebar-drawer-brand-sub {
-  font-size: 0.7rem;
-  font-weight: 500;
-  color: #64748b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sidebar-drawer-close {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #64748b;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-
-.sidebar-drawer-close:hover {
-  background: #f1f5f9;
-  color: #0f172a;
-}
-
-.sidebar-drawer-nav {
+.sidebar-nav {
   flex: 1;
-  padding: 14px 12px;
+  padding: 14px 12px 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   overflow-y: auto;
 }
 
-.sidebar-drawer-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  color: #334155;
-  font-size: 0.88rem;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
+.sidebar-section-label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  padding: 0 10px;
+  margin-bottom: 6px;
 }
 
-.sidebar-drawer-item:hover {
+.sidebar-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebar-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.sidebar-nav-item:hover {
   background: #f1f5f9;
   color: #0f172a;
 }
 
-.sidebar-drawer-item.active {
-  background: #eff6ff;
+.sidebar-nav-item.active {
+  background: linear-gradient(90deg, #eff6ff 0%, #dbeafe 100%);
+  border-color: #bfdbfe;
   color: #1d4ed8;
   font-weight: 700;
 }
 
-.sidebar-drawer-item.active:hover {
-  background: #dbeafe;
+.sidebar-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #2563eb;
 }
 
-.sidebar-drawer-item-icon {
+.sidebar-nav-icon {
   color: #64748b;
   flex-shrink: 0;
   transition: color 0.14s ease;
 }
 
-.sidebar-drawer-item:hover .sidebar-drawer-item-icon {
-  color: #334155;
+.sidebar-nav-item:hover .sidebar-nav-icon {
+  color: #0f172a;
 }
 
-.sidebar-drawer-item.active .sidebar-drawer-item-icon {
+.sidebar-nav-item.active .sidebar-nav-icon {
   color: #1d4ed8;
 }
 
-.sidebar-drawer-item-label {
+.sidebar-nav-label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.sidebar-drawer-footer {
-  padding: 12px 16px;
+.sidebar-footer {
+  padding: 11px 16px;
   border-top: 1px solid #e2e8f0;
-  font-size: 0.72rem;
+  font-size: 11px;
   font-weight: 600;
-  color: #64748b;
+  color: #94a3b8;
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 899px) {
+  .sidebar-docked.open {
+    position: fixed;
+    top: 64px;
+    left: 0;
+    bottom: 0;
+    z-index: 1500;
+    width: 232px;
+    max-width: 80vw;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+  }
+
+  .sidebar-docked-inner {
+    min-height: 100%;
+    height: 100%;
+  }
 }
 
 /* ==============================================================================
@@ -1488,18 +1472,19 @@ html, body, #root, .app-container {
   min-width: 0;
 }
 
-/* Main Map + Right Status Panel Grid (>= 1100px balanced side-by-side, < 1100px stacked) */
+/* Main Map + Right Status Panel Grid: Proportional ~58% Map / ~42% Status Panel (no 440px cap) */
 .dashboard-split-layout {
   display: grid !important;
-  grid-template-columns: minmax(0, 1.55fr) minmax(360px, 440px) !important;
+  grid-template-columns: minmax(0, 58fr) minmax(420px, 42fr) !important;
   gap: 14px !important;
   width: 100%;
   min-width: 0;
+  align-items: stretch;
 }
 
-@media (max-width: 1366px) and (min-width: 1100px) {
+@media (max-width: 1279px) and (min-width: 1024px) {
   .dashboard-split-layout {
-    grid-template-columns: minmax(0, 1.45fr) minmax(350px, 400px) !important;
+    grid-template-columns: minmax(0, 56fr) minmax(360px, 44fr) !important;
   }
 }
 
@@ -1630,7 +1615,7 @@ html, body, #root, .app-container {
   }
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 1023px) {
   .dashboard-split-layout {
     grid-template-columns: 1fr !important;
     height: auto !important;

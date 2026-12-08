@@ -372,22 +372,33 @@ def test_bintan_xlsm_manual_completeness_14_of_14_and_zero_false_unmapped():
 
 
 # ==============================================================================
-# TASK 1–7 — SLIDE-IN SIDEBAR, HEADER CLEANUP, ZOM POPUP, MODAL & LAYOUT POLISH
+# TASK 1–7 — DOCKED SIDEBAR, BLACK LOGO, PROPORTIONAL SPLIT & POPUP CONTRACTS
 # ==============================================================================
 def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
+    logo_asset = ROOT / "frontend" / "src" / "assets" / "dss-pik-logo-hitam.png"
+    assert logo_asset.is_file() and logo_asset.stat().st_size > 10_000
+
     sidebar_path = ROOT / "frontend" / "src" / "components" / "Sidebar.jsx"
     assert sidebar_path.is_file()
     sidebar_src = sidebar_path.read_text(encoding="utf-8")
+    assert "dss-pik-logo-hitam.png" in sidebar_src
     assert "export const NAV_ITEMS" in sidebar_src
     assert "'dashboard'" in sidebar_src and "Peringatan Dini" in sidebar_src
     assert "'data'" in sidebar_src and "Data Center" in sidebar_src
     assert "'kamus'" in sidebar_src and "Kamus" in sidebar_src
-    assert "sidebar-overlay-drawer" in sidebar_src
-    assert "sidebar-overlay-backdrop" in sidebar_src
+    assert "DSS-PIK" in sidebar_src
+    assert "MENU UTAMA" in sidebar_src
     assert "BMKG Kepulauan Riau" in sidebar_src
+    # No subtitle under DSS-PIK brand header
+    assert "Stamet RHF Tanjungpinang" not in sidebar_src
+    assert "Stasiun Meteorologi" not in sidebar_src
+    # Persistent docked side panel (not floating overlay, no backdrop, no desktop close button)
+    assert "sidebar-docked" in sidebar_src
+    assert "sidebar-overlay-drawer" not in sidebar_src
+    assert "sidebar-overlay-backdrop" not in sidebar_src
     assert "nav-floating-popover" not in sidebar_src
     assert "btn-sidebar-collapse" not in sidebar_src
-    assert "Escape" in sidebar_src
+    assert "window.innerWidth < 900" in sidebar_src
 
     header_src = (ROOT / "frontend" / "src" / "components" / "Header.jsx").read_text(encoding="utf-8")
     assert "onToggleSidebar" in header_src
@@ -396,7 +407,7 @@ def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
     assert "ChevronDown" not in header_src
     assert "btn-sidebar-toggle" not in header_src
     assert "header-nav-tabs" not in header_src
-    # Task 7: Clean header micro-labels removed; live BMKG clock preserved
+    # Clean header micro-labels removed; live BMKG clock preserved
     assert "Waktu Standar BMKG" not in header_src
     assert "Cakupan Wilayah" not in header_src
     assert "Titik)" not in header_src
@@ -445,11 +456,14 @@ def test_ui_ux_generator_aman_table_labels_zoom_responsive_and_popup_contracts()
     assert "<strong>Versi Tersimpan:</strong>" not in map_src
 
     css_src = (ROOT / "frontend" / "src" / "cobalt-theme.css").read_text(encoding="utf-8")
-    assert ".sidebar-overlay-drawer" in css_src
-    assert ".sidebar-overlay-backdrop" in css_src
+    assert ".sidebar-docked" in css_src
+    assert ".sidebar-brand-logo" in css_src
     assert ".header-logo-trigger" in css_src
-    assert "z-index: 2000" in css_src
-    assert "minmax(0, 1.55fr) minmax(360px, 440px)" in css_src
+    assert ".sidebar-overlay-backdrop" not in css_src
+    # Proportional ~58% map / ~42% right status panel without old 440px max cap
+    assert "minmax(0, 58fr) minmax(420px, 42fr)" in css_src
+    assert "minmax(0, 56fr) minmax(360px, 44fr)" in css_src
+    assert "minmax(360px, 440px)" not in css_src
     assert ".kabkot-nav-tabs" in css_src
     assert "min-height: 36px" in css_src
     assert "repeat(auto-fit, minmax(160px, 1fr))" in css_src
