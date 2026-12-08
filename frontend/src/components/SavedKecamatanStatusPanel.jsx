@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { MapPin, Search, Loader2, AlertCircle, Layers, ShieldCheck } from 'lucide-react';
+import { MapPin, Search, Loader2, AlertCircle, Layers } from 'lucide-react';
 
 const EMPTY_PANEL_MESSAGE = 'Belum ada status kecamatan tersimpan untuk periode ini.';
 
@@ -193,23 +193,17 @@ export default function SavedKecamatanStatusPanel({
       {/* Saved FINAL Kecamatan Statuses */}
       {!loading && !error && savedSnapshot && (
         <div className="flex flex-col flex-1 min-h-0 px-3 pb-3 pt-2 gap-2">
-          {/* Metadata strip + hazard switcher (if both PDKM & PDCHT saved) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[11px] text-slate-600">
-            <div className="flex items-center gap-1.5">
-              <ShieldCheck size={13} className="text-emerald-700 shrink-0" />
-              <span>
-                Disimpan oleh <strong>{savedSnapshot.saved_by}</strong> &bull;{' '}
-                <span className="font-mono">{savedSnapshot.saved_at} WIB</span>
-              </span>
-            </div>
-            {availableHazards.length > 1 && onSelectHazard && (
+          {/* Compact hazard switcher (only when multiple hazards saved for the period) */}
+          {availableHazards.length > 1 && onSelectHazard && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+              <span className="font-semibold text-slate-500">Arsip Bahaya:</span>
               <div className="inline-flex items-center gap-1">
                 {availableHazards.map((hz) => (
                   <button
                     key={hz}
                     type="button"
                     onClick={() => onSelectHazard(hz)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition ${
+                    className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold transition ${
                       selectedHazard === hz
                         ? hz === 'PDCHT'
                           ? 'bg-blue-600 text-white'
@@ -223,8 +217,8 @@ export default function SavedKecamatanStatusPanel({
                   </button>
                 ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Compact Category Summary Strip (clickable filter chips) */}
           <div className="flex flex-wrap items-center gap-1 text-[10px]">

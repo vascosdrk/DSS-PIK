@@ -409,6 +409,9 @@ export default function MapLeaflet({
           geojson?.metadata?.period_label || periodLabel
         );
         const updatedText = formatPopupTimestampWib(p.saved_at || savedEntry?.snapshot?.saved_at);
+        const zomLabel =
+          p.zom_label ||
+          (Array.isArray(p.zom_codes) && p.zom_codes.length > 0 ? p.zom_codes.join(', ') : 'Tidak tersedia');
 
         let keterangan = 'Tidak terdeteksi potensi bahaya iklim / kondisi normal.';
         if (lvl === 'INSUFFICIENT_DATA') {
@@ -444,6 +447,10 @@ export default function MapLeaflet({
               <div class="final-popup-meta-row">
                 <span class="final-popup-meta-label">Periode Berlaku</span>
                 <span class="final-popup-meta-value">${escapePopupHtml(validityText)}</span>
+              </div>
+              <div class="final-popup-meta-row">
+                <span class="final-popup-meta-label">Zona Musim (ZOM)</span>
+                <span class="final-popup-meta-value">${escapePopupHtml(zomLabel)}</span>
               </div>
               <div class="final-popup-meta-row">
                 <span class="final-popup-meta-label">Keterangan</span>

@@ -372,7 +372,7 @@ def test_bintan_xlsm_manual_completeness_14_of_14_and_zero_false_unmapped():
 
 
 # ==============================================================================
-# TASK 3–7 — FLOATING LOGO NAV POPOVER, GENERATOR AMAN/TABEL, LABELS, ZOOM & POPUP
+# TASK 1–7 — SLIDE-IN SIDEBAR, HEADER CLEANUP, ZOM POPUP, MODAL & LAYOUT POLISH
 # ==============================================================================
 def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
     sidebar_path = ROOT / "frontend" / "src" / "components" / "Sidebar.jsx"
@@ -382,17 +382,25 @@ def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
     assert "'dashboard'" in sidebar_src and "Peringatan Dini" in sidebar_src
     assert "'data'" in sidebar_src and "Data Center" in sidebar_src
     assert "'kamus'" in sidebar_src and "Kamus" in sidebar_src
-    assert "nav-floating-popover" in sidebar_src
+    assert "sidebar-overlay-drawer" in sidebar_src
+    assert "sidebar-overlay-backdrop" in sidebar_src
+    assert "BMKG Kepulauan Riau" in sidebar_src
+    assert "nav-floating-popover" not in sidebar_src
     assert "btn-sidebar-collapse" not in sidebar_src
     assert "Escape" in sidebar_src
 
     header_src = (ROOT / "frontend" / "src" / "components" / "Header.jsx").read_text(encoding="utf-8")
     assert "onToggleSidebar" in header_src
-    assert "header-brand-trigger" in header_src
-    assert "ChevronDown" in header_src
+    assert "header-logo-trigger" in header_src
+    assert "header-brand-trigger" not in header_src
+    assert "ChevronDown" not in header_src
     assert "btn-sidebar-toggle" not in header_src
     assert "header-nav-tabs" not in header_src
-    # Live BMKG clock preserved untouched
+    # Task 7: Clean header micro-labels removed; live BMKG clock preserved
+    assert "Waktu Standar BMKG" not in header_src
+    assert "Cakupan Wilayah" not in header_src
+    assert "Titik)" not in header_src
+    assert "Kepulauan Riau" in header_src
     assert "API_ENDPOINTS.SYSTEM_TIME" in header_src
 
     app_src = (ROOT / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
@@ -411,7 +419,7 @@ def test_ui_ux_generator_aman_table_labels_zoom_responsive_and_popup_contracts()
     assert "Generate Tabel" in modal_src
     assert "Rekomendasi PDKM" in modal_src
     assert "Rekomendasi PDCHT" in modal_src
-    assert "Set Semua AMAN" in modal_src
+    assert "Set Semua AMAN" not in modal_src
     assert "Reset Rekomendasi DSS" not in modal_src
     assert "Unduh Tabel (.docx)" in modal_src
     assert "Salin Tabel (untuk Word)" in modal_src
@@ -420,6 +428,7 @@ def test_ui_ux_generator_aman_table_labels_zoom_responsive_and_popup_contracts()
     panel_src = (ROOT / "frontend" / "src" / "components" / "SavedKecamatanStatusPanel.jsx").read_text(encoding="utf-8")
     assert "FINAL v{savedSnapshot.version_number}" not in panel_src
     assert "({allKecamatan.length} Kec.)" not in panel_src
+    assert "Disimpan oleh" not in panel_src
 
     filter_src = (ROOT / "frontend" / "src" / "components" / "FilterBar.jsx").read_text(encoding="utf-8")
     assert "Menampilkan <strong>{filteredCount}</strong> dari <strong>{totalCount}</strong> stasiun" not in filter_src
@@ -428,15 +437,21 @@ def test_ui_ux_generator_aman_table_labels_zoom_responsive_and_popup_contracts()
     assert "L.control.zoom({ position: 'bottomleft' })" in map_src
     assert "final-kec-popup-card" in map_src
     assert "Periode Berlaku" in map_src
+    assert "Zona Musim (ZOM)" in map_src
+    assert "p.zom_label" in map_src
     assert "Keterangan" in map_src
     assert "Pembaruan:" in map_src
     assert "<strong>Forecaster:</strong>" not in map_src
     assert "<strong>Versi Tersimpan:</strong>" not in map_src
 
     css_src = (ROOT / "frontend" / "src" / "cobalt-theme.css").read_text(encoding="utf-8")
-    assert ".nav-floating-popover" in css_src
+    assert ".sidebar-overlay-drawer" in css_src
+    assert ".sidebar-overlay-backdrop" in css_src
+    assert ".header-logo-trigger" in css_src
     assert "z-index: 2000" in css_src
-    assert "minmax(0, 1fr) minmax(260px, 310px)" in css_src
+    assert "minmax(0, 1.55fr) minmax(360px, 440px)" in css_src
+    assert ".kabkot-nav-tabs" in css_src
+    assert "min-height: 36px" in css_src
     assert "repeat(auto-fit, minmax(160px, 1fr))" in css_src
     assert "overflow-x: clip" in css_src
     assert ".leaflet-bottom.leaflet-left .leaflet-control-zoom" in css_src

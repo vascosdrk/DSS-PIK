@@ -2493,7 +2493,7 @@ def get_spi_data_endpoint(
     summary="Download SPI Data in CSV or XLSX format",
 )
 def download_spi_endpoint(
-    period_type: str = Query("DASARIAN", description="DASARIAN or DAILY"),
+    period_type: str = Query("DASARIAN", description="DASARIAN, DAILY, or BULANAN"),
     timescale: str = Query("30D", description="30D or 90D"),
     file_format: Optional[str] = Query(None, description="csv or xlsx"),
     format: Optional[str] = Query(None, description="csv or xlsx"),
@@ -2501,11 +2501,12 @@ def download_spi_endpoint(
     end_date: Optional[str] = Query(None),
     stations: Optional[str] = Query(None, description="Comma-separated station IDs"),
     station_ids: Optional[str] = Query(None, description="Comma-separated station IDs"),
+    kabupaten: Optional[str] = Query(None, description="Optional kabupaten/kota filter"),
 ):
     try:
         fmt = (format or file_format or "csv").lower().strip()
         raw_stns = station_ids or stations
-        stn_list = [s.strip() for s in raw_stns.split(",")] if raw_stns else None
+        stn_list = [s.strip() for s in raw_stns.split(",") if s.strip()] if raw_stns else None
         content, media_type, filename = export_spi_data(
             period_type=period_type,
             timescale=timescale,
@@ -2513,6 +2514,7 @@ def download_spi_endpoint(
             start_date=start_date,
             end_date=end_date,
             station_ids=stn_list,
+            kabupaten=kabupaten,
         )
         return Response(
             content=content,
@@ -2522,6 +2524,8 @@ def download_spi_endpoint(
                 "Access-Control-Expose-Headers": "Content-Disposition",
             }
         )
+    except (ValueError, FileNotFoundError) as ve:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(ve))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Gagal mengekspor data SPI: {e}")
 
@@ -2569,25 +2573,29 @@ def get_probability_data_endpoint(
     summary="Download Forecast Probability Dataset in CSV or XLSX format",
 )
 def download_probability_endpoint(
-    period_id: str = Query(None),
+    period_id: Optional[str] = Query("ALL", description="Target period ID or 'ALL' for all target periods in vintage"),
+    resolution: Optional[str] = Query(None, description="DASARIAN or BULANAN"),
     file_format: Optional[str] = Query(None, description="csv or xlsx"),
     format: Optional[str] = Query(None, description="csv or xlsx"),
     stations: Optional[str] = Query(None, description="Comma-separated station IDs"),
     station_ids: Optional[str] = Query(None, description="Comma-separated station IDs"),
     parameters: Optional[str] = Query(None, description="Comma-separated parameter names"),
     issue_date: Optional[str] = Query(None, description="Filter specific forecast issue date"),
+    kabupaten: Optional[str] = Query(None, description="Optional kabupaten/kota filter"),
 ):
     try:
         fmt = (format or file_format or "csv").lower().strip()
         raw_stns = station_ids or stations
-        stn_list = [s.strip() for s in raw_stns.split(",")] if raw_stns else None
-        param_list = [p.strip() for p in parameters.split(",")] if parameters else None
+        stn_list = [s.strip() for s in raw_stns.split(",") if s.strip()] if raw_stns else None
+        param_list = [p.strip() for p in parameters.split(",") if p.strip()] if parameters else None
         content, media_type, filename = export_probability_data(
-            period_id=period_id,
+            period_id=period_id or "ALL",
             file_format=fmt,
             station_ids=stn_list,
             parameters=param_list,
             issue_date=issue_date,
+            resolution=resolution,
+            kabupaten=kabupaten,
         )
         return Response(
             content=content,
@@ -2597,6 +2605,8 @@ def download_probability_endpoint(
                 "Access-Control-Expose-Headers": "Content-Disposition",
             }
         )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(ve))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Gagal mengekspor data probabilitas: {e}")
 
@@ -2772,12 +2782,80 @@ def get_export_availability_endpoint():
 
 
 @app.get(
+    "/api/v1/export/preview",
+    tags=["Data Export"],
+    summary="Get pre-download row & station count preview for Pusat Unduh Data",
+)
+def get_export_preview_endpoint(
+    dataset: str = Query(..., description="RAINFALL, SPI, PROBABILITAS, or DETERMINISTIK"),
+    resolution: Optional[str] = Query(None, description="HARIAN, DASARIAN, or BULANAN"),
+    timescale: Optional[str] = Query(None, description="30D or 90D (SPI)"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    period_id: Optional[str] = Query(None, description="Target period ID or ALL"),
+    issue_date: Optional[str] = Query(None, description="ECMWF vintage issue_date"),
+    station_ids: Optional[str] = Query(None, description="Comma-separated station IDs"),
+    kabupaten: Optional[str] = Query(None, description="Optional kabupaten/kota filter"),
+):
+    from backend.data_service import get_export_preview_summary
+    try:
+        stn_list = [s.strip() for s in station_ids.split(",") if s.strip()] if isinstance(station_ids, str) and station_ids.strip() else None
+        return get_export_preview_summary(
+            dataset=dataset,
+            resolution=resolution,
+            timescale=timescale,
+            start_date=start_date,
+            end_date=end_date,
+            period_id=period_id,
+            issue_date=issue_date,
+            station_ids=stn_list,
+            kabupaten=kabupaten,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memeriksa pratinjau ekspor: {e}",
+        )
+
+
+@app.get(
+    "/api/v1/forecast/vintage-catalog",
+    tags=["Operational Forecast Vintages"],
+    summary="Get cascading Vintage -> Target Periods catalog for ECMWF Probabilistic & Deterministic (Dasarian & Bulanan)",
+)
+def get_forecast_vintage_catalog_endpoint(
+    data_type: Optional[str] = Query(None, description="PROBABILITAS | DETERMINISTIK | ALL"),
+    resolution: Optional[str] = Query(None, description="DASARIAN | BULANAN"),
+):
+    from backend.data_service import get_probability_vintage_catalog
+    from backend.ecmwf_forecast_service import get_deterministic_vintage_catalog
+    try:
+        dt = str(data_type or "ALL").strip().upper()
+        res_f = str(resolution or "").strip().upper() or None
+        out: Dict[str, Any] = {}
+        if dt in ("ALL", "PROBABILITY", "PROBABILITAS"):
+            out["probability"] = get_probability_vintage_catalog(resolution=res_f)
+        if dt in ("ALL", "DETERMINISTIC", "DETERMINISTIK"):
+            out["deterministic"] = get_deterministic_vintage_catalog(resolution=res_f)
+        return out
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memuat katalog vintage ECMWF: {e}",
+        )
+
+
+@app.get(
     "/api/v1/forecast/deterministic/download",
     tags=["Deterministic Forecast (ENSMEAN)"],
     summary="Export ENSMEAN deterministic forecast data in CSV or XLSX format",
 )
 def download_deterministic_endpoint(
-    period_id: str = Query(..., description="Target period ID"),
+    period_id: str = Query("ALL", description="Target period ID or 'ALL' for all target periods in vintage"),
     file_format: Optional[str] = Query(None, description="csv or xlsx"),
     format: Optional[str] = Query(None, description="csv or xlsx"),
     resolution: Optional[str] = Query(None),
@@ -2810,7 +2888,7 @@ def download_deterministic_endpoint(
             },
         )
     except ValueError as ve:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(ve))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Gagal mengekspor data ENSMEAN: {e}")
 
@@ -2866,25 +2944,29 @@ def reactivate_deterministic_endpoint(payload: DeterministicVoidRequest, request
 @app.get(
     "/api/v1/rainfall/download",
     tags=["Rainfall Monitoring"],
-    summary="Download Daily Rainfall Observation Dataset in CSV or XLSX format",
+    summary="Download Rainfall Observation Dataset (Harian / Dasarian / Bulanan) in CSV or XLSX format",
 )
 def download_rainfall_endpoint(
+    resolution: str = Query("HARIAN", description="HARIAN, DASARIAN, or BULANAN"),
     file_format: Optional[str] = Query(None, description="csv or xlsx"),
     format: Optional[str] = Query(None, description="csv or xlsx"),
     start_date: Optional[str] = Query(None, description="Start date (YYYY-MM-DD)"),
     end_date: Optional[str] = Query(None, description="End date (YYYY-MM-DD)"),
     stations: Optional[str] = Query(None, description="Comma-separated station IDs"),
     station_ids: Optional[str] = Query(None, description="Comma-separated station IDs"),
+    kabupaten: Optional[str] = Query(None, description="Optional kabupaten/kota filter"),
 ):
     try:
         fmt = (format or file_format or "csv").lower().strip()
         raw_stns = station_ids or stations
-        stn_list = [s.strip() for s in raw_stns.split(",")] if raw_stns else None
+        stn_list = [s.strip() for s in raw_stns.split(",") if s.strip()] if raw_stns else None
         content, media_type, filename = export_rainfall_data(
             file_format=fmt,
             start_date=start_date,
             end_date=end_date,
             station_ids=stn_list,
+            resolution=resolution,
+            kabupaten=kabupaten,
         )
         return Response(
             content=content,
@@ -2894,6 +2976,8 @@ def download_rainfall_endpoint(
                 "Access-Control-Expose-Headers": "Content-Disposition",
             }
         )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(ve))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Gagal mengekspor data curah hujan: {e}")
 

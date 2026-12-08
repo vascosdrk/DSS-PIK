@@ -508,21 +508,25 @@ def select_eligible_vintage(
     evaluation_cutoff_date: Optional[str] = None,
 ) -> Optional[str]:
     """
-    Selects the active forecast vintage according to:
-    selected_vintage = MAX(issue_date) WHERE issue_date <= evaluation_cutoff_date.
-    Vintages published strictly after evaluation_cutoff_date are never used when cutoff is specified.
+    Selects the active forecast vintage strictly without cross-vintage leakage:
+    - If requested_issue_date is explicitly given, return it ONLY if present in available_vintages
+      (and <= evaluation_cutoff_date when set); NEVER silently fall back to a different vintage.
+    - Otherwise select MAX(issue_date) WHERE issue_date <= evaluation_cutoff_date (or newest).
     Expects available_vintages sorted in descending order (newest first).
     """
     if not available_vintages:
         return None
-    if requested_issue_date and requested_issue_date in available_vintages:
-        return requested_issue_date
     if evaluation_cutoff_date:
         eligible = [v for v in available_vintages if v <= evaluation_cutoff_date]
-        if eligible:
-            return eligible[0]
+    else:
+        eligible = list(available_vintages)
+
+    if not eligible:
         return None
-    return available_vintages[0]
+    if requested_issue_date:
+        req = str(requested_issue_date).strip()
+        return req if req in eligible else None
+    return eligible[0]
 
 
 def get_probability_data(
@@ -755,128 +759,246 @@ def get_probability_data(
 # ==============================================================================
 # 4. UNIFIED DATA DOWNLOAD ENGINE (CSV & XLSX)
 # ==============================================================================
+def _autosize_worksheet(ws: Any, header_row: int = 4, min_width: int = 11, max_width: int = 34) -> None:
+    from openpyxl.utils import get_column_letter
+
+    max_col = ws.max_column or 0
+    sample_end = min(ws.max_row or header_row, header_row + 150)
+    for col_idx in range(1, max_col + 1):
+        best = min_width
+        for r_idx in range(header_row, sample_end + 1):
+            val = ws.cell(row=r_idx, column=col_idx).value
+            if val is not None:
+                best = max(best, len(str(val)) + 3)
+        ws.column_dimensions[get_column_letter(col_idx)].width = min(best, max_width)
+
+
+def _resolve_target_stations_for_export(
+    meta_df: pd.DataFrame,
+    station_ids: Optional[List[str]] = None,
+    kabupaten: Optional[str] = None,
+) -> List[Dict[str, str]]:
+    """
+    Resolves canonical uppercase station metadata rows filtered by optional
+    `station_ids` and/or `kabupaten`, sorted by kabupaten then station_name.
+    """
+    kab_col = "kabupaten" if "kabupaten" in meta_df.columns else "regency"
+    df_sorted = meta_df.copy()
+    if kab_col not in df_sorted.columns:
+        df_sorted[kab_col] = ""
+    df_sorted = df_sorted.sort_values(by=[kab_col, "station_name"])
+
+    sid_set = {str(s).strip().upper() for s in (station_ids or []) if str(s).strip()}
+    kab_filter = str(kabupaten or "").strip().lower()
+    if kab_filter in ("", "all", "semua"):
+        kab_filter = ""
+
+    out: List[Dict[str, str]] = []
+    for _, mr in df_sorted.iterrows():
+        sid_u = str(mr["station_id"]).strip().upper()
+        sname = str(mr["station_name"]).strip()
+        kab = str(mr[kab_col]).strip() if pd.notnull(mr[kab_col]) else ""
+        if sid_set and sid_u not in sid_set:
+            continue
+        if kab_filter and kab_filter not in kab.lower():
+            continue
+        out.append({"station_id": sid_u, "station_name": sname, "kabupaten": kab})
+    return out
+
+
 def export_rainfall_data(
     file_format: str = "csv",
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     station_ids: Optional[List[str]] = None,
+    resolution: str = "HARIAN",
+    kabupaten: Optional[str] = None,
 ) -> Tuple[bytes, str, str]:
     """
-    Exports daily rainfall observations in Excel wide spreadsheet format or CSV.
+    Exports rainfall observations in HARIAN (wide daily matrix), DASARIAN, or BULANAN
+    resolution to styled XLSX or UTF-8 CSV.
+    - Strictly excludes VOID records.
+    - For DASARIAN & BULANAN aggregation, treats OBSERVED_ZERO & TTU as 0.0 mm and
+      transparently reports `Hari Valid`, `Hari Kosong`, and `Kelengkapan (%)`.
+    - Raises ValueError if 0 data rows match the selected filters (never returns an empty workbook).
     """
-    where_parts = []
-    params: List[Any] = []
+    import calendar as _cal
+    from backend.rainfall_normalization import normalize_rainfall_for_numeric
 
+    res_mode = str(resolution or "HARIAN").strip().upper()
+    if res_mode not in ("HARIAN", "DASARIAN", "BULANAN"):
+        raise ValueError("Resolusi curah hujan tidak valid. Gunakan HARIAN, DASARIAN, atau BULANAN.")
+
+    meta_df = get_station_metadata_df()
+    target_meta = _resolve_target_stations_for_export(meta_df, station_ids=station_ids, kabupaten=kabupaten)
+    if not target_meta:
+        raise ValueError("Tidak ada pos pengamatan yang cocok dengan filter wilayah/stasiun yang dipilih.")
+
+    target_sids = [m["station_id"] for m in target_meta]
+    station_info_map = {m["station_id"]: m for m in target_meta}
+
+    where_parts = ["(obs_status IS NULL OR UPPER(obs_status) != 'VOID')"]
+    params: List[Any] = []
     if start_date:
         where_parts.append("observation_date >= %s")
         params.append(start_date)
     if end_date:
         where_parts.append("observation_date <= %s")
         params.append(end_date)
+    if station_ids or (kabupaten and str(kabupaten).strip().upper() not in ("", "ALL", "SEMUA")):
+        ph = ",".join(["%s"] * len(target_sids))
+        where_parts.append(f"UPPER(station_id) IN ({ph})")
+        params.extend(target_sids)
 
-    sid_filter = [s.strip().lower() for s in (station_ids or []) if s.strip()]
-    if sid_filter:
-        placeholders = ",".join(["%s"] * len(sid_filter))
-        where_parts.append(f"LOWER(station_id) IN ({placeholders})")
-        params.extend(sid_filter)
+    where_sql = "WHERE " + " AND ".join(where_parts)
 
-    where_sql = ("WHERE " + " AND ".join(where_parts)) if where_parts else ""
-
-    meta_df = get_station_metadata_df()
-    meta_sids_map = {str(s).strip().lower(): s for s in meta_df["station_id"].tolist()}
-    if sid_filter:
-        target_stations = [meta_sids_map[s] for s in sid_filter if s in meta_sids_map]
-    else:
-        target_stations = meta_df["station_id"].tolist()
-
-    # Query distinct dates
     with get_db() as conn:
         with conn.cursor() as cur:
-            date_sql = f"""
-                SELECT DISTINCT observation_date, year, month, day
+            cur.execute(
+                f"""
+                SELECT station_id, observation_date, year, month, day,
+                       rainfall_mm, obs_status, original_symbol
                 FROM cews_rainfall_daily
                 {where_sql}
-                ORDER BY observation_date ASC
-                LIMIT 10000
-            """
-            cur.execute(date_sql, tuple(params))
-            date_rows = cur.fetchall()
+                ORDER BY observation_date ASC, station_id ASC
+                """,
+                tuple(params),
+            )
+            obs_rows = cur.fetchall()
 
-            if not date_rows:
-                # Return empty file with headers
-                date_list = []
-                obs_rows = []
-            else:
-                date_list = [r["observation_date"] for r in date_rows]
-                # Query observations
-                dt_placeholders = ",".join(["%s"] * len(date_list))
-                obs_sql = f"""
-                    SELECT station_id, observation_date, rainfall_mm, obs_status, original_symbol
-                    FROM cews_rainfall_daily
-                    WHERE observation_date IN ({dt_placeholders})
-                      AND (obs_status IS NULL OR UPPER(obs_status) != 'VOID')
-                """
-                obs_params = list(date_list)
-                if sid_filter:
-                    stn_placeholders = ",".join(["%s"] * len(sid_filter))
-                    obs_sql += f" AND LOWER(station_id) IN ({stn_placeholders})"
-                    obs_params.extend(sid_filter)
+    if not obs_rows:
+        raise ValueError("Tidak ada data curah hujan yang sesuai dengan rentang tanggal dan filter yang dipilih.")
 
-                cur.execute(obs_sql, tuple(obs_params))
-                obs_rows = cur.fetchall()
-
-    # Organize obs map: (date_str, station_id_lower) -> standardized DSS-PIK display_str
-    # Standard: OBSERVED_ZERO -> '-', TTU -> 'TTU', MISSING/DAMAGED/VOID -> '9999', positive -> numeric mm
-    obs_map: Dict[Tuple[str, str], str] = {}
-    for r in obs_rows:
-        d_str = r["observation_date"].strftime("%Y-%m-%d")
-        sid = str(r["station_id"]).strip().lower()
-        obs_st = (r.get("obs_status") or "").strip().upper()
-        if obs_st == "TTU" or r.get("original_symbol") == "TTU":
-            val_str = "TTU"
-        elif obs_st in ("MISSING", "DAMAGED", "VOID") or r.get("rainfall_mm") is None:
-            val_str = "9999"
-        elif obs_st == "OBSERVED_ZERO" or float(r["rainfall_mm"]) == 0.0:
-            val_str = "-"
-        else:
-            val_str = f"{float(r['rainfall_mm']):.1f}"
-        obs_map[(d_str, sid)] = val_str
-
-    # Build Header
-    station_names = dict(zip(meta_df["station_id"], meta_df["station_name"]))
-    header = ["Tanggal", "Tahun", "Bulan", "Hari", "Dasarian"] + [f"{sid} - {station_names.get(sid, sid)}" for sid in target_stations]
-
-    rows_data = []
-    for dr in date_rows:
-        dt = dr["observation_date"]
-        d_str = dt.strftime("%Y-%m-%d")
-        y = dr["year"]
-        m = dr["month"]
-        d = dr["day"]
-        das = 1 if d <= 10 else (2 if d <= 20 else 3)
-        row = [d_str, y, m, d, das]
-        for sid in target_stations:
-            val = obs_map.get((d_str, str(sid).strip().lower()), "9999")
-            row.append(val)
-        rows_data.append(row)
-
-    fmt = file_format.lower()
+    fmt = (file_format or "csv").lower().strip()
     timestamp_str = datetime.now().strftime("%Y%m%d_%H%M")
-    filename = f"dss_pik_curah_hujan_{timestamp_str}.{fmt}"
+    from backend.config import INSTITUTION_NAME
+
+    if res_mode == "HARIAN":
+        # Collect unique sorted dates
+        date_meta_map: Dict[str, Tuple[int, int, int]] = {}
+        obs_map: Dict[Tuple[str, str], Any] = {}
+        for r in obs_rows:
+            dt = r["observation_date"]
+            d_str = dt.strftime("%Y-%m-%d") if hasattr(dt, "strftime") else str(dt)[:10]
+            if d_str not in date_meta_map:
+                date_meta_map[d_str] = (int(r["year"]), int(r["month"]), int(r["day"]))
+            sid_u = str(r["station_id"]).strip().upper()
+            val_str: Any
+            obs_st = (r.get("obs_status") or "").strip().upper()
+            if obs_st == "TTU" or r.get("original_symbol") == "TTU":
+                val_str = "TTU"
+            elif obs_st in ("MISSING", "MISSING_INTERNAL", "DAMAGED", "AMBIGUOUS", "VOID") or obs_st.startswith("MISSING") or r.get("rainfall_mm") is None:
+                val_str = "9999"
+            elif obs_st == "OBSERVED_ZERO" or float(r["rainfall_mm"]) == 0.0:
+                val_str = "-"
+            else:
+                num_v = float(r["rainfall_mm"])
+                val_str = "9999" if num_v >= 8888.0 else round(num_v, 1)
+            obs_map[(d_str, sid_u)] = val_str
+
+        sorted_dates = sorted(date_meta_map.keys())
+        header = ["Tanggal", "Tahun", "Bulan", "Hari", "Dasarian"] + [
+            f"{m['station_id']} - {m['station_name']}" for m in target_meta
+        ]
+        rows_data = []
+        for d_str in sorted_dates:
+            y, m_num, d_num = date_meta_map[d_str]
+            das = 1 if d_num <= 10 else (2 if d_num <= 20 else 3)
+            row = [d_str, y, m_num, d_num, das]
+            for sid_u in target_sids:
+                row.append(obs_map.get((d_str, sid_u), "9999"))
+            rows_data.append(row)
+
+        sheet_title = "Curah Hujan Harian"
+        title_text = f"DATA CURAH HUJAN HARIAN — DSS-PIK {INSTITUTION_NAME.upper()}"
+        filename = f"dss_pik_curah_hujan_harian_{timestamp_str}.{fmt}"
+    else:
+        # Aggregate to DASARIAN or BULANAN with transparent valid/missing day counts
+        agg_buckets: Dict[Tuple[Any, ...], Dict[str, Any]] = {}
+        for r in obs_rows:
+            sid_u = str(r["station_id"]).strip().upper()
+            if sid_u not in station_info_map:
+                continue
+            y = int(r["year"])
+            m_num = int(r["month"])
+            d_num = int(r["day"])
+            das = 1 if d_num <= 10 else (2 if d_num <= 20 else 3)
+            if res_mode == "DASARIAN":
+                bucket_key = (y, m_num, das, sid_u)
+                exp_days = 10 if das in (1, 2) else (_cal.monthrange(y, m_num)[1] - 20)
+                period_str = f"{y}-{m_num:02d}-das{das}"
+            else:
+                bucket_key = (y, m_num, 0, sid_u)
+                exp_days = _cal.monthrange(y, m_num)[1]
+                period_str = f"{y}-{m_num:02d}"
+
+            b = agg_buckets.setdefault(bucket_key, {
+                "period": period_str,
+                "year": y,
+                "month": m_num,
+                "das": das if res_mode == "DASARIAN" else None,
+                "station_id": sid_u,
+                "exp_days": exp_days,
+                "total_mm": 0.0,
+                "valid_days": 0,
+                "rain_days": 0,
+            })
+            num_val = normalize_rainfall_for_numeric(r.get("rainfall_mm"), r.get("obs_status"))
+            if not pd.isna(num_val):
+                b["valid_days"] += 1
+                b["total_mm"] += float(num_val)
+                if float(num_val) >= 1.0:
+                    b["rain_days"] += 1
+
+        if not agg_buckets:
+            raise ValueError("Tidak ada data curah hujan teragregasi yang sesuai dengan filter yang dipilih.")
+
+        if res_mode == "DASARIAN":
+            header = [
+                "Periode", "Tahun", "Bulan", "Dasarian", "ID Stasiun", "Nama Stasiun", "Kabupaten/Kota",
+                "Total CH (mm)", "Hari Hujan (>=1mm)", "Hari Valid", "Hari Kosong", "Kelengkapan (%)",
+            ]
+        else:
+            header = [
+                "Periode", "Tahun", "Bulan", "ID Stasiun", "Nama Stasiun", "Kabupaten/Kota",
+                "Total CH (mm)", "Hari Hujan (>=1mm)", "Hari Valid", "Hari Kosong", "Kelengkapan (%)",
+            ]
+
+        rows_data = []
+        for bkey in sorted(agg_buckets.keys()):
+            b = agg_buckets[bkey]
+            sinfo = station_info_map[b["station_id"]]
+            valid_d = b["valid_days"]
+            exp_d = b["exp_days"]
+            miss_d = max(0, exp_d - valid_d)
+            comp_pct = round((valid_d / exp_d) * 100.0, 1) if exp_d > 0 else 0.0
+            total_val: Any = round(b["total_mm"], 1) if valid_d > 0 else None
+            if res_mode == "DASARIAN":
+                rows_data.append([
+                    b["period"], b["year"], b["month"], b["das"],
+                    sinfo["station_id"], sinfo["station_name"], sinfo["kabupaten"],
+                    total_val, b["rain_days"], valid_d, miss_d, comp_pct,
+                ])
+            else:
+                rows_data.append([
+                    b["period"], b["year"], b["month"],
+                    sinfo["station_id"], sinfo["station_name"], sinfo["kabupaten"],
+                    total_val, b["rain_days"], valid_d, miss_d, comp_pct,
+                ])
+
+        sheet_title = f"Curah Hujan {res_mode.title()}"
+        title_text = f"DATA CURAH HUJAN {res_mode} — DSS-PIK {INSTITUTION_NAME.upper()}"
+        filename = f"dss_pik_curah_hujan_{res_mode.lower()}_{timestamp_str}.{fmt}"
 
     if fmt == "xlsx":
         wb = openpyxl.Workbook()
         ws = wb.active
-        ws.title = "Curah Hujan Harian"
-
-        # Add Title Row
-        from backend.config import INSTITUTION_NAME
-        ws.append([f"DATA CURAH HUJAN HARIAN — DSS-PIK {INSTITUTION_NAME.upper()}"])
-        ws.append([f"Diekspor pada: {datetime.now().strftime('%Y-%m-%d %H:%M:%S WIB')}"])
+        ws.title = sheet_title
+        ws.append([title_text])
+        ws.append([f"Rentang: {start_date or 'Awal'} s.d. {end_date or 'Akhir'} | Pos: {len(target_meta)} | Baris: {len(rows_data)} | Diekspor: {datetime.now().strftime('%Y-%m-%d %H:%M:%S WIB')}"])
         ws.append([])
         ws.append(header)
 
-        # Style Header
         header_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
         header_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
         for col_idx in range(1, len(header) + 1):
@@ -888,6 +1010,7 @@ def export_rainfall_data(
         for r in rows_data:
             ws.append(r)
 
+        _autosize_worksheet(ws, header_row=4)
         output = io.BytesIO()
         wb.save(output)
         return output.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename
@@ -896,7 +1019,7 @@ def export_rainfall_data(
         writer = csv.writer(output_str)
         writer.writerow(header)
         for r in rows_data:
-            writer.writerow(r)
+            writer.writerow(["" if v is None else v for v in r])
         return output_str.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8", filename
 
 
@@ -907,9 +1030,12 @@ def export_spi_data(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     station_ids: Optional[List[str]] = None,
+    kabupaten: Optional[str] = None,
 ) -> Tuple[bytes, str, str]:
     """
     Exports SPI data in wide format for all or selected stations to CSV or XLSX.
+    Fixes station_id case-sensitivity mismatch between Parquet columns (UPPERCASE)
+    and station_metadata.parquet (lowercase).
     """
     spi_df = get_cached_spi_df(period_type, timescale)
     meta_df = get_station_metadata_df()
@@ -921,40 +1047,54 @@ def export_spi_data(
         date_mask &= (spi_df.index <= end_date)
 
     filtered_df = spi_df[date_mask].sort_index(ascending=True)
+    if filtered_df.empty:
+        raise ValueError(
+            f"Tidak ada data SPI {period_type.upper()} ({timescale.upper()}) pada rentang tanggal yang dipilih."
+        )
 
-    sid_filter = [s.strip().lower() for s in (station_ids or []) if s.strip()]
-    meta_sids_map = {str(s).strip().lower(): s for s in meta_df["station_id"].tolist()}
-    if sid_filter:
-        target_stations = [meta_sids_map[s] for s in sid_filter if s in meta_sids_map]
-    else:
-        target_stations = meta_df["station_id"].tolist()
+    # Case-insensitive column map: UPPERCASE station_id -> actual Parquet column name
+    col_upper_map = {str(c).strip().upper(): c for c in filtered_df.columns}
 
-    station_names = dict(zip(meta_df["station_id"], meta_df["station_name"]))
-    header = ["Tanggal"] + [f"{sid} - {station_names.get(sid, sid)}" for sid in target_stations]
+    target_meta = _resolve_target_stations_for_export(meta_df, station_ids=station_ids, kabupaten=kabupaten)
+    if not target_meta:
+        raise ValueError("Tidak ada pos pengamatan yang cocok dengan filter wilayah/stasiun yang dipilih.")
+
+    header = ["Tanggal"] + [f"{m['station_id']} - {m['station_name']}" for m in target_meta]
 
     rows_data = []
+    non_null_cells = 0
     for dt_str, r_series in filtered_df.iterrows():
-        row = [dt_str]
-        for sid in target_stations:
-            if sid in r_series.index:
-                val = r_series[sid]
-                row.append(round(float(val), 2) if pd.notnull(val) else "—")
+        row: List[Any] = [dt_str]
+        for m in target_meta:
+            actual_col = col_upper_map.get(m["station_id"])
+            if actual_col is not None and actual_col in r_series.index:
+                val = r_series[actual_col]
+                if pd.notnull(val):
+                    row.append(round(float(val), 2))
+                    non_null_cells += 1
+                else:
+                    row.append("—")
             else:
                 row.append("—")
         rows_data.append(row)
 
-    fmt = file_format.lower()
+    if non_null_cells == 0:
+        raise ValueError(
+            f"Tidak ditemukan nilai SPI {period_type.upper()} ({timescale.upper()}) untuk pos dan rentang tanggal yang dipilih."
+        )
+
+    fmt = (file_format or "csv").lower().strip()
     timestamp_str = datetime.now().strftime("%Y%m%d_%H%M")
     filename = f"dss_pik_spi_{period_type.lower()}_{timescale.lower()}_{timestamp_str}.{fmt}"
 
     if fmt == "xlsx":
         wb = openpyxl.Workbook()
         ws = wb.active
-        ws.title = f"SPI_{period_type}_{timescale}"
+        ws.title = f"SPI_{period_type.upper()}_{timescale.upper()}"[:31]
 
         from backend.config import INSTITUTION_NAME
         ws.append([f"DATA SPI {period_type.upper()} ({timescale.upper()}) — DSS-PIK {INSTITUTION_NAME.upper()}"])
-        ws.append([f"Diekspor pada: {datetime.now().strftime('%Y-%m-%d %H:%M:%S WIB')}"])
+        ws.append([f"Rentang: {filtered_df.index.min()} s.d. {filtered_df.index.max()} | Baris: {len(rows_data)} | Pos: {len(target_meta)} | Diekspor: {datetime.now().strftime('%Y-%m-%d %H:%M:%S WIB')}"])
         ws.append([])
         ws.append(header)
 
@@ -969,6 +1109,7 @@ def export_spi_data(
         for r in rows_data:
             ws.append(r)
 
+        _autosize_worksheet(ws, header_row=4)
         output = io.BytesIO()
         wb.save(output)
         return output.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename
@@ -987,66 +1128,114 @@ def export_probability_data(
     station_ids: Optional[List[str]] = None,
     parameters: Optional[List[str]] = None,
     issue_date: Optional[str] = None,
+    resolution: Optional[str] = None,
+    kabupaten: Optional[str] = None,
 ) -> Tuple[bytes, str, str]:
     """
     Exports forecast probability data across stations to CSV or XLSX.
+    Supports `period_id='ALL'` to export all target periods stored inside a chosen `issue_date` vintage.
     """
-    prob_res = get_probability_data(period_id=period_id, issue_date=issue_date, page=1, page_size=200)
-    items = prob_res["data"]
+    pid_norm = str(period_id or "").strip()
+    is_all_periods = pid_norm.upper() == "ALL" or not pid_norm
+    res_up = str(resolution or ("DASARIAN" if "-das" in pid_norm.lower() else "BULANAN")).strip().upper()
+    if res_up not in ("DASARIAN", "BULANAN"):
+        res_up = "DASARIAN"
 
-    sid_filter = set(s.strip().upper() for s in (station_ids or []) if s.strip())
+    items: List[Dict[str, Any]] = []
+    eff_issue = str(issue_date or "").strip() or None
+
+    if is_all_periods:
+        catalog = get_probability_vintage_catalog(resolution=res_up).get(res_up, [])
+        if not catalog:
+            raise ValueError(f"Tidak ada data probabilitas ECMWF {res_up} yang tersedia untuk diekspor.")
+        target_v = next((v for v in catalog if v["issue_date"] == eff_issue), None) if eff_issue else catalog[0]
+        if not target_v or not target_v.get("target_periods"):
+            raise ValueError(f"Tidak ditemukan periode target probabilitas {res_up} untuk vintage {eff_issue or 'terbaru'}.")
+        eff_issue = target_v["issue_date"]
+        for tp in target_v["target_periods"]:
+            prob_res = get_probability_data(period_id=tp["period_id"], issue_date=eff_issue, page=1, page_size=100)
+            items.extend(prob_res["data"])
+        period_slug = "semua_periode"
+    else:
+        prob_res = get_probability_data(period_id=pid_norm, issue_date=eff_issue, page=1, page_size=100)
+        items = list(prob_res["data"])
+        res_up = prob_res["meta"]["resolution"]
+        eff_issue = prob_res["meta"].get("active_vintage_issue") or eff_issue
+        period_slug = pid_norm
+
+    sid_filter = {s.strip().upper() for s in (station_ids or []) if s.strip()}
     if sid_filter:
         items = [it for it in items if str(it["station_id"]).strip().upper() in sid_filter]
+    kab_filter = str(kabupaten or "").strip().lower()
+    if kab_filter and kab_filter not in ("all", "semua"):
+        items = [it for it in items if kab_filter in str(it.get("kabupaten") or "").lower()]
 
-    header = [
-        "Periode",
-        "ID Stasiun",
-        "Nama Stasiun",
-        "Kabupaten",
-        "Jenis",
-        "Tanggal Terbit",
-        "pb20 (<20mm) [%]",
-        "pa150 (>150mm) [%]",
-        "pa200 (>200mm) [%]",
-        "pa300 (>300mm) [%]",
-        "Bulanan >300mm [%]",
-        "Bulanan >400mm [%]",
-        "Bulanan >500mm [%]",
-        "Sumber",
-    ]
+    if res_up == "DASARIAN":
+        has_any_val = any(
+            it.get("prob_below20") is not None
+            or it.get("prob_above150") is not None
+            or it.get("prob_above200") is not None
+            or it.get("prob_above300") is not None
+            for it in items
+        )
+        header = [
+            "Periode Target", "ID Stasiun", "Nama Stasiun", "Kabupaten/Kota", "Jenis",
+            "Vintage (Issue Date)", "pb20 (<20mm) [%]", "pa150 (>150mm) [%]",
+            "pa200 (>200mm) [%]", "pa300 (>300mm) [%]", "Sumber",
+        ]
+    else:
+        has_any_val = any(
+            it.get("prob_month_above300") is not None
+            or it.get("prob_month_above400") is not None
+            or it.get("prob_month_above500") is not None
+            for it in items
+        )
+        header = [
+            "Periode Target", "ID Stasiun", "Nama Stasiun", "Kabupaten/Kota", "Jenis",
+            "Vintage (Issue Date)", "Bulanan >300mm [%]", "Bulanan >400mm [%]",
+            "Bulanan >500mm [%]", "Sumber",
+        ]
+
+    if not items or not has_any_val:
+        raise ValueError(
+            "Tidak ada data probabilitas ECMWF yang tersedia untuk kombinasi vintage, periode target, dan filter yang dipilih."
+        )
 
     rows_data = []
     for it in items:
-        row = [
-            it["period_id"],
-            it["station_id"],
-            it["station_name"],
-            it["kabupaten"],
-            "ARG" if it.get("is_arg") else "Manual",
-            it["forecast_issue"],
-            f"{it['prob_below20']:.0f}%" if it.get("prob_below20") is not None else "—",
-            f"{it['prob_above150']:.0f}%" if it.get("prob_above150") is not None else "—",
-            f"{it['prob_above200']:.0f}%" if it.get("prob_above200") is not None else "—",
-            f"{it['prob_above300']:.0f}%" if it.get("prob_above300") is not None else "—",
-            f"{it['prob_month_above300']:.0f}%" if it.get("prob_month_above300") is not None else "—",
-            f"{it['prob_month_above400']:.0f}%" if it.get("prob_month_above400") is not None else "—",
-            f"{it['prob_month_above500']:.0f}%" if it.get("prob_month_above500") is not None else "—",
-            it["source"],
-        ]
+        if res_up == "DASARIAN":
+            row = [
+                it["period_id"], it["station_id"], it["station_name"], it["kabupaten"],
+                "ARG" if it.get("is_arg") else "Manual", it["forecast_issue"],
+                round(float(it["prob_below20"]), 1) if it.get("prob_below20") is not None else "—",
+                round(float(it["prob_above150"]), 1) if it.get("prob_above150") is not None else "—",
+                round(float(it["prob_above200"]), 1) if it.get("prob_above200") is not None else "—",
+                round(float(it["prob_above300"]), 1) if it.get("prob_above300") is not None else "—",
+                it["source"],
+            ]
+        else:
+            row = [
+                it["period_id"], it["station_id"], it["station_name"], it["kabupaten"],
+                "ARG" if it.get("is_arg") else "Manual", it["forecast_issue"],
+                round(float(it["prob_month_above300"]), 1) if it.get("prob_month_above300") is not None else "—",
+                round(float(it["prob_month_above400"]), 1) if it.get("prob_month_above400") is not None else "—",
+                round(float(it["prob_month_above500"]), 1) if it.get("prob_month_above500") is not None else "—",
+                it["source"],
+            ]
         rows_data.append(row)
 
-    fmt = file_format.lower()
+    fmt = (file_format or "csv").lower().strip()
     timestamp_str = datetime.now().strftime("%Y%m%d_%H%M")
-    filename = f"dss_pik_probabilitas_{period_id}_{timestamp_str}.{fmt}"
+    filename = f"dss_pik_probabilitas_{res_up.lower()}_{period_slug}_ver_{eff_issue or 'latest'}_{timestamp_str}.{fmt}"
 
     if fmt == "xlsx":
         wb = openpyxl.Workbook()
         ws = wb.active
-        ws.title = "Probabilitas Prakiraan"
+        ws.title = f"Probabilitas_{res_up}"[:31]
 
         from backend.config import INSTITUTION_NAME
-        ws.append([f"DATA PROBABILITAS PRAKIRAAN ({period_id}) — DSS-PIK {INSTITUTION_NAME.upper()}"])
-        ws.append([f"Diekspor pada: {datetime.now().strftime('%Y-%m-%d %H:%M:%S WIB')}"])
+        ws.append([f"DATA PROBABILITAS PRAKIRAAN ECMWF ({res_up}) — DSS-PIK {INSTITUTION_NAME.upper()}"])
+        ws.append([f"Vintage: {eff_issue or '-'} | Periode: {period_slug} | Baris: {len(rows_data)} | Diekspor: {datetime.now().strftime('%Y-%m-%d %H:%M:%S WIB')}"])
         ws.append([])
         ws.append(header)
 
@@ -1061,6 +1250,7 @@ def export_probability_data(
         for r in rows_data:
             ws.append(r)
 
+        _autosize_worksheet(ws, header_row=4)
         output = io.BytesIO()
         wb.save(output)
         return output.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename
@@ -1073,10 +1263,96 @@ def export_probability_data(
         return output_str.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8", filename
 
 
+def get_probability_vintage_catalog(
+    resolution: Optional[str] = None,
+) -> Dict[str, List[Dict[str, Any]]]:
+    """
+    Returns cascading Vintage (issue_date DESC) -> Target Periods (chronological ASC)
+    from `cews_forecast_snapshot` grouped cleanly per forecast_resolution ('DASARIAN' | 'BULANAN').
+    """
+    months_id = [
+        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+        "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+    ]
+    short_m = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+
+    def _fmt_issue(iss: str) -> str:
+        try:
+            dt = date.fromisoformat(str(iss)[:10])
+            return f"{dt.day:02d} {short_m[dt.month - 1]} {dt.year}"
+        except Exception:
+            return str(iss)
+
+    res_filter = str(resolution or "").strip().upper() or None
+    by_res: Dict[str, Dict[str, Dict[str, Any]]] = {"DASARIAN": {}, "BULANAN": {}}
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            sql = """
+                SELECT forecast_resolution,
+                       DATE_FORMAT(issue_date, '%%Y-%%m-%%d') AS issue_date,
+                       target_year, target_month, target_dasarian,
+                       COUNT(DISTINCT station_id) AS stations_count
+                FROM cews_forecast_snapshot
+            """
+            params: List[Any] = []
+            if res_filter in ("DASARIAN", "BULANAN"):
+                sql += " WHERE forecast_resolution = %s"
+                params.append(res_filter)
+            sql += """
+                GROUP BY forecast_resolution, issue_date, target_year, target_month, target_dasarian
+                ORDER BY issue_date DESC, target_year ASC, target_month ASC, target_dasarian ASC
+            """
+            cur.execute(sql, tuple(params))
+            for r in cur.fetchall():
+                rk = str(r["forecast_resolution"]).upper()
+                if rk not in by_res:
+                    continue
+                iss = str(r["issue_date"])
+                yr = int(r["target_year"])
+                mo = int(r["target_month"])
+                das = int(r["target_dasarian"])
+                stns = int(r["stations_count"] or 0)
+                if rk == "DASARIAN":
+                    pid = f"{yr}-{mo:02d}-das{das}"
+                    das_roman = "I" if das == 1 else ("II" if das == 2 else "III")
+                    label = f"Dasarian {das_roman} {months_id[mo - 1]} {yr}"
+                else:
+                    pid = f"{yr}-{mo:02d}"
+                    label = f"{months_id[mo - 1]} {yr}"
+
+                v_entry = by_res[rk].setdefault(iss, {
+                    "issue_date": iss,
+                    "issue_label": _fmt_issue(iss),
+                    "resolution": rk,
+                    "stations_count": 0,
+                    "periods_count": 0,
+                    "target_periods": [],
+                })
+                if not any(tp["period_id"] == pid for tp in v_entry["target_periods"]):
+                    v_entry["target_periods"].append({
+                        "period_id": pid,
+                        "label": label,
+                        "year": yr,
+                        "month": mo,
+                        "dasarian": das if rk == "DASARIAN" else 0,
+                        "stations_count": stns,
+                    })
+                v_entry["stations_count"] = max(v_entry["stations_count"], stns)
+
+    out: Dict[str, List[Dict[str, Any]]] = {"DASARIAN": [], "BULANAN": []}
+    for rk in ("DASARIAN", "BULANAN"):
+        v_sorted = sorted(by_res[rk].values(), key=lambda x: x["issue_date"], reverse=True)
+        for v in v_sorted:
+            v["periods_count"] = len(v["target_periods"])
+        out[rk] = v_sorted
+    return out
+
+
 def get_probability_periods_list() -> Dict[str, Any]:
     """
     Returns available distinct target forecast periods from cews_forecast_snapshot,
-    categorized by DASARIAN and BULANAN, with available vintages.
+    categorized by DASARIAN and BULANAN, with available vintages AND cascading vintage_catalog.
     """
     months_id = [
         "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -1137,7 +1413,160 @@ def get_probability_periods_list() -> Dict[str, Any]:
         "dasarian": dasarian_periods,
         "bulanan": bulanan_periods,
         "all": dasarian_periods + bulanan_periods,
+        "vintage_catalog": get_probability_vintage_catalog(),
     }
+
+
+def get_export_preview_summary(
+    dataset: str,
+    resolution: Optional[str] = None,
+    timescale: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    period_id: Optional[str] = None,
+    issue_date: Optional[str] = None,
+    station_ids: Optional[List[str]] = None,
+    kabupaten: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Lightweight pre-download count & readiness check for Pusat Unduh Data so users
+    always see exact matching row & station counts before clicking Unduh.
+    """
+    from backend.ecmwf_forecast_service import get_deterministic_vintage_catalog
+
+    ds = str(dataset or "").strip().upper()
+    meta_df = get_station_metadata_df()
+    target_meta = _resolve_target_stations_for_export(meta_df, station_ids=station_ids, kabupaten=kabupaten)
+    target_sids = [m["station_id"] for m in target_meta]
+
+    if not target_sids:
+        return {"ready": False, "row_count": 0, "station_count": 0, "range_label": "-", "message": "Tidak ada pos cocok dengan filter."}
+
+    if ds == "RAINFALL":
+        res_mode = str(resolution or "HARIAN").strip().upper()
+        where_parts = ["(obs_status IS NULL OR UPPER(obs_status) != 'VOID')"]
+        params: List[Any] = []
+        if start_date:
+            where_parts.append("observation_date >= %s")
+            params.append(start_date)
+        if end_date:
+            where_parts.append("observation_date <= %s")
+            params.append(end_date)
+        if station_ids or (kabupaten and str(kabupaten).strip().upper() not in ("", "ALL", "SEMUA")):
+            ph = ",".join(["%s"] * len(target_sids))
+            where_parts.append(f"UPPER(station_id) IN ({ph})")
+            params.extend(target_sids)
+        where_sql = "WHERE " + " AND ".join(where_parts)
+
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                if res_mode == "HARIAN":
+                    cur.execute(
+                        f"""
+                        SELECT COUNT(DISTINCT observation_date) AS rows_cnt,
+                               COUNT(DISTINCT station_id) AS stn_cnt,
+                               MIN(observation_date) AS min_d,
+                               MAX(observation_date) AS max_d
+                        FROM cews_rainfall_daily
+                        {where_sql}
+                        """,
+                        tuple(params),
+                    )
+                elif res_mode == "DASARIAN":
+                    cur.execute(
+                        f"""
+                        SELECT COUNT(DISTINCT CONCAT(year, '-', LPAD(month,2,'0'), '-', IF(day<=10,1,IF(day<=20,2,3)), '|', UPPER(station_id))) AS rows_cnt,
+                               COUNT(DISTINCT station_id) AS stn_cnt,
+                               MIN(observation_date) AS min_d,
+                               MAX(observation_date) AS max_d
+                        FROM cews_rainfall_daily
+                        {where_sql}
+                        """,
+                        tuple(params),
+                    )
+                else:
+                    cur.execute(
+                        f"""
+                        SELECT COUNT(DISTINCT CONCAT(year, '-', LPAD(month,2,'0'), '|', UPPER(station_id))) AS rows_cnt,
+                               COUNT(DISTINCT station_id) AS stn_cnt,
+                               MIN(observation_date) AS min_d,
+                               MAX(observation_date) AS max_d
+                        FROM cews_rainfall_daily
+                        {where_sql}
+                        """,
+                        tuple(params),
+                    )
+                r = cur.fetchone() or {}
+        row_cnt = int(r.get("rows_cnt") or 0)
+        stn_cnt = int(r.get("stn_cnt") or 0)
+        min_d = r["min_d"].strftime("%Y-%m-%d") if hasattr(r.get("min_d"), "strftime") else (str(r.get("min_d")) if r.get("min_d") else None)
+        max_d = r["max_d"].strftime("%Y-%m-%d") if hasattr(r.get("max_d"), "strftime") else (str(r.get("max_d")) if r.get("max_d") else None)
+        return {
+            "ready": row_cnt > 0,
+            "row_count": row_cnt,
+            "station_count": stn_cnt,
+            "range_label": f"{min_d} s/d {max_d}" if (min_d and max_d) else "-",
+            "message": None if row_cnt > 0 else "Tidak ada data curah hujan pada rentang & filter yang dipilih.",
+        }
+
+    if ds == "SPI":
+        pt = str(resolution or "DASARIAN").strip().upper()
+        ts = str(timescale or "30D").strip().upper()
+        try:
+            spi_df = get_cached_spi_df(pt, ts)
+        except Exception:
+            return {"ready": False, "row_count": 0, "station_count": 0, "range_label": "-", "message": f"Dataset SPI {pt} {ts} belum tersedia."}
+        mask = pd.Series(True, index=spi_df.index)
+        if start_date:
+            mask &= (spi_df.index >= start_date)
+        if end_date:
+            mask &= (spi_df.index <= end_date)
+        sub = spi_df[mask]
+        col_upper_map = {str(c).strip().upper(): c for c in sub.columns}
+        matched_cols = [col_upper_map[s] for s in target_sids if s in col_upper_map]
+        if sub.empty or not matched_cols:
+            return {"ready": False, "row_count": 0, "station_count": 0, "range_label": "-", "message": "Tidak ada baris SPI yang cocok dengan filter."}
+        non_empty_stns = int(sum(1 for c in matched_cols if sub[c].notna().any()))
+        row_cnt = int(len(sub)) if non_empty_stns > 0 else 0
+        return {
+            "ready": row_cnt > 0,
+            "row_count": row_cnt,
+            "station_count": non_empty_stns,
+            "range_label": f"{sub.index.min()} s/d {sub.index.max()}",
+            "message": None if row_cnt > 0 else "Seluruh pos terpilih tidak memiliki nilai SPI pada rentang ini.",
+        }
+
+    if ds in ("PROBABILITY", "PROBABILITAS", "DETERMINISTIC", "DETERMINISTIK"):
+        is_det = ds in ("DETERMINISTIC", "DETERMINISTIK")
+        res_up = str(resolution or "DASARIAN").strip().upper()
+        cat = (
+            get_deterministic_vintage_catalog(resolution=res_up).get(res_up, [])
+            if is_det
+            else get_probability_vintage_catalog(resolution=res_up).get(res_up, [])
+        )
+        target_v = next((v for v in cat if v["issue_date"] == str(issue_date or "").strip()), None) if issue_date else (cat[0] if cat else None)
+        if not target_v:
+            return {"ready": False, "row_count": 0, "station_count": 0, "range_label": "-", "message": "Vintage prakiraan belum tersedia."}
+        tps = target_v.get("target_periods") or []
+        pid_norm = str(period_id or "ALL").strip()
+        if pid_norm.upper() == "ALL" or not pid_norm:
+            selected_tps = tps
+            range_lbl = f"Vintage {target_v['issue_label']} ({len(selected_tps)} periode target)"
+        else:
+            selected_tps = [tp for tp in tps if tp["period_id"] == pid_norm]
+            range_lbl = f"Vintage {target_v['issue_label']} • {selected_tps[0]['label']}" if selected_tps else "-"
+        if not selected_tps:
+            return {"ready": False, "row_count": 0, "station_count": 0, "range_label": "-", "message": "Periode target tidak ditemukan pada vintage terpilih."}
+        row_cnt = len(selected_tps) * len(target_sids)
+        return {
+            "ready": row_cnt > 0,
+            "row_count": row_cnt,
+            "station_count": len(target_sids),
+            "range_label": range_lbl,
+            "message": None,
+        }
+
+    raise ValueError(f"Kategori dataset tidak dikenal: '{dataset}'")
 
 
 def get_export_availability_metadata() -> Dict[str, Any]:
@@ -1149,17 +1578,21 @@ def get_export_availability_metadata() -> Dict[str, Any]:
     from backend.ecmwf_forecast_service import (
         get_deterministic_periods_list,
         get_deterministic_vintages,
+        get_deterministic_vintage_catalog,
     )
+    from backend.config import ARG_STATION_IDS
 
     # 1. Rainfall (cews_rainfall_daily, excluding VOID)
     rainfall_meta: Dict[str, Any] = {
         "available": False,
         "min_date": None,
         "max_date": None,
+        "manual_max_date": None,
         "stations_with_data": 0,
         "total_records": 0,
     }
     try:
+        arg_ph = ",".join(["%s"] * len(ARG_STATION_IDS))
         with get_db() as conn:
             with conn.cursor() as cur:
                 cur.execute("""
@@ -1172,20 +1605,33 @@ def get_export_availability_metadata() -> Dict[str, Any]:
                     WHERE obs_status IS NULL OR UPPER(obs_status) != 'VOID'
                 """)
                 rr = cur.fetchone()
+                cur.execute(
+                    f"""
+                    SELECT MAX(observation_date) AS manual_max_date
+                    FROM cews_rainfall_daily
+                    WHERE (obs_status IS NULL OR UPPER(obs_status) != 'VOID')
+                      AND UPPER(station_id) NOT IN ({arg_ph})
+                    """,
+                    tuple(ARG_STATION_IDS),
+                )
+                mm_row = cur.fetchone() or {}
+                m_max = mm_row.get("manual_max_date")
+                m_max_str = m_max.strftime("%Y-%m-%d") if hasattr(m_max, "strftime") else (str(m_max) if m_max else None)
                 if rr and rr["total_records"] and int(rr["total_records"]) > 0:
                     rainfall_meta = {
                         "available": True,
                         "min_date": rr["min_date"].strftime("%Y-%m-%d") if hasattr(rr["min_date"], "strftime") else str(rr["min_date"]),
                         "max_date": rr["max_date"].strftime("%Y-%m-%d") if hasattr(rr["max_date"], "strftime") else str(rr["max_date"]),
+                        "manual_max_date": m_max_str,
                         "stations_with_data": int(rr["stations_with_data"] or 0),
                         "total_records": int(rr["total_records"] or 0),
                     }
     except Exception as exc:
         rainfall_meta["error"] = str(exc)
 
-    # 2. SPI (Parquet canonical series by resolution & timescale; date is stored in DataFrame index)
+    # 2. SPI (Parquet canonical series by resolution & timescale: DASARIAN, DAILY, BULANAN)
     spi_matrix: Dict[str, Dict[str, Any]] = {}
-    for pt in ("DASARIAN", "DAILY"):
+    for pt in ("DASARIAN", "DAILY", "BULANAN"):
         for ts in ("30D", "90D"):
             key = f"{pt}_{ts}"
             try:
@@ -1227,85 +1673,74 @@ def get_export_availability_metadata() -> Dict[str, Any]:
 
     # 3. ECMWF Probability (cews_forecast_snapshot)
     prob_periods = get_probability_periods_list()
+    prob_catalog = prob_periods.get("vintage_catalog") or get_probability_vintage_catalog()
     prob_vintages_by_res: Dict[str, List[Dict[str, Any]]] = {"DASARIAN": [], "BULANAN": []}
-    try:
-        with get_db() as conn:
-            with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT forecast_resolution,
-                           DATE_FORMAT(issue_date, '%Y-%m-%d') AS issue_date,
-                           COUNT(DISTINCT station_id) AS stations_count,
-                           COUNT(DISTINCT CONCAT(target_year, '-', LPAD(target_month, 2, '0'), '-', target_dasarian)) AS periods_count
-                    FROM cews_forecast_snapshot
-                    GROUP BY forecast_resolution, issue_date
-                    ORDER BY issue_date DESC
-                """)
-                for r in cur.fetchall():
-                    res_k = str(r["forecast_resolution"]).upper()
-                    if res_k in prob_vintages_by_res:
-                        prob_vintages_by_res[res_k].append({
-                            "issue_date": r["issue_date"],
-                            "stations_count": int(r["stations_count"] or 0),
-                            "periods_count": int(r["periods_count"] or 0),
-                        })
-    except Exception:
-        pass
+    for rk in ("DASARIAN", "BULANAN"):
+        prob_vintages_by_res[rk] = [
+            {
+                "issue_date": v["issue_date"],
+                "issue_label": v["issue_label"],
+                "stations_count": v["stations_count"],
+                "periods_count": v["periods_count"],
+            }
+            for v in prob_catalog.get(rk, [])
+        ]
 
     # 4. ECMWF Deterministic (cews_forecast_deterministic_snapshot, active is_voided = 0 only)
     det_periods = get_deterministic_periods_list()
+    det_catalog = det_periods.get("vintage_catalog") or get_deterministic_vintage_catalog()
     det_vintages_das = get_deterministic_vintages(resolution="DASARIAN", include_voided=False).get("vintages", [])
     det_vintages_bul = get_deterministic_vintages(resolution="BULANAN", include_voided=False).get("vintages", [])
 
     det_period_vintages: Dict[str, List[str]] = {}
-    try:
-        with get_db() as conn:
-            with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT forecast_resolution, target_year, target_month, target_dasarian,
-                           GROUP_CONCAT(DISTINCT DATE_FORMAT(issue_date, '%Y-%m-%d') ORDER BY issue_date DESC) AS vintages
-                    FROM cews_forecast_deterministic_snapshot
-                    WHERE is_voided = 0
-                    GROUP BY forecast_resolution, target_year, target_month, target_dasarian
-                """)
-                for r in cur.fetchall():
-                    res_k = str(r["forecast_resolution"]).upper()
-                    y, m, d = int(r["target_year"]), int(r["target_month"]), int(r["target_dasarian"])
-                    pid = f"{y}-{m:02d}-das{d}" if res_k == "DASARIAN" else f"{y}-{m:02d}"
-                    det_period_vintages[f"{res_k}:{pid}"] = str(r["vintages"]).split(",") if r["vintages"] else []
-    except Exception:
-        pass
+    for rk in ("DASARIAN", "BULANAN"):
+        for v in det_catalog.get(rk, []):
+            for tp in v.get("target_periods", []):
+                det_period_vintages.setdefault(f"{rk}:{tp['period_id']}", []).append(v["issue_date"])
 
     for p in det_periods.get("dasarian", []):
         p["available_vintages"] = det_period_vintages.get(f"DASARIAN:{p['period_id']}", [])
     for p in det_periods.get("bulanan", []):
         p["available_vintages"] = det_period_vintages.get(f"BULANAN:{p['period_id']}", [])
 
+    # Canonical Kabupaten/Kota list from station metadata
+    meta_df = get_station_metadata_df()
+    kab_col = "kabupaten" if "kabupaten" in meta_df.columns else "regency"
+    kabupaten_list = sorted(
+        {str(v).strip() for v in meta_df[kab_col].dropna().tolist() if str(v).strip()}
+    ) if kab_col in meta_df.columns else []
+
     return {
         "rainfall": rainfall_meta,
         "spi": spi_matrix,
+        "kabupaten_list": kabupaten_list,
         "ecmwf": {
             "probability": {
                 "DASARIAN": {
-                    "available": len(prob_periods.get("dasarian", [])) > 0,
+                    "available": len(prob_catalog.get("DASARIAN", [])) > 0,
                     "periods": prob_periods.get("dasarian", []),
                     "vintages": prob_vintages_by_res["DASARIAN"],
+                    "vintage_catalog": prob_catalog.get("DASARIAN", []),
                 },
                 "BULANAN": {
-                    "available": len(prob_periods.get("bulanan", [])) > 0,
+                    "available": len(prob_catalog.get("BULANAN", [])) > 0,
                     "periods": prob_periods.get("bulanan", []),
                     "vintages": prob_vintages_by_res["BULANAN"],
+                    "vintage_catalog": prob_catalog.get("BULANAN", []),
                 },
             },
             "deterministic": {
                 "DASARIAN": {
-                    "available": len(det_periods.get("dasarian", [])) > 0,
+                    "available": len(det_catalog.get("DASARIAN", [])) > 0,
                     "periods": det_periods.get("dasarian", []),
                     "vintages": det_vintages_das,
+                    "vintage_catalog": det_catalog.get("DASARIAN", []),
                 },
                 "BULANAN": {
-                    "available": len(det_periods.get("bulanan", [])) > 0,
+                    "available": len(det_catalog.get("BULANAN", [])) > 0,
                     "periods": det_periods.get("bulanan", []),
                     "vintages": det_vintages_bul,
+                    "vintage_catalog": det_catalog.get("BULANAN", []),
                 },
             },
         },

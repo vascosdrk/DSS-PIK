@@ -12,6 +12,7 @@ import {
   CloudRain,
   Loader2,
   Database,
+  Check,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 
@@ -34,10 +35,29 @@ function defaultWindowStart(minDate, maxDate, daysBack = 30) {
   return candStr;
 }
 
+function monthToStartDate(ym, minDate) {
+  if (!ym || ym.length < 7) return minDate || '';
+  const candidate = `${ym.slice(0, 7)}-01`;
+  if (minDate && candidate < minDate) return minDate;
+  return candidate;
+}
+
+function monthToEndDate(ym, maxDate) {
+  if (!ym || ym.length < 7) return maxDate || '';
+  const [yStr, mStr] = ym.slice(0, 7).split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!y || !m) return maxDate || '';
+  const lastDay = new Date(y, m, 0).getDate();
+  const candidate = `${yStr}-${mStr}-${String(lastDay).padStart(2, '0')}`;
+  if (maxDate && candidate > maxDate) return maxDate;
+  return candidate;
+}
+
 /**
  * DataDownloadModal — Pusat Unduh Data DSS-PIK
- * Seluruh opsi rentang tanggal, periode, dan vintage mengikuti isi database aktual
- * melalui GET /api/v1/export/availability (tanpa tanggal atau periode statis).
+ * Seluruh opsi resolusi, rentang tanggal, periode, dan vintage mengikuti isi basis data aktual
+ * melalui GET /api/v1/export/availability & GET /api/v1/export/preview.
  */
 export default function DataDownloadModal({
   isOpen,
@@ -54,24 +74,32 @@ export default function DataDownloadModal({
   const [loadingMeta, setLoadingMeta] = useState(false);
   const [metaError, setMetaError] = useState('');
 
-  // Stations master list
+  // Wilayah & Stations master list
   const [stationsMaster, setStationsMaster] = useState([]);
+  const [selectedKabupaten, setSelectedKabupaten] = useState('ALL');
   const [stationSelectionMode, setStationSelectionMode] = useState('ALL'); // 'ALL' | 'SINGLE' | 'MULTI'
   const [selectedStationIds, setSelectedStationIds] = useState([]);
 
-  // Rainfall / SPI date range (strictly hydrated from actual DB availability)
+  // Rainfall options
+  const [rainfallResolution, setRainfallResolution] = useState('HARIAN'); // 'HARIAN' | 'DASARIAN' | 'BULANAN'
+
+  // Shared date range (hydrated from actual DB bounds)
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
   // SPI options
-  const [spiPeriodType, setSpiPeriodType] = useState('DASARIAN'); // 'DASARIAN' | 'DAILY'
+  const [spiPeriodType, setSpiPeriodType] = useState('DASARIAN'); // 'DASARIAN' | 'DAILY' | 'BULANAN'
   const [spiTimescale, setSpiTimescale] = useState('30D'); // '30D' | '90D'
 
-  // ECMWF options
+  // ECMWF options (STRICT cascading: Vintage -> Periode Target)
   const [ecmwfResolution, setEcmwfResolution] = useState('DASARIAN'); // 'DASARIAN' | 'BULANAN'
   const [ecmwfDataType, setEcmwfDataType] = useState('PROBABILITAS'); // 'PROBABILITAS' | 'DETERMINISTIK'
-  const [selectedPeriodId, setSelectedPeriodId] = useState('');
   const [selectedIssueDate, setSelectedIssueDate] = useState('');
+  const [selectedPeriodId, setSelectedPeriodId] = useState('ALL');
+
+  // Pre-download preview count state
+  const [previewInfo, setPreviewInfo] = useState(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
 
   // Download feedback state
   const [downloading, setDownloading] = useState(false);
@@ -135,13 +163,28 @@ export default function DataDownloadModal({
   const ecmwfBranchKey = ecmwfDataType === 'DETERMINISTIK' ? 'deterministic' : 'probability';
   const ecmwfMeta = availability?.ecmwf?.[ecmwfBranchKey]?.[ecmwfResolution] || null;
 
+  // Auto-switch SPI timescale if user picks a resolution where current timescale is unavailable
+  useEffect(() => {
+    if (dataType !== 'SPI' || !availability?.spi) return;
+    const cur = availability.spi[`${spiPeriodType}_${spiTimescale}`];
+    if (!cur?.available) {
+      const altTs = spiTimescale === '30D' ? '90D' : '30D';
+      if (availability.spi[`${spiPeriodType}_${altTs}`]?.available) {
+        setSpiTimescale(altTs);
+      }
+    }
+  }, [dataType, spiPeriodType, spiTimescale, availability]);
+
   // Hydrate Rainfall / SPI date range strictly from actual DB bounds
+  // Anchor rainfall default end date to manual_max_date when present so all 57 pos have data in default window
   useEffect(() => {
     if (!availability) return;
     if (dataType === 'RAINFALL') {
       if (rainfallMeta?.available && rainfallMeta.max_date) {
-        setEndDate(rainfallMeta.max_date);
-        setStartDate(defaultWindowStart(rainfallMeta.min_date, rainfallMeta.max_date, 30));
+        const anchorEnd = rainfallMeta.manual_max_date || rainfallMeta.max_date;
+        const lookbackDays = rainfallResolution === 'BULANAN' ? 365 : rainfallResolution === 'DASARIAN' ? 90 : 30;
+        setEndDate(anchorEnd);
+        setStartDate(defaultWindowStart(rainfallMeta.min_date, anchorEnd, lookbackDays));
       } else {
         setStartDate('');
         setEndDate('');
@@ -155,45 +198,75 @@ export default function DataDownloadModal({
         setEndDate('');
       }
     }
-  }, [availability, dataType, spiPeriodType, spiTimescale, rainfallMeta, spiMeta]);
+  }, [availability, dataType, rainfallResolution, spiPeriodType, spiTimescale, rainfallMeta, spiMeta]);
 
-  // Hydrate ECMWF target period & active vintage strictly from actual DB records
-  const availableEcmwfPeriods = useMemo(() => ecmwfMeta?.periods || [], [ecmwfMeta]);
+  // Cascading ECMWF Vintage -> Target Periods
+  const ecmwfVintageCatalog = useMemo(() => ecmwfMeta?.vintage_catalog || [], [ecmwfMeta]);
 
   useEffect(() => {
     if (dataType !== 'ECMWF') return;
-    if (availableEcmwfPeriods.length > 0) {
-      const matched = availableEcmwfPeriods.find((p) => p.period_id === selectedPeriodId);
-      const targetPeriod = matched || availableEcmwfPeriods[0];
-      setSelectedPeriodId(targetPeriod.period_id);
-      const vList = targetPeriod.available_vintages || [];
-      setSelectedIssueDate(vList[0] || targetPeriod.latest_vintage || targetPeriod.latest_issue_date || '');
+    if (ecmwfVintageCatalog.length > 0) {
+      const matched = ecmwfVintageCatalog.find((v) => v.issue_date === selectedIssueDate);
+      const chosen = matched || ecmwfVintageCatalog[0];
+      setSelectedIssueDate(chosen.issue_date);
+      const tps = chosen.target_periods || [];
+      setSelectedPeriodId((prev) => {
+        if (prev === 'ALL') return tps.length > 1 ? 'ALL' : (tps[0]?.period_id || 'ALL');
+        if (tps.some((tp) => tp.period_id === prev)) return prev;
+        return tps.length > 1 ? 'ALL' : (tps[0]?.period_id || 'ALL');
+      });
     } else {
-      setSelectedPeriodId('');
       setSelectedIssueDate('');
+      setSelectedPeriodId('ALL');
     }
-  }, [dataType, ecmwfResolution, ecmwfDataType, availableEcmwfPeriods]);
+  }, [dataType, ecmwfResolution, ecmwfDataType, ecmwfVintageCatalog]);
 
-  const activeEcmwfPeriodObj = useMemo(
-    () => availableEcmwfPeriods.find((p) => p.period_id === selectedPeriodId) || null,
-    [availableEcmwfPeriods, selectedPeriodId]
+  const activeEcmwfVintageObj = useMemo(
+    () => ecmwfVintageCatalog.find((v) => v.issue_date === selectedIssueDate) || ecmwfVintageCatalog[0] || null,
+    [ecmwfVintageCatalog, selectedIssueDate]
   );
 
-  const availableVintagesForPeriod = useMemo(() => {
-    if (!activeEcmwfPeriodObj) return [];
-    const list = activeEcmwfPeriodObj.available_vintages || [];
-    if (list.length > 0) return list;
-    const fallback = activeEcmwfPeriodObj.latest_vintage || activeEcmwfPeriodObj.latest_issue_date;
-    return fallback ? [fallback] : [];
-  }, [activeEcmwfPeriodObj]);
+  const dependentEcmwfPeriods = useMemo(
+    () => activeEcmwfVintageObj?.target_periods || [],
+    [activeEcmwfVintageObj]
+  );
 
-  // Keep selectedIssueDate synchronized when target period changes
-  const handleSelectEcmwfPeriod = (pid) => {
-    setSelectedPeriodId(pid);
-    const obj = availableEcmwfPeriods.find((p) => p.period_id === pid);
-    const vList = obj?.available_vintages || [];
-    setSelectedIssueDate(vList[0] || obj?.latest_vintage || obj?.latest_issue_date || '');
+  const handleSelectEcmwfVintage = (issueDateVal) => {
+    setSelectedIssueDate(issueDateVal);
+    const vObj = ecmwfVintageCatalog.find((v) => v.issue_date === issueDateVal);
+    const tps = vObj?.target_periods || [];
+    setSelectedPeriodId(tps.length > 1 ? 'ALL' : (tps[0]?.period_id || 'ALL'));
   };
+
+  // Kabupaten list & filtered stations
+  const kabupatenOptions = useMemo(() => {
+    if (Array.isArray(availability?.kabupaten_list) && availability.kabupaten_list.length > 0) {
+      return availability.kabupaten_list;
+    }
+    const set = new Set();
+    stationsMaster.forEach((s) => {
+      if (s.kabupaten) set.add(s.kabupaten);
+    });
+    return Array.from(set).sort();
+  }, [availability, stationsMaster]);
+
+  const visibleStations = useMemo(() => {
+    if (selectedKabupaten === 'ALL') return stationsMaster;
+    return stationsMaster.filter((s) => s.kabupaten === selectedKabupaten);
+  }, [stationsMaster, selectedKabupaten]);
+
+  // Keep selectedStationIds aligned when kabupaten filter changes
+  useEffect(() => {
+    if (selectedKabupaten === 'ALL') return;
+    const allowed = new Set(visibleStations.map((s) => s.station_id));
+    setSelectedStationIds((prev) => {
+      const kept = prev.filter((id) => allowed.has(id));
+      if (stationSelectionMode === 'SINGLE' && kept.length === 0 && visibleStations.length > 0) {
+        return [visibleStations[0].station_id];
+      }
+      return kept;
+    });
+  }, [selectedKabupaten, visibleStations, stationSelectionMode]);
 
   // Determine whether active dataset is actually available for export
   const isActiveDatasetAvailable = useMemo(() => {
@@ -201,10 +274,131 @@ export default function DataDownloadModal({
     if (dataType === 'RAINFALL') return Boolean(rainfallMeta?.available);
     if (dataType === 'SPI') return Boolean(spiMeta?.available);
     if (dataType === 'ECMWF') {
-      return Boolean(ecmwfMeta?.available && selectedPeriodId && selectedIssueDate);
+      return Boolean(ecmwfMeta?.available && selectedIssueDate && dependentEcmwfPeriods.length > 0);
     }
     return false;
-  }, [availability, dataType, rainfallMeta, spiMeta, ecmwfMeta, selectedPeriodId, selectedIssueDate]);
+  }, [availability, dataType, rainfallMeta, spiMeta, ecmwfMeta, selectedIssueDate, dependentEcmwfPeriods]);
+
+  // Build active station_ids / kabupaten query params
+  const buildFilterTargetParams = () => {
+    const out = {};
+    if (stationSelectionMode === 'SINGLE' && selectedStationIds.length > 0) {
+      out.station_ids = selectedStationIds[0];
+    } else if (stationSelectionMode === 'MULTI' && selectedStationIds.length > 0) {
+      out.station_ids = selectedStationIds.join(',');
+    } else if (selectedKabupaten !== 'ALL') {
+      out.kabupaten = selectedKabupaten;
+    }
+    return out;
+  };
+
+  // Live pre-download preview count via GET /api/v1/export/preview
+  useEffect(() => {
+    if (!isOpen || loadingMeta || !isActiveDatasetAvailable) {
+      setPreviewInfo(null);
+      return;
+    }
+    if (stationSelectionMode !== 'ALL' && selectedStationIds.length === 0) {
+      setPreviewInfo({
+        ready: false,
+        row_count: 0,
+        station_count: 0,
+        range_label: '-',
+        message: 'Pilih minimal 1 pos pengamatan terlebih dahulu.',
+      });
+      return;
+    }
+    if (dataType !== 'ECMWF' && (!startDate || !endDate || startDate > endDate)) {
+      setPreviewInfo({
+        ready: false,
+        row_count: 0,
+        station_count: 0,
+        range_label: '-',
+        message: 'Rentang tanggal tidak valid (Tanggal Mulai harus <= Tanggal Selesai).',
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    const targetFilter = buildFilterTargetParams();
+    const params = { ...targetFilter };
+
+    if (dataType === 'RAINFALL') {
+      params.dataset = 'RAINFALL';
+      params.resolution = rainfallResolution;
+      params.start_date = startDate;
+      params.end_date = endDate;
+    } else if (dataType === 'SPI') {
+      params.dataset = 'SPI';
+      params.resolution = spiPeriodType;
+      params.timescale = spiTimescale;
+      params.start_date = startDate;
+      params.end_date = endDate;
+    } else if (dataType === 'ECMWF') {
+      params.dataset = ecmwfDataType;
+      params.resolution = ecmwfResolution;
+      params.issue_date = selectedIssueDate;
+      params.period_id = selectedPeriodId || 'ALL';
+    }
+
+    setLoadingPreview(true);
+    authFetch(API_ENDPOINTS.EXPORT_PREVIEW(params), { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setPreviewInfo(data);
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          console.warn('Preview check failed:', err);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingPreview(false);
+      });
+
+    return () => controller.abort();
+  }, [
+    isOpen,
+    loadingMeta,
+    isActiveDatasetAvailable,
+    dataType,
+    rainfallResolution,
+    spiPeriodType,
+    spiTimescale,
+    ecmwfDataType,
+    ecmwfResolution,
+    selectedIssueDate,
+    selectedPeriodId,
+    startDate,
+    endDate,
+    selectedKabupaten,
+    stationSelectionMode,
+    selectedStationIds,
+  ]);
+
+  const applyQuickDatePreset = (preset, metaObj) => {
+    if (!metaObj?.max_date) return;
+    const minD = metaObj.min_date || metaObj.max_date;
+    const maxD = metaObj.manual_max_date || metaObj.max_date;
+    if (preset === 'ALL') {
+      setStartDate(minD);
+      setEndDate(metaObj.max_date);
+    } else if (preset === 'YTD') {
+      const y = maxD.slice(0, 4);
+      const ytdStart = `${y}-01-01`;
+      setStartDate(ytdStart < minD ? minD : ytdStart);
+      setEndDate(maxD);
+    } else if (preset === '1M') {
+      setStartDate(defaultWindowStart(minD, maxD, 30));
+      setEndDate(maxD);
+    } else if (preset === '3M') {
+      setStartDate(defaultWindowStart(minD, maxD, 90));
+      setEndDate(maxD);
+    } else if (preset === '1Y') {
+      setStartDate(defaultWindowStart(minD, maxD, 365));
+      setEndDate(maxD);
+    }
+  };
 
   const handleStationToggle = (stnId) => {
     setSelectedStationIds((prev) =>
@@ -214,7 +408,7 @@ export default function DataDownloadModal({
 
   const handleExecuteDownload = async (e) => {
     e.preventDefault();
-    if (!isActiveDatasetAvailable) return;
+    if (!isActiveDatasetAvailable || (previewInfo && !previewInfo.ready)) return;
     setDownloading(true);
     setDownloadError('');
     setDownloadSuccess(false);
@@ -222,19 +416,18 @@ export default function DataDownloadModal({
     try {
       let downloadUrl = '';
       let filename = `DSS_PIK_${dataType}.${fileFormat}`;
-
-      let stnParam = '';
-      if (stationSelectionMode === 'SINGLE' && selectedStationIds.length > 0) {
-        stnParam = selectedStationIds[0];
-      } else if (stationSelectionMode === 'MULTI' && selectedStationIds.length > 0) {
-        stnParam = selectedStationIds.join(',');
-      }
+      const targetFilter = buildFilterTargetParams();
 
       if (dataType === 'RAINFALL') {
-        const params = { format: fileFormat, start_date: startDate, end_date: endDate };
-        if (stnParam) params.station_ids = stnParam;
+        const params = {
+          resolution: rainfallResolution,
+          format: fileFormat,
+          start_date: startDate,
+          end_date: endDate,
+          ...targetFilter,
+        };
         downloadUrl = API_ENDPOINTS.RAINFALL_DOWNLOAD(params);
-        filename = `Curah_Hujan_${startDate}_sd_${endDate}.${fileFormat}`;
+        filename = `Curah_Hujan_${rainfallResolution}_${startDate}_sd_${endDate}.${fileFormat}`;
       } else if (dataType === 'SPI') {
         const params = {
           period_type: spiPeriodType,
@@ -242,33 +435,30 @@ export default function DataDownloadModal({
           format: fileFormat,
           start_date: startDate,
           end_date: endDate,
+          ...targetFilter,
         };
-        if (stnParam) params.station_ids = stnParam;
         downloadUrl = API_ENDPOINTS.SPI_DOWNLOAD(params);
         filename = `SPI_${spiPeriodType}_${spiTimescale}_${startDate}_sd_${endDate}.${fileFormat}`;
       } else if (dataType === 'ECMWF' && ecmwfDataType === 'PROBABILITAS') {
         const params = {
-          period_id: selectedPeriodId,
-          issue_date: selectedIssueDate,
-          format: fileFormat,
-        };
-        if (stnParam) params.station_ids = stnParam;
-        downloadUrl = API_ENDPOINTS.PROBABILITY_DOWNLOAD(params);
-        filename = `Probabilitas_ECMWF_${selectedPeriodId}_ver_${selectedIssueDate}.${fileFormat}`;
-      } else if (dataType === 'ECMWF' && ecmwfDataType === 'DETERMINISTIK') {
-        const params = {
-          period_id: selectedPeriodId,
+          period_id: selectedPeriodId || 'ALL',
           resolution: ecmwfResolution,
           issue_date: selectedIssueDate,
           format: fileFormat,
+          ...targetFilter,
         };
-        if (stationSelectionMode === 'SINGLE' && selectedStationIds.length > 0) {
-          params.station_id = selectedStationIds[0];
-        } else if (stationSelectionMode === 'MULTI' && selectedStationIds.length > 0) {
-          params.station_ids = selectedStationIds.join(',');
-        }
+        downloadUrl = API_ENDPOINTS.PROBABILITY_DOWNLOAD(params);
+        filename = `Probabilitas_ECMWF_${ecmwfResolution}_${selectedPeriodId}_ver_${selectedIssueDate}.${fileFormat}`;
+      } else if (dataType === 'ECMWF' && ecmwfDataType === 'DETERMINISTIK') {
+        const params = {
+          period_id: selectedPeriodId || 'ALL',
+          resolution: ecmwfResolution,
+          issue_date: selectedIssueDate,
+          format: fileFormat,
+          ...targetFilter,
+        };
         downloadUrl = API_ENDPOINTS.DETERMINISTIC_DOWNLOAD(params);
-        filename = `Deterministik_ECMWF_${ecmwfResolution.toLowerCase()}_${selectedPeriodId}_ver_${selectedIssueDate}.${fileFormat}`;
+        filename = `Deterministik_ECMWF_${ecmwfResolution}_${selectedPeriodId}_ver_${selectedIssueDate}.${fileFormat}`;
       }
 
       const res = await authFetch(downloadUrl);
@@ -307,8 +497,10 @@ export default function DataDownloadModal({
 
   const canSubmit =
     !loadingMeta &&
+    !loadingPreview &&
     !downloading &&
     isActiveDatasetAvailable &&
+    (previewInfo ? previewInfo.ready : true) &&
     (stationSelectionMode === 'ALL' || selectedStationIds.length > 0) &&
     (dataType === 'ECMWF' || (Boolean(startDate) && Boolean(endDate) && startDate <= endDate));
 
@@ -323,7 +515,7 @@ export default function DataDownloadModal({
         className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header — selaras dengan RainfallInputModal */}
+        {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50/80">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center">
@@ -360,13 +552,13 @@ export default function DataDownloadModal({
                 {
                   id: 'RAINFALL',
                   title: 'Curah Hujan (CH)',
-                  sub: 'Observasi harian (mm)',
+                  sub: 'Harian, Dasarian & Bulanan (mm)',
                   icon: Droplets,
                 },
                 {
                   id: 'SPI',
                   title: 'Indeks SPI',
-                  sub: 'Dasarian / Harian (30D & 90D)',
+                  sub: 'Harian, Dasarian & Bulanan (30D/90D)',
                   icon: Activity,
                 },
                 {
@@ -404,7 +596,6 @@ export default function DataDownloadModal({
             </div>
           </div>
 
-          {/* Live Availability Loading / Error */}
           {loadingMeta && (
             <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2">
               <Loader2 size={14} className="animate-spin text-blue-700" />
@@ -425,7 +616,7 @@ export default function DataDownloadModal({
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-slate-800 inline-flex items-center gap-1.5">
                   <Database size={13} className="text-blue-700" />
-                  Ketersediaan Aktual Curah Hujan
+                  Resolusi &amp; Rentang Curah Hujan
                 </span>
                 {rainfallMeta?.available ? (
                   <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
@@ -438,37 +629,119 @@ export default function DataDownloadModal({
                 )}
               </div>
 
-              {rainfallMeta?.available ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      Tanggal Mulai
-                    </label>
-                    <input
-                      type="date"
-                      value={startDate}
-                      min={rainfallMeta.min_date || undefined}
-                      max={rainfallMeta.max_date || undefined}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      Tanggal Selesai
-                    </label>
-                    <input
-                      type="date"
-                      value={endDate}
-                      min={rainfallMeta.min_date || undefined}
-                      max={rainfallMeta.max_date || undefined}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
-                      required
-                    />
-                  </div>
+              {/* Resolusi CH: Harian | Dasarian | Bulanan */}
+              <div>
+                <span className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Resolusi Agregasi
+                </span>
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-200/70">
+                  {[
+                    { v: 'HARIAN', lbl: 'Harian' },
+                    { v: 'DASARIAN', lbl: 'Dasarian' },
+                    { v: 'BULANAN', lbl: 'Bulanan' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.v}
+                      type="button"
+                      onClick={() => setRainfallResolution(opt.v)}
+                      className={`py-1.5 rounded-md text-xs font-semibold transition ${
+                        rainfallResolution === opt.v
+                          ? 'bg-blue-900 text-white shadow-xs'
+                          : 'text-slate-700 hover:bg-white/70'
+                      }`}
+                    >
+                      {opt.lbl}
+                    </button>
+                  ))}
                 </div>
+              </div>
+
+              {rainfallMeta?.available ? (
+                <>
+                  {/* Quick presets */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-slate-500 font-medium mr-1">Cepat:</span>
+                    {[
+                      { k: '1M', lbl: 'Bulan Terakhir' },
+                      { k: '3M', lbl: '3 Bulan Terakhir' },
+                      { k: 'YTD', lbl: 'Tahun Berjalan' },
+                      { k: 'ALL', lbl: 'Semua' },
+                    ].map((pr) => (
+                      <button
+                        key={pr.k}
+                        type="button"
+                        onClick={() => applyQuickDatePreset(pr.k, rainfallMeta)}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-800 transition"
+                      >
+                        {pr.lbl}
+                      </button>
+                    ))}
+                  </div>
+
+                  {rainfallResolution === 'HARIAN' ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Tanggal Mulai
+                        </label>
+                        <input
+                          type="date"
+                          value={startDate}
+                          min={rainfallMeta.min_date || undefined}
+                          max={rainfallMeta.max_date || undefined}
+                          onChange={(e) => setStartDate(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Tanggal Selesai
+                        </label>
+                        <input
+                          type="date"
+                          value={endDate}
+                          min={rainfallMeta.min_date || undefined}
+                          max={rainfallMeta.max_date || undefined}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
+                          required
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Bulan Mulai ({rainfallResolution === 'DASARIAN' ? 'Dasarian I–III' : 'Agregasi Bulanan'})
+                        </label>
+                        <input
+                          type="month"
+                          value={startDate ? startDate.slice(0, 7) : ''}
+                          min={rainfallMeta.min_date ? rainfallMeta.min_date.slice(0, 7) : undefined}
+                          max={rainfallMeta.max_date ? rainfallMeta.max_date.slice(0, 7) : undefined}
+                          onChange={(e) => setStartDate(monthToStartDate(e.target.value, rainfallMeta.min_date))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Bulan Selesai
+                        </label>
+                        <input
+                          type="month"
+                          value={endDate ? endDate.slice(0, 7) : ''}
+                          min={rainfallMeta.min_date ? rainfallMeta.min_date.slice(0, 7) : undefined}
+                          max={rainfallMeta.max_date ? rainfallMeta.max_date.slice(0, 7) : undefined}
+                          onChange={(e) => setEndDate(monthToEndDate(e.target.value, rainfallMeta.max_date))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
+                          required
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
                   <AlertTriangle size={14} className="text-amber-600 shrink-0" />
@@ -486,24 +759,31 @@ export default function DataDownloadModal({
                   <span className="block text-[11px] font-semibold text-slate-600 mb-1">
                     Resolusi SPI
                   </span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-200/70">
+                  <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-200/70">
                     {[
                       { v: 'DASARIAN', lbl: 'Dasarian' },
                       { v: 'DAILY', lbl: 'Harian' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.v}
-                        type="button"
-                        onClick={() => setSpiPeriodType(opt.v)}
-                        className={`py-1.5 rounded-md text-xs font-semibold transition ${
-                          spiPeriodType === opt.v
-                            ? 'bg-blue-900 text-white shadow-xs'
-                            : 'text-slate-700 hover:bg-white/70'
-                        }`}
-                      >
-                        {opt.lbl}
-                      </button>
-                    ))}
+                      { v: 'BULANAN', lbl: 'Bulanan' },
+                    ].map((opt) => {
+                      const hasAny =
+                        availability?.spi?.[`${opt.v}_30D`]?.available ||
+                        availability?.spi?.[`${opt.v}_90D`]?.available;
+                      return (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          onClick={() => setSpiPeriodType(opt.v)}
+                          disabled={!hasAny}
+                          className={`py-1.5 rounded-md text-xs font-semibold transition disabled:opacity-40 ${
+                            spiPeriodType === opt.v
+                              ? 'bg-blue-900 text-white shadow-xs'
+                              : 'text-slate-700 hover:bg-white/70'
+                          }`}
+                        >
+                          {opt.lbl}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -513,22 +793,26 @@ export default function DataDownloadModal({
                   </span>
                   <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-200/70">
                     {[
-                      { v: '30D', lbl: '30 Hari (30D)' },
-                      { v: '90D', lbl: '90 Hari (90D)' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.v}
-                        type="button"
-                        onClick={() => setSpiTimescale(opt.v)}
-                        className={`py-1.5 rounded-md text-xs font-semibold transition ${
-                          spiTimescale === opt.v
-                            ? 'bg-blue-900 text-white shadow-xs'
-                            : 'text-slate-700 hover:bg-white/70'
-                        }`}
-                      >
-                        {opt.lbl}
-                      </button>
-                    ))}
+                      { v: '30D', lbl: spiPeriodType === 'BULANAN' ? '1 Bulan (30D)' : '30 Hari (30D)' },
+                      { v: '90D', lbl: spiPeriodType === 'BULANAN' ? '3 Bulan (90D)' : '90 Hari (90D)' },
+                    ].map((opt) => {
+                      const isAvail = Boolean(availability?.spi?.[`${spiPeriodType}_${opt.v}`]?.available);
+                      return (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          onClick={() => setSpiTimescale(opt.v)}
+                          disabled={!isAvail}
+                          className={`py-1.5 rounded-md text-xs font-semibold transition disabled:opacity-40 ${
+                            spiTimescale === opt.v
+                              ? 'bg-blue-900 text-white shadow-xs'
+                              : 'text-slate-700 hover:bg-white/70'
+                          }`}
+                        >
+                          {opt.lbl}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -547,36 +831,55 @@ export default function DataDownloadModal({
               </div>
 
               {spiMeta?.available ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      Tanggal Mulai
-                    </label>
-                    <input
-                      type="date"
-                      value={startDate}
-                      min={spiMeta.min_date || undefined}
-                      max={spiMeta.max_date || undefined}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
-                      required
-                    />
+                <>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-slate-500 font-medium mr-1">Cepat:</span>
+                    {[
+                      { k: '3M', lbl: '3 Bulan Terakhir' },
+                      { k: '1Y', lbl: '1 Tahun Terakhir' },
+                      { k: 'ALL', lbl: 'Semua' },
+                    ].map((pr) => (
+                      <button
+                        key={pr.k}
+                        type="button"
+                        onClick={() => applyQuickDatePreset(pr.k, spiMeta)}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-800 transition"
+                      >
+                        {pr.lbl}
+                      </button>
+                    ))}
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      Tanggal Selesai
-                    </label>
-                    <input
-                      type="date"
-                      value={endDate}
-                      min={spiMeta.min_date || undefined}
-                      max={spiMeta.max_date || undefined}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
-                      required
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Tanggal Mulai
+                      </label>
+                      <input
+                        type="date"
+                        value={startDate}
+                        min={spiMeta.min_date || undefined}
+                        max={spiMeta.max_date || undefined}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Tanggal Selesai
+                      </label>
+                      <input
+                        type="date"
+                        value={endDate}
+                        min={spiMeta.min_date || undefined}
+                        max={spiMeta.max_date || undefined}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
+                        required
+                      />
+                    </div>
                   </div>
-                </div>
+                </>
               ) : (
                 <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
                   <AlertTriangle size={14} className="text-amber-600 shrink-0" />
@@ -588,10 +891,9 @@ export default function DataDownloadModal({
             </div>
           )}
 
-          {/* 2C. FILTER PRAKIRAAN ECMWF */}
+          {/* 2C. FILTER PRAKIRAAN ECMWF (STRICT CASCADING: VINTAGE -> PERIODE TARGET) */}
           {!loadingMeta && dataType === 'ECMWF' && (
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-              {/* Sub-filters: Resolusi & Jenis Data */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
                   <span className="block text-[11px] font-semibold text-slate-600 mb-1">
@@ -646,14 +948,13 @@ export default function DataDownloadModal({
                 </div>
               </div>
 
-              {/* Actual availability summary */}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-slate-200">
                 <span className="font-semibold text-slate-700">
                   Ketersediaan Aktual ({ecmwfDataType === 'DETERMINISTIK' ? 'Deterministik mm' : 'Probabilitas %'} &middot; {ecmwfResolution}):
                 </span>
                 {ecmwfMeta?.available ? (
                   <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
-                    {availableEcmwfPeriods.length} periode &bull; {(ecmwfMeta.vintages || []).length} vintage aktif
+                    {ecmwfVintageCatalog.length} vintage aktif &bull; {dependentEcmwfPeriods.length} periode target
                   </span>
                 ) : (
                   <span className="text-[11px] px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
@@ -662,37 +963,45 @@ export default function DataDownloadModal({
                 )}
               </div>
 
-              {ecmwfMeta?.available ? (
+              {ecmwfMeta?.available && ecmwfVintageCatalog.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      Periode Target
+                      1. Periode Vintage (Rilis)
                     </label>
                     <select
-                      value={selectedPeriodId}
-                      onChange={(e) => handleSelectEcmwfPeriod(e.target.value)}
+                      value={selectedIssueDate}
+                      onChange={(e) => handleSelectEcmwfVintage(e.target.value)}
                       className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
                     >
-                      {availableEcmwfPeriods.map((p) => (
-                        <option key={p.period_id} value={p.period_id}>
-                          {p.label || p.period_id} ({p.period_id})
-                        </option>
-                      ))}
+                      {ecmwfVintageCatalog.map((v, idx) => {
+                        const unitLbl = ecmwfResolution === 'BULANAN' ? 'Bulan' : 'Dasarian';
+                        return (
+                          <option key={v.issue_date} value={v.issue_date}>
+                            {v.issue_label || v.issue_date} ({v.periods_count} {unitLbl}) {idx === 0 ? '— Terbaru' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      Vintage / Issue Date (Aktif)
+                      2. Periode Target (Sesuai Vintage)
                     </label>
                     <select
-                      value={selectedIssueDate}
-                      onChange={(e) => setSelectedIssueDate(e.target.value)}
+                      value={selectedPeriodId}
+                      onChange={(e) => setSelectedPeriodId(e.target.value)}
                       className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
                     >
-                      {availableVintagesForPeriod.map((v, idx) => (
-                        <option key={v} value={v}>
-                          {v} {idx === 0 ? '(Terbaru)' : '(Historis)'}
+                      {dependentEcmwfPeriods.length > 1 && (
+                        <option value="ALL">
+                          Semua Periode Target di Vintage Ini ({dependentEcmwfPeriods.length} periode)
+                        </option>
+                      )}
+                      {dependentEcmwfPeriods.map((p) => (
+                        <option key={p.period_id} value={p.period_id}>
+                          {p.label || p.period_id} ({p.period_id})
                         </option>
                       ))}
                     </select>
@@ -710,14 +1019,30 @@ export default function DataDownloadModal({
             </div>
           )}
 
-          {/* 3. Pilihan Pos Pengamatan */}
+          {/* 3. Pilihan Wilayah & Pos Pengamatan */}
           <div className="space-y-2">
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              2. Pilihan Pos Pengamatan
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                2. Pilihan Wilayah &amp; Pos Pengamatan
+              </label>
+              <select
+                aria-label="Filter Wilayah Kabupaten/Kota"
+                value={selectedKabupaten}
+                onChange={(e) => setSelectedKabupaten(e.target.value)}
+                className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700"
+              >
+                <option value="ALL">Semua Kabupaten/Kota ({stationsMaster.length || 57} pos)</option>
+                {kabupatenOptions.map((kab) => (
+                  <option key={kab} value={kab}>
+                    {kab}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
               {[
-                { v: 'ALL', lbl: `Semua Pos (${stationsMaster.length || 57})` },
+                { v: 'ALL', lbl: `Semua Pos (${visibleStations.length || 57})` },
                 { v: 'SINGLE', lbl: 'Satu Pos' },
                 { v: 'MULTI', lbl: 'Beberapa Pos' },
               ].map((opt) => (
@@ -726,8 +1051,8 @@ export default function DataDownloadModal({
                   type="button"
                   onClick={() => {
                     setStationSelectionMode(opt.v);
-                    if (opt.v === 'SINGLE' && selectedStationIds.length === 0 && stationsMaster.length > 0) {
-                      setSelectedStationIds([stationsMaster[0].station_id]);
+                    if (opt.v === 'SINGLE' && selectedStationIds.length === 0 && visibleStations.length > 0) {
+                      setSelectedStationIds([visibleStations[0].station_id]);
                     }
                   }}
                   className={`py-1.5 rounded-md text-xs font-semibold transition ${
@@ -747,7 +1072,7 @@ export default function DataDownloadModal({
                 onChange={(e) => setSelectedStationIds([e.target.value])}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
               >
-                {stationsMaster.map((stn) => (
+                {visibleStations.map((stn) => (
                   <option key={stn.station_id} value={stn.station_id}>
                     {stn.station_id} — {stn.station_name} ({stn.kabupaten})
                   </option>
@@ -764,7 +1089,7 @@ export default function DataDownloadModal({
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => setSelectedStationIds(stationsMaster.map((s) => s.station_id))}
+                      onClick={() => setSelectedStationIds(visibleStations.map((s) => s.station_id))}
                       className="text-blue-700 hover:underline font-semibold"
                     >
                       Pilih Semua
@@ -779,7 +1104,7 @@ export default function DataDownloadModal({
                   </div>
                 </div>
                 <div className="max-h-36 overflow-y-auto p-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs">
-                  {stationsMaster.map((stn) => (
+                  {visibleStations.map((stn) => (
                     <label
                       key={stn.station_id}
                       className="flex items-center gap-2 px-2 py-1 rounded hover:bg-slate-50 cursor-pointer"
@@ -848,6 +1173,39 @@ export default function DataDownloadModal({
             </div>
           </div>
 
+          {/* Pre-Download Live Summary Badge */}
+          {!loadingMeta && isActiveDatasetAvailable && (
+            <div
+              className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                loadingPreview
+                  ? 'bg-slate-50 border-slate-200 text-slate-600'
+                  : previewInfo?.ready
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-amber-50 border-amber-200 text-amber-900'
+              }`}
+            >
+              {loadingPreview ? (
+                <>
+                  <Loader2 size={14} className="animate-spin text-blue-700 shrink-0" />
+                  <span>Memeriksa ketersediaan baris data untuk filter terpilih...</span>
+                </>
+              ) : previewInfo?.ready ? (
+                <>
+                  <Check size={15} className="text-emerald-700 shrink-0" />
+                  <span>
+                    <strong>Siap unduh:</strong> {previewInfo.row_count} baris &bull; {previewInfo.station_count} stasiun &bull;{' '}
+                    <span className="font-mono">{previewInfo.range_label}</span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangle size={15} className="text-amber-600 shrink-0" />
+                  <span>{previewInfo?.message || 'Tidak ada data yang cocok dengan filter terpilih.'}</span>
+                </>
+              )}
+            </div>
+          )}
+
           {downloadError && (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
               <AlertCircle size={15} className="shrink-0" />
@@ -863,7 +1221,7 @@ export default function DataDownloadModal({
           )}
         </form>
 
-        {/* Footer — selaras dengan RainfallInputModal */}
+        {/* Footer */}
         <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 bg-slate-50/80">
           <div className="text-[11px] text-slate-500">
             Data yang dibatalkan tidak disertakan dalam ekspor aktif.

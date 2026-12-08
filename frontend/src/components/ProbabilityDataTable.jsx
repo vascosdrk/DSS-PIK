@@ -26,7 +26,7 @@ export default function ProbabilityDataTable({
 
   const [selectedPeriodId, setSelectedPeriodId] = useState(activePeriodId);
   const [selectedIssueDate, setSelectedIssueDate] = useState('');
-  const [periodsList, setPeriodsList] = useState([]);
+  const [vintageCatalogByRes, setVintageCatalogByRes] = useState({ DASARIAN: [], BULANAN: [] });
   const [probPeriodsData, setProbPeriodsData] = useState({ dasarian: [], bulanan: [] });
   const [probRows, setProbRows] = useState([]);
   const [meta, setMeta] = useState(null);
@@ -37,7 +37,47 @@ export default function ProbabilityDataTable({
   const [searchQuery, setSearchQuery] = useState('');
   const [kabupatenFilter, setKabupatenFilter] = useState('ALL');
 
-  // Load available periods dynamically from API (from cews_forecast_snapshot)
+  const activeVintageCatalog = useMemo(
+    () => (resolutionMode === 'BULANAN' ? vintageCatalogByRes.BULANAN : vintageCatalogByRes.DASARIAN) || [],
+    [resolutionMode, vintageCatalogByRes]
+  );
+
+  const activeVintageObj = useMemo(() => {
+    if (!activeVintageCatalog.length) return null;
+    return activeVintageCatalog.find((v) => v.issue_date === selectedIssueDate) || activeVintageCatalog[0];
+  }, [activeVintageCatalog, selectedIssueDate]);
+
+  const dependentPeriodsList = useMemo(() => {
+    if (activeVintageObj && Array.isArray(activeVintageObj.target_periods) && activeVintageObj.target_periods.length > 0) {
+      return activeVintageObj.target_periods;
+    }
+    return resolutionMode === 'BULANAN' ? (probPeriodsData.bulanan || []) : (probPeriodsData.dasarian || []);
+  }, [activeVintageObj, resolutionMode, probPeriodsData]);
+
+  // Helper to hydrate cascading Vintage -> Target Period cleanly for a resolution
+  const applyResolutionSelection = useCallback((resMode, catalogData, periodsData, preferredPeriodId = '') => {
+    const cat = (resMode === 'BULANAN' ? catalogData?.BULANAN : catalogData?.DASARIAN) || [];
+    if (cat.length > 0) {
+      let chosenVintage = cat[0];
+      if (preferredPeriodId) {
+        const matchV = cat.find((v) => (v.target_periods || []).some((tp) => tp.period_id === preferredPeriodId));
+        if (matchV) chosenVintage = matchV;
+      }
+      const tps = chosenVintage.target_periods || [];
+      const chosenPid =
+        preferredPeriodId && tps.some((tp) => tp.period_id === preferredPeriodId)
+          ? preferredPeriodId
+          : (tps[0]?.period_id || '');
+      setSelectedIssueDate(chosenVintage.issue_date);
+      setSelectedPeriodId(chosenPid);
+      return;
+    }
+    const fallbackList = resMode === 'BULANAN' ? (periodsData?.bulanan || []) : (periodsData?.dasarian || []);
+    setSelectedIssueDate('');
+    setSelectedPeriodId(fallbackList[0]?.period_id || '');
+  }, []);
+
+  // Load available periods + cascading vintage catalog once (and on resolution refresh)
   const fetchAvailablePeriods = useCallback(() => {
     authFetch(API_ENDPOINTS.PROBABILITY_PERIODS)
       .then((res) => {
@@ -45,18 +85,15 @@ export default function ProbabilityDataTable({
         return res.json();
       })
       .then((data) => {
-        if (data && (data.dasarian || data.bulanan)) {
-          setProbPeriodsData(data);
-          const currentList = resolutionMode === 'BULANAN' ? (data.bulanan || []) : (data.dasarian || []);
-          setPeriodsList(currentList);
-
-          // If selectedPeriodId not in list, auto-select first available
-          if (currentList.length > 0) {
-            const hasMatch = currentList.some((p) => p.period_id === selectedPeriodId);
-            if (!hasMatch) {
-              setSelectedPeriodId(currentList[0].period_id);
-            }
-          }
+        if (data && (data.dasarian || data.bulanan || data.vintage_catalog)) {
+          const pData = { dasarian: data.dasarian || [], bulanan: data.bulanan || [] };
+          const vCat = {
+            DASARIAN: data.vintage_catalog?.DASARIAN || [],
+            BULANAN: data.vintage_catalog?.BULANAN || [],
+          };
+          setProbPeriodsData(pData);
+          setVintageCatalogByRes(vCat);
+          applyResolutionSelection(resolutionMode, vCat, pData, selectedPeriodId);
         }
       })
       .catch((err) => {
@@ -65,16 +102,16 @@ export default function ProbabilityDataTable({
           .then((res) => res.json())
           .then((data) => {
             if (data && Array.isArray(data.periods)) {
-              setPeriodsList(data.periods);
+              setProbPeriodsData({ dasarian: data.periods, bulanan: [] });
             }
           })
           .catch((e) => console.error('Failed to load fallback periods:', e));
       });
-  }, [resolutionMode, selectedPeriodId]);
+  }, [resolutionMode, applyResolutionSelection]);
 
   useEffect(() => {
     fetchAvailablePeriods();
-  }, [resolutionMode]);
+  }, [fetchAvailablePeriods]);
 
   // Handle Switch Resolution
   const handleSwitchResolution = (newRes) => {
@@ -83,13 +120,17 @@ export default function ProbabilityDataTable({
       if (onResolutionChange) {
         onResolutionChange(newRes);
       }
-      const targetList = newRes === 'BULANAN' ? probPeriodsData.bulanan : probPeriodsData.dasarian;
-      if (targetList && targetList.length > 0) {
-        setSelectedPeriodId(targetList[0].period_id);
-      } else {
-        setSelectedPeriodId(newRes === 'BULANAN' ? '2026-10' : '2026-10-das3');
-      }
-      setSelectedIssueDate('');
+      applyResolutionSelection(newRes, vintageCatalogByRes, probPeriodsData);
+    }
+  };
+
+  // Handle Primary Vintage Selection -> strictly cascade dependent Periode Target
+  const handleSelectVintage = (newIssueDate) => {
+    setSelectedIssueDate(newIssueDate);
+    const vObj = activeVintageCatalog.find((v) => v.issue_date === newIssueDate);
+    const tps = vObj?.target_periods || [];
+    if (tps.length > 0 && !tps.some((tp) => tp.period_id === selectedPeriodId)) {
+      setSelectedPeriodId(tps[0].period_id);
     }
   };
 
@@ -97,34 +138,29 @@ export default function ProbabilityDataTable({
   useEffect(() => {
     if (externalResolutionMode && externalResolutionMode !== resolutionMode) {
       setResolutionMode(externalResolutionMode);
-      const targetList =
-        externalResolutionMode === 'BULANAN' ? probPeriodsData.bulanan : probPeriodsData.dasarian;
-      if (targetList && targetList.length > 0) {
-        setSelectedPeriodId(targetList[0].period_id);
-      } else {
-        setSelectedPeriodId(externalResolutionMode === 'BULANAN' ? '2026-10' : '2026-10-das3');
-      }
-      setSelectedIssueDate('');
+      applyResolutionSelection(externalResolutionMode, vintageCatalogByRes, probPeriodsData);
       setKabupatenFilter('ALL');
       setSearchQuery('');
     }
-  }, [externalResolutionMode]);
+  }, [externalResolutionMode, resolutionMode, vintageCatalogByRes, probPeriodsData, applyResolutionSelection]);
 
   // Sync with activePeriodId prop if changed from parent
   useEffect(() => {
     if (activePeriodId) {
-      setSelectedPeriodId(activePeriodId);
-      if (activePeriodId.includes('das')) {
-        setResolutionMode('DASARIAN');
-      } else {
-        setResolutionMode('BULANAN');
-      }
-      setSelectedIssueDate('');
+      const nextRes = activePeriodId.includes('das') ? 'DASARIAN' : 'BULANAN';
+      setResolutionMode(nextRes);
+      applyResolutionSelection(nextRes, vintageCatalogByRes, probPeriodsData, activePeriodId);
     }
   }, [activePeriodId]);
 
-  // Fetch Probability Data
+  // Fetch Probability Data (strictly bound to selectedPeriodId + selectedIssueDate)
   const fetchProbabilityData = useCallback(() => {
+    if (!selectedPeriodId) {
+      setProbRows([]);
+      setMeta(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -160,10 +196,8 @@ export default function ProbabilityDataTable({
   }, [selectedPeriodId, selectedIssueDate]);
 
   useEffect(() => {
-    if (selectedPeriodId) {
-      fetchProbabilityData();
-    }
-  }, [fetchProbabilityData, selectedPeriodId]);
+    fetchProbabilityData();
+  }, [fetchProbabilityData]);
 
   // Unique Kabupatens for dropdown
   const kabupatenList = useMemo(() => {
@@ -199,9 +233,11 @@ export default function ProbabilityDataTable({
   }, [probRows, kabupatenFilter, searchQuery]);
 
   const resolution = meta?.resolution || resolutionMode;
-  const availableVintages = meta?.available_vintages || [];
-  const activeIssue = meta?.active_vintage_issue || selectedIssueDate;
-  const isLatestVintage = availableVintages.length > 0 && activeIssue === availableVintages[0];
+  const activeIssue = selectedIssueDate || meta?.active_vintage_issue || '';
+  const isLatestVintage =
+    activeVintageCatalog.length > 0
+      ? activeIssue === activeVintageCatalog[0].issue_date
+      : true;
 
   // Format probability strictly in 0-100% scale (PDKM pb20 > 70%, PDCHT pa/pm > 50%)
   const formatProb = (val, threshold = 50.0, alertKind = 'pdcht') => {
@@ -223,8 +259,12 @@ export default function ProbabilityDataTable({
   const handleResetFilters = () => {
     setSearchQuery('');
     setKabupatenFilter('ALL');
-    if (availableVintages.length > 0) {
-      setSelectedIssueDate(availableVintages[0]);
+    if (activeVintageCatalog.length > 0) {
+      const latestV = activeVintageCatalog[0];
+      setSelectedIssueDate(latestV.issue_date);
+      if (latestV.target_periods?.length > 0) {
+        setSelectedPeriodId(latestV.target_periods[0].period_id);
+      }
     }
   };
 
@@ -336,43 +376,44 @@ export default function ProbabilityDataTable({
 
         <div className="prob-v2-filter-row">
           <div className="prob-v2-field prob-v2-field-period">
+            <label className="prob-v2-label" htmlFor="prob-vintage-select">Periode Vintage (Rilis)</label>
+            <select
+              id="prob-vintage-select"
+              className="prob-v2-select font-mono"
+              value={selectedIssueDate}
+              onChange={(e) => handleSelectVintage(e.target.value)}
+              disabled={activeVintageCatalog.length === 0}
+            >
+              {activeVintageCatalog.length === 0 ? (
+                <option value="">Belum Ada Vintage</option>
+              ) : (
+                activeVintageCatalog.map((v, idx) => {
+                  const unitLbl = resolutionMode === 'BULANAN' ? 'Bulan' : 'Dasarian';
+                  return (
+                    <option key={v.issue_date} value={v.issue_date}>
+                      {v.issue_label || v.issue_date} ({v.periods_count} {unitLbl}) {idx === 0 ? '— Terbaru' : ''}
+                    </option>
+                  );
+                })
+              )}
+            </select>
+          </div>
+
+          <div className="prob-v2-field prob-v2-field-period">
             <label className="prob-v2-label" htmlFor="prob-period-select">Periode Target</label>
             <select
               id="prob-period-select"
               className="prob-v2-select font-mono"
               value={selectedPeriodId}
-              onChange={(e) => {
-                setSelectedPeriodId(e.target.value);
-                setSelectedIssueDate('');
-              }}
+              onChange={(e) => setSelectedPeriodId(e.target.value)}
+              disabled={dependentPeriodsList.length === 0}
             >
-              {periodsList.length === 0 ? (
-                <option value={selectedPeriodId}>{selectedPeriodId}</option>
+              {dependentPeriodsList.length === 0 ? (
+                <option value="">Belum ada periode target</option>
               ) : (
-                periodsList.map((p) => (
+                dependentPeriodsList.map((p) => (
                   <option key={p.period_id} value={p.period_id}>
                     {p.label || p.period_id} {p.date_range ? `(${p.date_range})` : ''}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-
-          <div className="prob-v2-field">
-            <label className="prob-v2-label" htmlFor="prob-vintage-select">Penerbitan (Vintage)</label>
-            <select
-              id="prob-vintage-select"
-              className="prob-v2-select font-mono"
-              value={selectedIssueDate}
-              onChange={(e) => setSelectedIssueDate(e.target.value)}
-              disabled={availableVintages.length <= 1}
-            >
-              {availableVintages.length === 0 ? (
-                <option value="">Belum Ada Vintage</option>
-              ) : (
-                availableVintages.map((vDate, idx) => (
-                  <option key={vDate} value={vDate}>
-                    {vDate} {idx === 0 ? '(Aktif)' : '(Historis)'}
                   </option>
                 ))
               )}

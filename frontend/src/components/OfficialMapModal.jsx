@@ -822,20 +822,6 @@ export default function OfficialMapModal({
                 <Sparkles size={12} />
                 <span>Rekomendasi PDCHT</span>
               </button>
-              <button
-                type="button"
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition inline-flex items-center gap-1 ${
-                  activeRecPreset === 'AMAN'
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'text-slate-700 hover:bg-white'
-                }`}
-                onClick={() => handleApplyRecommendationPreset('AMAN')}
-                title="Set seluruh 80 kecamatan menjadi AMAN"
-                disabled={loadingRecs}
-              >
-                <CheckCircle2 size={12} />
-                <span>Set Semua AMAN</span>
-              </button>
             </div>
             <button
               type="button"

@@ -141,6 +141,14 @@ export const API_ENDPOINTS = {
 
   // DSS-PIK Data Center & Download Endpoints
   EXPORT_AVAILABILITY: `${API_BASE_URL}/api/v1/export/availability`,
+  EXPORT_PREVIEW: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, v);
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/v1/export/preview${qs ? `?${qs}` : ''}`;
+  },
   STATION_INFO: (stationId) =>
     `${API_BASE_URL}/api/v1/stations/${encodeURIComponent(stationId)}/info`,
   SPI_DATA: (params = {}) => {
@@ -245,6 +253,14 @@ export const API_ENDPOINTS = {
     });
     const qs = q.toString();
     return `${API_BASE_URL}/api/v1/forecast/vintages${qs ? `?${qs}` : ''}`;
+  },
+  FORECAST_VINTAGE_CATALOG: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, v);
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/v1/forecast/vintage-catalog${qs ? `?${qs}` : ''}`;
   },
 
   // ECMWF Deterministic (ENSMEAN) Multi-Vintage Endpoints (Phase 3/4)

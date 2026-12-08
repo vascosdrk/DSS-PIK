@@ -1,24 +1,21 @@
 import React, { useEffect } from 'react';
-import { ShieldAlert, Database, BookOpen } from 'lucide-react';
+import { ShieldAlert, Database, BookOpen, X } from 'lucide-react';
 
 // Extensible navigation registry — add future DSS-PIK pages in 1 line
 export const NAV_ITEMS = [
   {
     id: 'dashboard',
     label: 'Peringatan Dini',
-    subtitle: 'Peta bahaya, evaluasi & generator output',
     icon: ShieldAlert,
   },
   {
     id: 'data',
     label: 'Data Center',
-    subtitle: 'Curah hujan, SPI & prakiraan ECMWF',
     icon: Database,
   },
   {
     id: 'kamus',
     label: 'Kamus',
-    subtitle: 'Daftar istilah, ambang batas & panduan',
     icon: BookOpen,
   },
 ];
@@ -50,21 +47,43 @@ export default function Sidebar({
   return (
     <>
       <div
-        className="nav-popover-backdrop"
+        className="sidebar-overlay-backdrop"
         onClick={onClose}
         aria-hidden="true"
       />
 
       <aside
-        className="nav-floating-popover"
-        role="menu"
+        className="sidebar-overlay-drawer"
+        role="dialog"
+        aria-modal="true"
         aria-label="Navigasi Utama DSS-PIK"
       >
-        <div className="nav-popover-header">
-          <span className="nav-popover-kicker">NAVIGASI DSS-PIK</span>
+        <div className="sidebar-drawer-header">
+          <div className="sidebar-drawer-brand">
+            <span className="sidebar-drawer-logo-badge">
+              <img
+                src="/dss_pik_shield_white_line_transparent.png"
+                alt="Logo DSS-PIK"
+                className="sidebar-drawer-logo"
+              />
+            </span>
+            <div className="sidebar-drawer-brand-text">
+              <span className="sidebar-drawer-brand-title">DSS-PIK</span>
+              <span className="sidebar-drawer-brand-sub">Stamet RHF Tanjungpinang</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="sidebar-drawer-close"
+            onClick={onClose}
+            aria-label="Tutup menu navigasi"
+            title="Tutup menu"
+          >
+            <X size={16} />
+          </button>
         </div>
 
-        <nav className="nav-popover-list" role="tablist" aria-orientation="vertical">
+        <nav className="sidebar-drawer-nav" role="menu" aria-label="Menu Utama">
           {NAV_ITEMS.map((item) => {
             const IconComp = item.icon;
             const isActive =
@@ -77,23 +96,18 @@ export default function Sidebar({
                 type="button"
                 role="menuitem"
                 aria-current={isActive ? 'page' : undefined}
-                className={`nav-popover-item ${isActive ? 'active' : ''}`}
+                className={`sidebar-drawer-item ${isActive ? 'active' : ''}`}
                 onClick={() => handleSelect(item.id)}
               >
-                <span className="nav-popover-icon-wrap">
-                  <IconComp size={16} className="nav-popover-icon" />
-                </span>
-                <span className="nav-popover-text">
-                  <span className="nav-popover-title">{item.label}</span>
-                  <span className="nav-popover-subtitle">{item.subtitle}</span>
-                </span>
+                <IconComp size={18} className="sidebar-drawer-item-icon" />
+                <span className="sidebar-drawer-item-label">{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="nav-popover-footer">
-          <span>DSS-PIK &bull; Stamet RHF Tanjungpinang</span>
+        <div className="sidebar-drawer-footer">
+          <span>BMKG Kepulauan Riau</span>
         </div>
       </aside>
     </>

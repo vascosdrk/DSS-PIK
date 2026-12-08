@@ -1080,6 +1080,9 @@ def _build_geojson_from_saved_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
                 "override_reason": "",
             }
 
+    from backend.zom_service import get_kecamatan_zom_lookup
+    zom_lookup = get_kecamatan_zom_lookup()
+
     out_features = []
     for feat in raw_geo.get("features", []):
         props = dict(feat.get("properties") or {})
@@ -1087,6 +1090,7 @@ def _build_geojson_from_saved_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
         saved_entry = norm_saved_map.get(kid)
         level = saved_entry["level"] if saved_entry else "INSUFFICIENT_DATA"
         fill_color = LEVEL_FILL_HEX.get(level, "#94A3B8")
+        zom_info = zom_lookup.get(kid) or {}
 
         out_features.append({
             "type": "Feature",
@@ -1097,6 +1101,8 @@ def _build_geojson_from_saved_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
                 "region_name": props.get("region_name") or "",
                 "kdcpum": props.get("KDCPUM") or "",
                 "kdpkab": props.get("KDPKAB") or "",
+                "zom_label": zom_info.get("zom_label") or "Non-ZOM",
+                "zom_codes": zom_info.get("zom_codes") or [],
                 "period_id": pid,
                 "hazard_type": hz,
                 "warning_level": level,
@@ -1218,6 +1224,7 @@ def get_historical_warning_maps_for_period(
                 "kecamatan_name": p.get("kecamatan_name") or "",
                 "kabkot": p.get("kabkot") or "",
                 "region_name": p.get("region_name") or p.get("kabkot") or "",
+                "zom_label": p.get("zom_label") or "Non-ZOM",
                 "warning_level": lvl,
                 "fillColor": p.get("fillColor") or LEVEL_FILL_HEX.get(lvl, "#94A3B8"),
                 "override_reason": p.get("override_reason") or "",
@@ -1594,11 +1601,15 @@ def build_webgis_kecamatan_geojson(
     with open(KECAMATAN_GEOJSON_PATH, "r", encoding="utf-8") as f:
         raw_geo = json.load(f)
 
+    from backend.zom_service import get_kecamatan_zom_lookup
+    zom_lookup = get_kecamatan_zom_lookup()
+
     out_features = []
     for feat in raw_geo.get("features", []):
         props = dict(feat.get("properties") or {})
         kid = str(props.get("kecamatan_id") or f"{props.get('KABKOT','')}_{props.get('KECAMATAN','')}".replace(" ", "_")).upper()
         k_rec = kec_by_id.get(kid)
+        zom_info = zom_lookup.get(kid) or {}
 
         if kid in fc_final_map:
             level = fc_final_map[kid]
@@ -1620,6 +1631,8 @@ def build_webgis_kecamatan_geojson(
                 "region_name": props.get("region_name") or "",
                 "kdcpum": props.get("KDCPUM") or "",
                 "kdpkab": props.get("KDPKAB") or "",
+                "zom_label": zom_info.get("zom_label") or "Non-ZOM",
+                "zom_codes": zom_info.get("zom_codes") or [],
                 "period_id": resolved_pid,
                 "hazard_type": hz,
                 "pdcht_resolution_mode": eff_mode if hz == "PDCHT" else None,

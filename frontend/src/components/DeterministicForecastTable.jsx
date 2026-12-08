@@ -24,7 +24,7 @@ export default function DeterministicForecastTable({
   embeddedMode = false,
 }) {
   const [periodsData, setPeriodsData] = useState({ dasarian: [], bulanan: [] });
-  const [periodsList, setPeriodsList] = useState([]);
+  const [vintageCatalogByRes, setVintageCatalogByRes] = useState({ DASARIAN: [], BULANAN: [] });
   const [selectedPeriodId, setSelectedPeriodId] = useState('');
   const [selectedIssueDate, setSelectedIssueDate] = useState('');
   const [cutoffDate, setCutoffDate] = useState('');
@@ -39,7 +39,24 @@ export default function DeterministicForecastTable({
 
   const normalizedRes = resolutionMode === 'BULANAN' ? 'BULANAN' : 'DASARIAN';
 
-  // 1. Fetch available deterministic target periods from API
+  const activeVintageCatalog = useMemo(
+    () => (normalizedRes === 'BULANAN' ? vintageCatalogByRes.BULANAN : vintageCatalogByRes.DASARIAN) || [],
+    [normalizedRes, vintageCatalogByRes]
+  );
+
+  const activeVintageObj = useMemo(() => {
+    if (!activeVintageCatalog.length) return null;
+    return activeVintageCatalog.find((v) => v.issue_date === selectedIssueDate) || activeVintageCatalog[0];
+  }, [activeVintageCatalog, selectedIssueDate]);
+
+  const dependentPeriodsList = useMemo(() => {
+    if (activeVintageObj && Array.isArray(activeVintageObj.target_periods) && activeVintageObj.target_periods.length > 0) {
+      return activeVintageObj.target_periods;
+    }
+    return normalizedRes === 'BULANAN' ? (periodsData.bulanan || []) : (periodsData.dasarian || []);
+  }, [activeVintageObj, normalizedRes, periodsData]);
+
+  // 1. Fetch available deterministic target periods + cascading vintage catalog
   const fetchAvailablePeriods = useCallback(() => {
     setLoading(true);
     setError(null);
@@ -51,19 +68,35 @@ export default function DeterministicForecastTable({
       .then((data) => {
         const dasList = data?.dasarian || [];
         const bulList = data?.bulanan || [];
+        const vCat = {
+          DASARIAN: data?.vintage_catalog?.DASARIAN || [],
+          BULANAN: data?.vintage_catalog?.BULANAN || [],
+        };
         setPeriodsData({ dasarian: dasList, bulanan: bulList });
-        const targetList = normalizedRes === 'BULANAN' ? bulList : dasList;
-        setPeriodsList(targetList);
+        setVintageCatalogByRes(vCat);
 
-        if (targetList.length > 0) {
-          setSelectedPeriodId((prev) =>
-            targetList.some((p) => p.period_id === prev) ? prev : targetList[0].period_id
-          );
+        const activeCat = normalizedRes === 'BULANAN' ? vCat.BULANAN : vCat.DASARIAN;
+        if (activeCat.length > 0) {
+          const newestV = activeCat[0];
+          const firstTp = newestV.target_periods?.[0]?.period_id || '';
+          setSelectedIssueDate(newestV.issue_date);
+          setSelectedPeriodId(firstTp);
+          if (!firstTp) {
+            setRows([]);
+            setMeta(null);
+            setLoading(false);
+          }
         } else {
-          setSelectedPeriodId('');
-          setRows([]);
-          setMeta(null);
-          setLoading(false);
+          const targetList = normalizedRes === 'BULANAN' ? bulList : dasList;
+          setSelectedIssueDate('');
+          if (targetList.length > 0) {
+            setSelectedPeriodId(targetList[0].period_id);
+          } else {
+            setSelectedPeriodId('');
+            setRows([]);
+            setMeta(null);
+            setLoading(false);
+          }
         }
       })
       .catch((err) => {
@@ -75,12 +108,21 @@ export default function DeterministicForecastTable({
 
   // Reset dependent filters cleanly whenever Resolusi Prakiraan changes
   useEffect(() => {
-    setSelectedIssueDate('');
     setCutoffDate('');
     setKabupatenFilter('ALL');
     setSearchQuery('');
     fetchAvailablePeriods();
   }, [fetchAvailablePeriods]);
+
+  const handleSelectVintage = (newIssueDate) => {
+    setCutoffDate('');
+    setSelectedIssueDate(newIssueDate);
+    const vObj = activeVintageCatalog.find((v) => v.issue_date === newIssueDate);
+    const tps = vObj?.target_periods || [];
+    if (tps.length > 0 && !tps.some((tp) => tp.period_id === selectedPeriodId)) {
+      setSelectedPeriodId(tps[0].period_id);
+    }
+  };
 
   // 2. Fetch deterministic data for selected period, vintage, and optional cutoff_date
   const fetchDeterministicData = useCallback(() => {
@@ -160,24 +202,29 @@ export default function DeterministicForecastTable({
     });
   }, [rows, kabupatenFilter, searchQuery]);
 
-  const availableVintages = meta?.eligible_vintages || meta?.available_vintages || [];
-  const activeIssue = meta?.active_vintage_issue || selectedIssueDate || null;
+  const activeIssue = selectedIssueDate || meta?.active_vintage_issue || null;
   const isLatestVintage =
-    (meta?.available_vintages?.length || 0) > 0 && activeIssue === meta.available_vintages[0];
+    activeVintageCatalog.length > 0
+      ? activeIssue === activeVintageCatalog[0].issue_date
+      : true;
   const completeness = meta?.completeness || null;
 
   const handleResetFilters = () => {
     setSearchQuery('');
     setKabupatenFilter('ALL');
     setCutoffDate('');
-    if (meta?.available_vintages?.length > 0) {
-      setSelectedIssueDate(meta.available_vintages[0]);
+    if (activeVintageCatalog.length > 0) {
+      const latestV = activeVintageCatalog[0];
+      setSelectedIssueDate(latestV.issue_date);
+      if (latestV.target_periods?.length > 0) {
+        setSelectedPeriodId(latestV.target_periods[0].period_id);
+      }
     } else {
       setSelectedIssueDate('');
     }
   };
 
-  const hasData = periodsList.length > 0 && rows.length > 0;
+  const hasData = dependentPeriodsList.length > 0 && rows.length > 0;
 
   return (
     <div className="prob-v2-page">
@@ -301,44 +348,44 @@ export default function DeterministicForecastTable({
 
         <div className="prob-v2-filter-row">
           <div className="prob-v2-field prob-v2-field-period">
+            <label className="prob-v2-label" htmlFor="det-vintage-select">Periode Vintage (Rilis)</label>
+            <select
+              id="det-vintage-select"
+              className="prob-v2-select font-mono"
+              value={selectedIssueDate}
+              onChange={(e) => handleSelectVintage(e.target.value)}
+              disabled={activeVintageCatalog.length === 0}
+            >
+              {activeVintageCatalog.length === 0 ? (
+                <option value="">Belum Ada Vintage</option>
+              ) : (
+                activeVintageCatalog.map((v, idx) => {
+                  const unitLbl = normalizedRes === 'BULANAN' ? 'Bulan' : 'Dasarian';
+                  return (
+                    <option key={v.issue_date} value={v.issue_date}>
+                      {v.issue_label || v.issue_date} ({v.periods_count} {unitLbl}) {idx === 0 && !cutoffDate ? '— Terbaru' : ''}
+                    </option>
+                  );
+                })
+              )}
+            </select>
+          </div>
+
+          <div className="prob-v2-field prob-v2-field-period">
             <label className="prob-v2-label" htmlFor="det-period-select">Periode Target</label>
             <select
               id="det-period-select"
               className="prob-v2-select font-mono"
               value={selectedPeriodId}
-              disabled={periodsList.length === 0}
-              onChange={(e) => {
-                setSelectedPeriodId(e.target.value);
-                setSelectedIssueDate('');
-              }}
+              disabled={dependentPeriodsList.length === 0}
+              onChange={(e) => setSelectedPeriodId(e.target.value)}
             >
-              {periodsList.length === 0 ? (
+              {dependentPeriodsList.length === 0 ? (
                 <option value="">Belum ada periode deterministik</option>
               ) : (
-                periodsList.map((p) => (
+                dependentPeriodsList.map((p) => (
                   <option key={p.period_id} value={p.period_id}>
-                    {p.label || p.period_id} ({p.vintage_count} vintage)
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-
-          <div className="prob-v2-field">
-            <label className="prob-v2-label" htmlFor="det-vintage-select">Penerbitan (Vintage)</label>
-            <select
-              id="det-vintage-select"
-              className="prob-v2-select font-mono"
-              value={selectedIssueDate}
-              onChange={(e) => setSelectedIssueDate(e.target.value)}
-              disabled={availableVintages.length <= 1}
-            >
-              {availableVintages.length === 0 ? (
-                <option value="">Belum Ada Vintage</option>
-              ) : (
-                availableVintages.map((vDate, idx) => (
-                  <option key={vDate} value={vDate}>
-                    {vDate} {idx === 0 && !cutoffDate ? '(Aktif)' : '(Historis)'}
+                    {p.label || p.period_id}
                   </option>
                 ))
               )}

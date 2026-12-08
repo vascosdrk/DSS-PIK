@@ -9,8 +9,123 @@ from config.paths import PATH_STATION_METADATA, PROJECT_ROOT
 from backend.period_service import get_active_period
 
 ROOT_DIR = PROJECT_ROOT
-_ZOM_GEOJSON_PATH = ROOT_DIR / "data" / "reference" / "boundaries" / "kepri_zom.geojson"
+_DATA_ZOM_GEOJSON_PATH = ROOT_DIR / "data" / "reference" / "boundaries" / "kepri_zom.geojson"
+_BUNDLED_ZOM_GEOJSON_PATH = ROOT_DIR / "backend" / "assets" / "geospatial" / "kepri_zom.geojson"
+_ZOM_GEOJSON_PATH = _DATA_ZOM_GEOJSON_PATH if _DATA_ZOM_GEOJSON_PATH.exists() else _BUNDLED_ZOM_GEOJSON_PATH
+_DATA_KEC_GEOJSON_PATH = ROOT_DIR / "data" / "reference" / "boundaries" / "kepri_kecamatan.geojson"
+_BUNDLED_KEC_GEOJSON_PATH = ROOT_DIR / "backend" / "assets" / "geospatial" / "kepri_kecamatan.geojson"
+_KEC_GEOJSON_PATH = _DATA_KEC_GEOJSON_PATH if _DATA_KEC_GEOJSON_PATH.exists() else _BUNDLED_KEC_GEOJSON_PATH
+
 _ZOM_ANALYSIS_CACHE: Optional[Dict[str, Any]] = None
+_KECAMATAN_ZOM_CACHE: Optional[Dict[str, Dict[str, Any]]] = None
+
+
+def _format_zom_type_title(raw_type: str) -> str:
+    txt = str(raw_type or "").strip()
+    if not txt:
+        return ""
+    if txt.upper().startswith("EKUATORIAL"):
+        return "Ekuatorial" + txt[10:]
+    if txt.upper().startswith("MONSUNAL"):
+        return "Monsunal" + txt[8:]
+    return txt.title()
+
+
+def get_kecamatan_zom_lookup() -> Dict[str, Dict[str, Any]]:
+    """
+    Computes and caches the canonical Zona Musim (ZOM) mapping for all 80 official
+    kecamatans of Kepulauan Riau via equal-area polygon intersection (EPSG:6933)
+    against the official `kepri_zom.geojson` layer.
+
+    Returns dict keyed by UPPERCASE `kecamatan_id`:
+      {
+        "zom_codes": ["KEPRI_03"],
+        "zom_types": ["Ekuatorial-1"],
+        "zom_label": "ZOM KEPRI_03 (Ekuatorial-1)"  # or "ZOM KEPRI_06, KEPRI_07" / "Non-ZOM"
+      }
+    """
+    global _KECAMATAN_ZOM_CACHE
+    if _KECAMATAN_ZOM_CACHE is not None:
+        return _KECAMATAN_ZOM_CACHE
+
+    result: Dict[str, Dict[str, Any]] = {}
+    if not _KEC_GEOJSON_PATH.exists() or not _ZOM_GEOJSON_PATH.exists():
+        _KECAMATAN_ZOM_CACHE = result
+        return result
+
+    try:
+        from shapely import make_valid
+
+        kec_gdf = gpd.read_file(_KEC_GEOJSON_PATH)
+        zom_gdf = gpd.read_file(_ZOM_GEOJSON_PATH)
+        kec_eq = kec_gdf.to_crs(epsg=6933)
+        zom_eq = zom_gdf.to_crs(epsg=6933)
+        kec_eq["geometry"] = kec_eq["geometry"].apply(make_valid)
+        zom_eq["geometry"] = zom_eq["geometry"].apply(make_valid)
+
+        zom_records = []
+        for _, zrow in zom_eq.iterrows():
+            z_geom = zrow.geometry
+            if z_geom is None or z_geom.is_empty:
+                continue
+            no_zom = str(zrow.get("NO_ZOM") or "").strip()
+            z_type = _format_zom_type_title(str(zrow.get("ZOM") or ""))
+            if no_zom:
+                zom_records.append((z_geom, no_zom, z_type))
+
+        for _, krow in kec_eq.iterrows():
+            raw_kid = krow.get("kecamatan_id") or f"{krow.get('KABKOT', '')}_{krow.get('KECAMATAN', '')}".replace(" ", "_")
+            kid = str(raw_kid or "").strip().upper()
+            if not kid:
+                continue
+            k_geom = krow.geometry
+            if k_geom is None or k_geom.is_empty:
+                result[kid] = {"zom_codes": [], "zom_types": [], "zom_label": "Non-ZOM"}
+                continue
+
+            total_area = float(k_geom.area) or 1.0
+            overlaps = []
+            for z_geom, no_zom, z_type in zom_records:
+                if not k_geom.intersects(z_geom):
+                    continue
+                inter = k_geom.intersection(z_geom)
+                area = float(inter.area)
+                if area > 0:
+                    overlaps.append((area, no_zom, z_type))
+
+            overlaps.sort(key=lambda x: -x[0])
+            # Ignore tiny boundary slivers (< 2% of kecamatan area) while always keeping the largest overlap
+            significant = [o for o in overlaps if (o[0] / total_area) >= 0.02] or overlaps[:1]
+
+            if not significant:
+                result[kid] = {"zom_codes": [], "zom_types": [], "zom_label": "Non-ZOM"}
+            elif len(significant) == 1:
+                _, code, zt = significant[0]
+                label = f"ZOM {code} ({zt})" if zt else f"ZOM {code}"
+                result[kid] = {
+                    "zom_codes": [code],
+                    "zom_types": [zt] if zt else [],
+                    "zom_label": label,
+                }
+            else:
+                codes: List[str] = []
+                types: List[str] = []
+                for _, code, zt in significant:
+                    if code not in codes:
+                        codes.append(code)
+                    if zt and zt not in types:
+                        types.append(zt)
+                label = f"ZOM {', '.join(codes)}"
+                result[kid] = {
+                    "zom_codes": codes,
+                    "zom_types": types,
+                    "zom_label": label,
+                }
+    except Exception:
+        result = {}
+
+    _KECAMATAN_ZOM_CACHE = result
+    return _KECAMATAN_ZOM_CACHE
 
 
 def get_zom_spatial_analysis(period_id: Optional[str] = None) -> Dict[str, Any]:

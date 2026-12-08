@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { RefreshCw, Activity, MapPin, User, LogOut, Clock, ChevronDown } from 'lucide-react';
+import { RefreshCw, Activity, MapPin, User, LogOut, Clock } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 
 function formatClockParts(epochMs) {
@@ -86,52 +86,45 @@ export default function Header({
   return (
     <header className="header-container">
       <div className="header-left">
-        <button
-          type="button"
-          className={`header-brand-trigger ${sidebarOpen ? 'open' : ''}`}
-          onClick={onToggleSidebar}
-          aria-expanded={sidebarOpen}
-          aria-haspopup="menu"
-          aria-label="Buka menu navigasi DSS-PIK"
-          title="Buka menu navigasi"
-        >
-          <div className="header-wordmark-container">
+        <div className="header-wordmark-container">
+          <button
+            type="button"
+            className={`header-logo-trigger ${sidebarOpen ? 'open' : ''}`}
+            onClick={onToggleSidebar}
+            aria-expanded={sidebarOpen}
+            aria-haspopup="menu"
+            aria-label="Buka menu navigasi"
+            title="Menu Navigasi"
+          >
             <img
               src="/dss_pik_shield_white_line_transparent.png"
               alt="Logo DSS-PIK"
               className="bmkg-header-logo"
             />
-            <div className="header-brand-text">
-              <div className="header-title-row">
-                <span className="header-brand-title">
-                  <em>Decision Support System</em> - Peringatan Iklim Kepri
-                </span>
-                <ChevronDown
-                  size={15}
-                  className={`header-brand-chevron ${sidebarOpen ? 'rotated' : ''}`}
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="header-subtitle">
-                Stasiun Meteorologi Kelas II Raja Haji Fisabilillah Tanjungpinang
-              </p>
+          </button>
+          <div className="header-brand-text">
+            <div className="header-title-row">
+              <span className="header-brand-title">
+                <em>Decision Support System</em> - Peringatan Iklim Kepri
+              </span>
             </div>
+            <p className="header-subtitle">
+              Stasiun Meteorologi Kelas II Raja Haji Fisabilillah Tanjungpinang
+            </p>
           </div>
-        </button>
+        </div>
       </div>
 
       <div className="header-right">
-        <div className="header-meta-item" title={clockTooltip}>
-          <span className="meta-label">Waktu Standar BMKG</span>
+        <div className="header-meta-item header-meta-compact" title={clockTooltip}>
           <span className="meta-value font-mono" style={{ fontVariantNumeric: 'tabular-nums' }}>
             <Clock size={13} className="meta-icon" /> {liveClock.wib} <span style={{ opacity: 0.6, margin: '0 2px' }}>|</span> {liveClock.utc}
           </span>
         </div>
 
-        <div className="header-meta-item">
-          <span className="meta-label">Cakupan Wilayah</span>
+        <div className="header-meta-item header-meta-compact">
           <span className="meta-value font-mono">
-            <MapPin size={13} className="meta-icon" /> Kepulauan Riau ({totalStations || 57} Titik)
+            <MapPin size={13} className="meta-icon" /> Kepulauan Riau
           </span>
         </div>
 

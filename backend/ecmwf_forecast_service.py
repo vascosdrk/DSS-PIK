@@ -1715,6 +1715,89 @@ def _select_cutoff_aware_vintage(
     return eligible[0]
 
 
+def _format_issue_date_label(issue_str: str) -> str:
+    short_m = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+    try:
+        dt = date.fromisoformat(str(issue_str)[:10])
+        return f"{dt.day:02d} {short_m[dt.month - 1]} {dt.year}"
+    except Exception:
+        return str(issue_str)
+
+
+def get_deterministic_vintage_catalog(
+    resolution: Optional[str] = None,
+) -> Dict[str, List[Dict[str, Any]]]:
+    """
+    Returns cascading Vintage (issue_date DESC) -> Target Periods (chronological ASC)
+    strictly from active (`is_voided = 0`) rows in `cews_forecast_deterministic_snapshot`.
+    """
+    res_filter = str(resolution or "").strip().upper() or None
+    if res_filter and res_filter not in ("DASARIAN", "BULANAN"):
+        raise ValueError("resolution harus bernilai 'DASARIAN' atau 'BULANAN'.")
+
+    by_res: Dict[str, Dict[str, Dict[str, Any]]] = {"DASARIAN": {}, "BULANAN": {}}
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            sql = """
+                SELECT forecast_resolution,
+                       DATE_FORMAT(issue_date, '%%Y-%%m-%%d') AS issue_date,
+                       target_year, target_month, target_dasarian,
+                       COUNT(DISTINCT station_id) AS stations_count
+                FROM cews_forecast_deterministic_snapshot
+                WHERE is_voided = 0
+            """
+            params: List[Any] = []
+            if res_filter:
+                sql += " AND forecast_resolution = %s"
+                params.append(res_filter)
+            sql += """
+                GROUP BY forecast_resolution, issue_date, target_year, target_month, target_dasarian
+                ORDER BY issue_date DESC, target_year ASC, target_month ASC, target_dasarian ASC
+            """
+            cur.execute(sql, tuple(params))
+            for r in cur.fetchall():
+                rk = str(r["forecast_resolution"]).upper()
+                if rk not in by_res:
+                    continue
+                iss = str(r["issue_date"])
+                y, m, d = int(r["target_year"]), int(r["target_month"]), int(r["target_dasarian"])
+                stns = int(r["stations_count"] or 0)
+                if rk == "DASARIAN":
+                    roman = "I" if d == 1 else ("II" if d == 2 else "III")
+                    pid = f"{y}-{m:02d}-das{d}"
+                    lbl = f"Dasarian {roman} {INDONESIAN_MONTHS[m - 1]} {y}"
+                else:
+                    pid = f"{y}-{m:02d}"
+                    lbl = f"{INDONESIAN_MONTHS[m - 1]} {y}"
+
+                v_entry = by_res[rk].setdefault(iss, {
+                    "issue_date": iss,
+                    "issue_label": _format_issue_date_label(iss),
+                    "resolution": rk,
+                    "stations_count": 0,
+                    "periods_count": 0,
+                    "target_periods": [],
+                })
+                if not any(tp["period_id"] == pid for tp in v_entry["target_periods"]):
+                    v_entry["target_periods"].append({
+                        "period_id": pid,
+                        "label": lbl,
+                        "target_year": y,
+                        "target_month": m,
+                        "target_dasarian": d if rk == "DASARIAN" else 0,
+                        "stations_count": stns,
+                    })
+                v_entry["stations_count"] = max(v_entry["stations_count"], stns)
+
+    out: Dict[str, List[Dict[str, Any]]] = {"DASARIAN": [], "BULANAN": []}
+    for rk in ("DASARIAN", "BULANAN"):
+        vintages_sorted = sorted(by_res[rk].values(), key=lambda x: x["issue_date"], reverse=True)
+        for v in vintages_sorted:
+            v["periods_count"] = len(v["target_periods"])
+        out[rk] = vintages_sorted
+    return out
+
+
 def get_deterministic_periods_list() -> Dict[str, Any]:
     """Returns distinct available target periods for ENSMEAN (DASARIAN & BULANAN) excluding voided records."""
     dasarian_list: List[Dict[str, Any]] = []
@@ -1765,6 +1848,7 @@ def get_deterministic_periods_list() -> Dict[str, Any]:
         "bulanan": bulanan_list,
         "total_dasarian_periods": len(dasarian_list),
         "total_bulanan_periods": len(bulanan_list),
+        "vintage_catalog": get_deterministic_vintage_catalog(),
     }
 
 
@@ -2195,25 +2279,78 @@ def export_deterministic_forecast_data(
     station_ids: Optional[List[str]] = None,
     kabupaten: Optional[str] = None,
 ) -> Tuple[bytes, str, str]:
-    """Exports cutoff-aware ENSMEAN deterministic forecast data as CSV or XLSX."""
-    payload = get_deterministic_forecast_data(
-        period_id=period_id,
-        resolution=resolution,
-        issue_date=issue_date,
-        cutoff_date=cutoff_date,
-        station_id=station_id,
-        kabupaten=kabupaten,
-        page=1,
-        page_size=100,
-    )
-    rows = payload["data"]
+    """
+    Exports cutoff-aware ENSMEAN deterministic forecast data as CSV or XLSX.
+    Supports `period_id='ALL'` to export all target periods stored in the selected `issue_date` vintage.
+    """
+    from openpyxl.styles import Alignment
+    from openpyxl.utils import get_column_letter
+    from backend.config import INSTITUTION_NAME
+
+    pid_norm = str(period_id or "").strip()
+    is_all_periods = pid_norm.upper() == "ALL" or not pid_norm
+    res_up = str(resolution or ("DASARIAN" if "-das" in pid_norm.lower() else "BULANAN")).strip().upper()
+    if res_up not in ("DASARIAN", "BULANAN"):
+        res_up = "DASARIAN"
+
+    rows: List[Dict[str, Any]] = []
+    iss_slug = str(issue_date or "none").strip() or "none"
+
+    if is_all_periods:
+        catalog = get_deterministic_vintage_catalog(resolution=res_up).get(res_up, [])
+        if not catalog:
+            raise ValueError(f"Tidak ada data prakiraan deterministik {res_up} yang tersedia untuk diekspor.")
+        target_v = None
+        if issue_date:
+            target_v = next((v for v in catalog if v["issue_date"] == issue_date.strip()), None)
+        else:
+            target_v = catalog[0]
+        if not target_v or not target_v.get("target_periods"):
+            raise ValueError(
+                f"Tidak ditemukan periode target deterministik {res_up} untuk vintage {issue_date or 'terbaru'}."
+            )
+        iss_slug = target_v["issue_date"]
+        for tp in target_v["target_periods"]:
+            payload = get_deterministic_forecast_data(
+                period_id=tp["period_id"],
+                resolution=res_up,
+                issue_date=iss_slug,
+                cutoff_date=cutoff_date,
+                station_id=station_id,
+                kabupaten=kabupaten,
+                page=1,
+                page_size=100,
+            )
+            rows.extend(payload["data"])
+        period_slug = "semua_periode"
+    else:
+        payload = get_deterministic_forecast_data(
+            period_id=pid_norm,
+            resolution=resolution,
+            issue_date=issue_date,
+            cutoff_date=cutoff_date,
+            station_id=station_id,
+            kabupaten=kabupaten,
+            page=1,
+            page_size=100,
+        )
+        rows = list(payload["data"])
+        meta = payload["meta"]
+        res_up = meta["resolution"]
+        iss_slug = meta["active_vintage_issue"] or "none"
+        period_slug = pid_norm
+
     if station_ids:
         sid_set = {s.strip().upper() for s in station_ids if s and s.strip()}
         if sid_set:
             rows = [r for r in rows if str(r.get("station_id", "")).strip().upper() in sid_set]
-    meta = payload["meta"]
-    res_slug = meta["resolution"].lower()
-    iss_slug = meta["active_vintage_issue"] or "none"
+
+    if not rows or not any(r.get("value_mm") is not None for r in rows):
+        raise ValueError(
+            "Tidak ada data prakiraan deterministik (mm) yang tersedia untuk kombinasi filter yang dipilih."
+        )
+
+    res_slug = res_up.lower()
     headers = [
         "station_id", "station_name", "kabupaten", "is_arg",
         "forecast_resolution", "target_period", "issue_date",
@@ -2225,22 +2362,32 @@ def export_deterministic_forecast_data(
     if fmt == "xlsx":
         wb = openpyxl.Workbook()
         ws = wb.active
-        ws.title = f"ENSMEAN_{meta['resolution']}"
+        ws.title = f"ENSMEAN_{res_up}"
+        ws.append([f"DATA PRAKIRAAN DETERMINISTIK ECMWF ({res_up}) — DSS-PIK {INSTITUTION_NAME.upper()}"])
+        ws.append([f"Vintage: {iss_slug} | Periode: {period_slug} | Diekspor: {datetime.now().strftime('%Y-%m-%d %H:%M:%S WIB')}"])
+        ws.append([])
         ws.append(headers)
         header_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
-        header_font = Font(color="FFFFFF", bold=True)
+        header_font = Font(name="Calibri", size=10, color="FFFFFF", bold=True)
         for col_idx in range(1, len(headers) + 1):
-            cell = ws.cell(row=1, column=col_idx)
+            cell = ws.cell(row=4, column=col_idx)
             cell.fill = header_fill
             cell.font = header_font
+            cell.alignment = Alignment(horizontal="center", vertical="center")
         val_col_idx = headers.index("value_mm") + 1
         for r in rows:
             ws.append([r.get(h) for h in headers])
             if r.get("value_mm") is not None:
-                ws.cell(row=ws.max_row, column=val_col_idx).number_format = "0.0000"
+                ws.cell(row=ws.max_row, column=val_col_idx).number_format = "0.00"
+        for col_idx in range(1, len(headers) + 1):
+            max_len = max(
+                len(str(ws.cell(row=r_i, column=col_idx).value or ""))
+                for r_i in range(4, min(ws.max_row, 200) + 1)
+            )
+            ws.column_dimensions[get_column_letter(col_idx)].width = max(11, min(max_len + 3, 36))
         buf = io.BytesIO()
         wb.save(buf)
-        filename = f"DSS_PIK_ENSMEAN_{res_slug}_{period_id}_ver_{iss_slug}.xlsx"
+        filename = f"DSS_PIK_ENSMEAN_{res_slug}_{period_slug}_ver_{iss_slug}.xlsx"
         return (
             buf.getvalue(),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -2257,7 +2404,7 @@ def export_deterministic_forecast_data(
             )
             for h in headers
         ])
-    filename = f"DSS_PIK_ENSMEAN_{res_slug}_{period_id}_ver_{iss_slug}.csv"
+    filename = f"DSS_PIK_ENSMEAN_{res_slug}_{period_slug}_ver_{iss_slug}.csv"
     return out.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8", filename
 
 
