@@ -1054,7 +1054,7 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                 onDataChanged={() => {
                   fetchCorrectionLogs();
                   fetchSummary();
-                  fetchLatestStatus();
+                  fetchStatus();
                 }}
               />
             )}

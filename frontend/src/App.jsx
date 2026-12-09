@@ -467,7 +467,6 @@ export default function App() {
       if (selectedPeriodId) {
         fetchReadiness(selectedPeriodId);
       }
-      setLastUpdated(new Date().toISOString());
     } catch (err) {
       console.error('[DSS-PIK] Segarkan & Evaluasi gagal:', err);
       // Fallback normal fetch

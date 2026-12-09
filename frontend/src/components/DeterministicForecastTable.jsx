@@ -53,7 +53,8 @@ export default function DeterministicForecastTable({
     if (activeVintageObj && Array.isArray(activeVintageObj.target_periods) && activeVintageObj.target_periods.length > 0) {
       return activeVintageObj.target_periods;
     }
-    return normalizedRes === 'BULANAN' ? (periodsData.bulanan || []) : (periodsData.dasarian || []);
+    const fallback = normalizedRes === 'BULANAN' ? periodsData?.bulanan : periodsData?.dasarian;
+    return Array.isArray(fallback) ? fallback : [];
   }, [activeVintageObj, normalizedRes, periodsData]);
 
   // 1. Fetch available deterministic target periods + cascading vintage catalog
@@ -481,7 +482,7 @@ export default function DeterministicForecastTable({
             <div className="prob-v2-spinner" />
             <span>Memuat data prakiraan deterministik ({normalizedRes})...</span>
           </div>
-        ) : periodsList.length === 0 ? (
+        ) : (!Array.isArray(dependentPeriodsList) || dependentPeriodsList.length === 0) ? (
           <div className="ensmean-empty-state">
             <div className="ensmean-empty-icon">
               <CloudRain size={22} />
