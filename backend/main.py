@@ -2849,6 +2849,90 @@ def get_forecast_vintage_catalog_endpoint(
         )
 
 
+@app.post(
+    "/api/v1/forecast/upload-mat",
+    tags=["Operational Forecast Vintages"],
+    summary="Upload one or more ECMWF 100-ensemble .mat files and extract via IDW 0.005° to 57 stations and 80 kecamatan",
+)
+async def upload_ecmwf_mat_endpoint(
+    files: List[UploadFile] = File(..., description="One or more MATLAB .mat files (tpOriDas / tpOriMon)"),
+    model_source: Optional[str] = Form("ECMWF-COR", description="Model source label: ECMWF-COR, ECMWF-RAW, or InaMME"),
+    resolution: Optional[str] = Form(None, description="Optional manual override: DASARIAN or BULANAN"),
+    target_period: Optional[str] = Form(None, description="Optional manual override: YYYY-MM-dasD or YYYY-MM"),
+    vintage_date: Optional[str] = Form(None, description="Optional manual override: YYYY-MM-DD"),
+    current_user: dict = Depends(get_current_user),
+):
+    from backend.ecmwf_mat_processor import ingest_ecmwf_mat_files
+
+    global _PERIODS_MANIFEST
+    if not files:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Minimal satu berkas .mat harus diunggah.",
+        )
+
+    files_payload = []
+    for f in files:
+        content = await f.read()
+        files_payload.append((f.filename or "uploaded.mat", content))
+
+    operator_name = (
+        current_user.get("username")
+        or current_user.get("sub")
+        or "klimatkepri"
+    )
+    try:
+        result = ingest_ecmwf_mat_files(
+            files_payload=files_payload,
+            model_source=model_source,
+            resolution_override=resolution,
+            target_period_override=target_period,
+            vintage_date_override=vintage_date,
+            uploaded_by=operator_name,
+        )
+        with _CACHE_LOCK:
+            _SNAPSHOTS_CACHE.clear()
+            _PERIODS_MANIFEST = None
+        return result
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memproses berkas .mat ECMWF: {e}",
+        )
+
+
+@app.get(
+    "/api/v1/forecast/kecamatan",
+    tags=["Operational Forecast Vintages"],
+    summary="Retrieve 80-kecamatan IDW 0.005° ECMWF grid forecast snapshot",
+)
+def get_kecamatan_forecast_endpoint(
+    target_period: str = Query(..., description="Target period ID, e.g. 2026-12-das1 or 2026-12"),
+    vintage_date: Optional[str] = Query(None, description="Optional specific vintage date (YYYY-MM-DD)"),
+    resolution: str = Query("DASARIAN", description="Forecast resolution: DASARIAN or BULANAN"),
+    cutoff_date: Optional[str] = Query(None, description="Optional evaluation cutoff date (YYYY-MM-DD)"),
+    current_user: dict = Depends(get_current_user),
+):
+    from backend.ecmwf_mat_processor import get_kecamatan_forecast_snapshot
+
+    try:
+        return get_kecamatan_forecast_snapshot(
+            target_period=target_period,
+            vintage_date=vintage_date,
+            resolution=resolution,
+            cutoff_date=cutoff_date,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memuat prakiraan grid 80 kecamatan: {e}",
+        )
+
+
 @app.get(
     "/api/v1/forecast/deterministic/download",
     tags=["Deterministic Forecast (ENSMEAN)"],

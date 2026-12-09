@@ -694,9 +694,7 @@ def get_probability_data(
 
         p_dict = station_param_map.get(sid, {})
 
-        if is_arg:
-            pb20 = pa150 = pa200 = pa300 = pm300 = pm400 = pm500 = None
-        elif resolution == "DASARIAN":
+        if resolution == "DASARIAN":
             pb20 = p_dict.get("pb20", p_dict.get("prob_below20"))
             pa150 = p_dict.get("pa150", p_dict.get("prob_above150"))
             pa200 = p_dict.get("pa200", p_dict.get("prob_above200"))

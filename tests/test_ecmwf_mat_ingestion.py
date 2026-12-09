@@ -1,0 +1,479 @@
+"""
+tests/test_ecmwf_mat_ingestion.py
+
+Comprehensive unit & integration test suite for:
+1. ECMWF `.mat` filename auto-detection (Dasarian & Bulanan) + manual overrides
+2. MATLAB v5 `tpOriGrid` (100, 62, 176) uint32 x100 parsing, zero-padded col 0 masking,
+   verified S->N latitude orientation (-14.4..+10.0), EnsMean & probability fields
+3. Vectorized IDW (power=2, k=12, 0.005 deg) extraction to all 57 master stations & 80 kecamatan
+4. 80-kecamatan PDCHT grid recommendation (43 0-Pos kecamatan resolve to AMAN/WASPADA/SIAGA/AWAS)
+5. 80-kecamatan PDKM 3-factor rule (HTH + SPI + PB20 > 70% -> WASPADA, never SIAGA/AWAS)
+6. FastAPI upload endpoint (`POST /api/v1/forecast/upload-mat`), `GET /api/v1/forecast/kecamatan`,
+   and idempotent re-upload on `(vintage_date, target_period, resolution)`
+7. Frontend `.mat` upload UI & `OfficialMapModal` header/footer layout contracts
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastapi import UploadFile
+from scipy.io import savemat
+
+os.environ.setdefault("CEWS_DB_NAME", "cews_db_migration_test")
+
+from backend.database import get_db
+from backend.ecmwf_mat_processor import (
+    GRID_LATS,
+    GRID_LONS,
+    compute_ensemble_fields,
+    ensure_kecamatan_forecast_table,
+    extract_mat_to_stations_and_kecamatan,
+    get_kecamatan_sampling_mesh,
+    load_mat_ensemble_grid,
+    parse_mat_filename,
+    resolve_mat_metadata,
+)
+from backend.regional_warning_service import (
+    compute_kecamatan_recommendations,
+    get_canonical_kecamatan_list,
+    get_station_kecamatan_mapping,
+)
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _make_synthetic_mat_bytes(rain_mm_3d: np.ndarray, scale_uint32: bool = True) -> bytes:
+    """Serializes a (N, 62, 176) rainfall matrix into MATLAB v5 `.mat` bytes."""
+    arr = np.round(rain_mm_3d * 100.0).astype(np.uint32) if scale_uint32 else rain_mm_3d.astype(np.float64)
+    buf = io.BytesIO()
+    savemat(buf, {"tpOriGrid": arr})
+    return buf.getvalue()
+
+
+def _build_dummy_snapshot(period_id: str = "2099-12-das1", hth_override_by_sid=None, spi_override_by_sid=None):
+    """Builds a minimal 57-station snapshot dict for deterministic recommendation unit tests."""
+    from backend.ecmwf_mat_processor import load_master_stations_with_coords
+
+    hth_map = hth_override_by_sid or {}
+    spi_map = spi_override_by_sid or {}
+    stations = load_master_stations_with_coords()
+    items = []
+    for s in stations:
+        sid = s["station_id"].upper()
+        items.append({
+            "station_id": sid,
+            "station_name": s["station_name"],
+            "kabupaten": s["kabupaten"],
+            "latitude": s["latitude"],
+            "longitude": s["longitude"],
+            "hth_days": hth_map.get(sid, 5),
+            "hth_uncertain": False,
+            "spi_value": spi_map.get(sid, 0.2),
+            "spi_value_90d": spi_map.get(sid, 0.2),
+            "forecast_pb20": 10.0,
+            "forecast_pa150": 5.0,
+            "forecast_pa200": 0.0,
+            "forecast_pa300": 0.0,
+            "monthly_pa300": 5.0,
+            "monthly_pa400": 0.0,
+            "monthly_pa500": 0.0,
+        })
+    return {
+        "period_id": period_id,
+        "evaluation_period": "Dasarian I Desember 2099",
+        "observation_cutoff_date": "2099-11-30",
+        "forecast_issue_date": "2099-11-27",
+        "items": items,
+    }
+
+
+# ------------------------------------------------------------------------------
+# 1. Filename Auto-Detection (DASARIAN & BULANAN + Overrides)
+# ------------------------------------------------------------------------------
+def test_mat_filename_autodetection_dasarian_and_bulanan():
+    d1 = parse_mat_filename("tpOriDas.2026.12.das.1_ver_2026.11.27.mat")
+    assert d1["matched"] is True
+    assert d1["resolution"] == "DASARIAN"
+    assert d1["target_period"] == "2026-12-das1"
+    assert d1["target_year"] == 2026
+    assert d1["target_month"] == 12
+    assert d1["target_dasarian"] == 1
+    assert d1["vintage_date"] == "2026-11-27"
+
+    d2 = parse_mat_filename("tpDas.2026.12.das.3_ver_2026.11.27.mat")
+    assert d2["matched"] is True
+    assert d2["resolution"] == "DASARIAN"
+    assert d2["target_period"] == "2026-12-das3"
+    assert d2["vintage_date"] == "2026-11-27"
+
+    m1 = parse_mat_filename("tpOriMon.2026.12_ver_2026.11.27.mat")
+    assert m1["matched"] is True
+    assert m1["resolution"] == "BULANAN"
+    assert m1["target_period"] == "2026-12"
+    assert m1["target_dasarian"] == 0
+    assert m1["vintage_date"] == "2026-11-27"
+
+    m2 = parse_mat_filename("tpOriMon.2026.12.mon.1_ver_2026.11.27.mat")
+    assert m2["matched"] is True
+    assert m2["resolution"] == "BULANAN"
+    assert m2["target_period"] == "2026-12"
+    assert m2["vintage_date"] == "2026-11-27"
+
+    # Manual override for non-standard filename
+    ov = resolve_mat_metadata(
+        filename="custom_forecast_grid.mat",
+        resolution="DASARIAN",
+        target_period="2026-12-das2",
+        vintage_date="2026-11-27",
+        model_source="InaMME",
+    )
+    assert ov["resolution"] == "DASARIAN"
+    assert ov["target_period"] == "2026-12-das2"
+    assert ov["vintage_date"] == "2026-11-27"
+    assert ov["model_source"] == "InaMME"
+
+
+# ------------------------------------------------------------------------------
+# 2. Synthetic .mat Parsing, Scaling, Zero-Padded Col 0, S->N Grid & Probabilities
+# ------------------------------------------------------------------------------
+def test_mat_grid_parsing_scaling_south_to_north_and_probabilities():
+    # Construct (100, 62, 176):
+    # - Col 0 (90.0E) zero-padded across all 62 rows
+    # - South band (lat < 1.5°N, e.g. Lingga/Bintan): 80 members = 10 mm, 20 members = 60 mm
+    #   -> EnsMean = 20.0 mm, pb20 = 80.0%, pa50 = 20.0%, pa150 = 0.0%
+    # - North band (lat >= 2.0°N, e.g. Natuna/Anambas): 70 members = 220 mm, 30 members = 100 mm
+    #   -> EnsMean = 184.0 mm, pb20 = 0.0%, pa150 = 70.0%, pa200 = 70.0%, pa300 = 0.0%
+    rain = np.zeros((100, 62, 176), dtype=np.float64)
+    south_rows = GRID_LATS < 1.8
+    north_rows = ~south_rows
+
+    rain[:80, south_rows, 1:] = 10.0
+    rain[80:, south_rows, 1:] = 60.0
+
+    rain[:70, north_rows, 1:] = 220.0
+    rain[70:, north_rows, 1:] = 100.0
+
+    # Zero-padded col 0 (90.0E)
+    rain[:, :, 0] = 0.0
+
+    mat_bytes = _make_synthetic_mat_bytes(rain, scale_uint32=True)
+    loaded, info = load_mat_ensemble_grid(mat_bytes)
+    assert info["variable_name"] == "tpOriGrid"
+    assert info["ensemble_members"] == 100
+    assert info["scale_applied"] == 0.01
+    assert loaded.shape == (100, 62, 176)
+
+    fields, valid_mask = compute_ensemble_fields(loaded)
+    # Col 0 MUST be masked out
+    assert not np.any(valid_mask[:, 0])
+    assert np.all(valid_mask[:, 1:])
+
+    # Verify South -> North mapping (row 0 = -14.4°S, row 61 = +10.0°N)
+    assert pytest.approx(GRID_LATS[0], abs=1e-6) == -14.4
+    assert pytest.approx(GRID_LATS[-1], abs=1e-6) == 10.0
+    assert pytest.approx(GRID_LONS[0], abs=1e-6) == 90.0
+    assert pytest.approx(GRID_LONS[-1], abs=1e-6) == 160.0
+
+    assert pytest.approx(fields["ens_mean"][0, 10], abs=1e-4) == 20.0
+    assert pytest.approx(fields["pb20"][0, 10], abs=1e-4) == 80.0
+    assert pytest.approx(fields["ens_mean"][-1, 10], abs=1e-4) == 184.0
+    assert pytest.approx(fields["pa150"][-1, 10], abs=1e-4) == 70.0
+    assert pytest.approx(fields["pa200"][-1, 10], abs=1e-4) == 70.0
+    assert pytest.approx(fields["pa300"][-1, 10], abs=1e-4) == 0.0
+
+    # Run full IDW extraction -> verify Northern Natuna vs Southern Lingga reflect S->N orientation!
+    extracted = extract_mat_to_stations_and_kecamatan(
+        mat_bytes,
+        "tpOriDas.2026.12.das.1_ver_2026.11.27.mat",
+    )
+    assert len(extracted["stations"]) == 57
+    assert len(extracted["kecamatan"]) == 80
+
+    # Check Natuna (lat ~3.9°N) vs Lingga (lat ~-0.2°S)
+    natuna_kecs = [k for k in extracted["kecamatan"] if k["kab_kota"] == "NATUNA"]
+    lingga_kecs = [k for k in extracted["kecamatan"] if k["kab_kota"] == "LINGGA"]
+    assert len(natuna_kecs) > 0 and len(lingga_kecs) > 0
+    assert natuna_kecs[0]["ens_mean"] > 150.0
+    assert natuna_kecs[0]["pa200"] > 50.0
+    assert lingga_kecs[0]["ens_mean"] < 40.0
+    assert lingga_kecs[0]["pb20"] > 70.0
+
+
+# ------------------------------------------------------------------------------
+# 3. IDW 0.005° Coverage Across All 57 Stations & All 80 Kecamatan Polygons
+# ------------------------------------------------------------------------------
+def test_idw_extraction_all_57_stations_and_80_kecamatan():
+    mesh = get_kecamatan_sampling_mesh()
+    assert len(mesh["kecamatan"]) == 80
+    assert all(k["sample_points_count"] >= 1 for k in mesh["kecamatan"])
+
+    rain = np.full((100, 62, 176), 160.0, dtype=np.float64)
+    rain[:, :, 0] = 0.0
+    mat_bytes = _make_synthetic_mat_bytes(rain, scale_uint32=True)
+
+    res = extract_mat_to_stations_and_kecamatan(
+        mat_bytes,
+        "tpOriDas.2026.12.das.1_ver_2026.11.27.mat",
+    )
+    assert len(res["stations"]) == 57
+    assert len(res["kecamatan"]) == 80
+    for stn in res["stations"]:
+        assert pytest.approx(stn["ens_mean"], abs=0.05) == 160.0
+        assert pytest.approx(stn["pa150"], abs=0.05) == 100.0
+        assert pytest.approx(stn["pa200"], abs=0.05) == 0.0
+    for kec in res["kecamatan"]:
+        assert pytest.approx(kec["ens_mean"], abs=0.05) == 160.0
+        assert pytest.approx(kec["pa150"], abs=0.05) == 100.0
+        assert pytest.approx(kec["pa200"], abs=0.05) == 0.0
+        assert kec["sample_points_count"] >= 1
+
+
+# ------------------------------------------------------------------------------
+# 4 & 5. 80-Kecamatan PDCHT Grid & PDKM 3-Factor Rule (HTH + SPI + PB20 > 70%)
+# ------------------------------------------------------------------------------
+def test_80_kecamatan_pdcht_and_pdkm_three_factor_rules():
+    canonical_kec = get_canonical_kecamatan_list()
+    assert len(canonical_kec) == 80
+
+    stn_map = get_station_kecamatan_mapping()
+    kec_ids_with_stations = {
+        f"{str(v['kabkot']).strip().upper()}_{str(v['kecamatan']).strip().upper()}".replace(" ", "_")
+        for v in stn_map.values()
+    }
+    zero_pos_kecs = [k["kecamatan_id"] for k in canonical_kec if k["kecamatan_id"] not in kec_ids_with_stations]
+    pos_kecs = [k["kecamatan_id"] for k in canonical_kec if k["kecamatan_id"] in kec_ids_with_stations]
+    assert len(zero_pos_kecs) >= 40
+    assert len(pos_kecs) >= 30
+
+    # Pick specific test kecamatans:
+    # - 0-Pos A: dry grid pb20=78% (>70 -> PDKM WASPADA), low rain -> PDCHT AMAN
+    # - 0-Pos B: pb20=100% (MUST still be PDKM WASPADA, NEVER SIAGA/AWAS!), pa300=65% -> PDCHT AWAS
+    # - 0-Pos C: pb20=15% (<=70 -> PDKM AMAN), pa200=55% -> PDCHT SIAGA
+    # - >=1-Pos D: station HTH=45 days (SIAGA) + grid pb20=85% (WASPADA) -> highest severity = SIAGA
+    # - >=1-Pos E: station HTH=5, SPI=0.2 (AMAN) + grid pb20=76% (>70) -> escalates to WASPADA
+    z_a, z_b, z_c = zero_pos_kecs[0], zero_pos_kecs[1], zero_pos_kecs[2]
+    p_d, p_e = pos_kecs[0], pos_kecs[1]
+
+    # Find a manual station inside p_d so we can set its HTH=45 (SIAGA)
+    sid_in_pd = next(
+        sid.upper()
+        for sid, m in stn_map.items()
+        if f"{str(m['kabkot']).strip().upper()}_{str(m['kecamatan']).strip().upper()}".replace(" ", "_") == p_d
+    )
+
+    grid_override = {}
+    for k in canonical_kec:
+        kid = k["kecamatan_id"]
+        grid_override[kid] = {
+            "kecamatan_id": kid,
+            "vintage_date": "2099-11-27",
+            "model_source": "ECMWF-COR",
+            "source_filename": "tpOriDas.2099.12.das.1_ver_2099.11.27.mat",
+            "sample_points_count": 50,
+            "ens_mean": 45.0,
+            "ens_max": 52.0,
+            "pb20": 12.0,
+            "pa50": 35.0,
+            "pa100": 10.0,
+            "pa150": 5.0,
+            "pa200": 0.0,
+            "pa250": 0.0,
+            "pa300": 0.0,
+            "pa400": 0.0,
+            "pa500": 0.0,
+        }
+
+    grid_override[z_a].update({"pb20": 78.0, "pa150": 0.0})
+    grid_override[z_b].update({"pb20": 100.0, "pa150": 80.0, "pa200": 70.0, "pa300": 65.0})
+    grid_override[z_c].update({"pb20": 15.0, "pa150": 60.0, "pa200": 55.0, "pa300": 10.0})
+    grid_override[p_d].update({"pb20": 85.0, "pa150": 52.0, "pa200": 10.0, "pa300": 0.0})
+    grid_override[p_e].update({"pb20": 76.0, "pa150": 5.0})
+
+    snap = _build_dummy_snapshot(
+        period_id="2099-12-das1",
+        hth_override_by_sid={sid_in_pd: 45},  # 31-60 days -> SIAGA
+    )
+
+    rec = compute_kecamatan_recommendations(
+        period_id="2099-12-das1",
+        snap_override=snap,
+        pdcht_resolution="DASARIAN",
+        kecamatan_grid_override=grid_override,
+    )
+    assert rec["total_kecamatan"] == 80
+    by_id = {item["kecamatan_id"]: item for item in rec["kecamatan"]}
+
+    # ALL 43 0-Pos kecamatan resolve to valid statuses (ZERO INSUFFICIENT_DATA!)
+    for zid in zero_pos_kecs:
+        assert by_id[zid]["pdcht"]["recommended_level"] in ("AMAN", "WASPADA", "SIAGA", "AWAS")
+        assert by_id[zid]["pdkm"]["recommended_level"] in ("AMAN", "WASPADA")
+        assert "Grid ECMWF (.mat)" in by_id[zid]["pdcht"]["basis_label"]
+        assert "0 Pos (Tanpa Obs HTH/SPI)" in by_id[zid]["pdkm"]["basis_label"]
+
+    # Check exact cases:
+    assert by_id[z_a]["pdkm"]["recommended_level"] == "WASPADA"
+    assert by_id[z_a]["pdcht"]["recommended_level"] == "AMAN"
+
+    # PB20=100% MUST NEVER exceed WASPADA!
+    assert by_id[z_b]["pdkm"]["recommended_level"] == "WASPADA"
+    assert by_id[z_b]["pdcht"]["recommended_level"] == "AWAS"
+
+    assert by_id[z_c]["pdkm"]["recommended_level"] == "AMAN"
+    assert by_id[z_c]["pdcht"]["recommended_level"] == "SIAGA"
+
+    # >=1 Pos: HTH SIAGA + PB20 85% -> SIAGA wins; PDCHT pa150=52% -> WASPADA
+    assert by_id[p_d]["pdkm"]["recommended_level"] == "SIAGA"
+    assert by_id[p_d]["pdcht"]["recommended_level"] == "WASPADA"
+
+    # >=1 Pos: HTH/SPI AMAN + PB20 76% -> escalates to WASPADA
+    assert by_id[p_e]["pdkm"]["recommended_level"] == "WASPADA"
+
+    # Backwards-compatibility fallback when NO .mat grid exists -> 0-Pos stays INSUFFICIENT_DATA
+    rec_fallback = compute_kecamatan_recommendations(
+        period_id="2099-12-das1",
+        snap_override=snap,
+        pdcht_resolution="DASARIAN",
+        kecamatan_grid_override={},
+    )
+    fb_by_id = {item["kecamatan_id"]: item for item in rec_fallback["kecamatan"]}
+    assert fb_by_id[z_a]["pdcht"]["recommended_level"] == "INSUFFICIENT_DATA"
+    assert fb_by_id[z_a]["pdkm"]["recommended_level"] == "INSUFFICIENT_DATA"
+
+
+# ------------------------------------------------------------------------------
+# 6. Upload Endpoint Integration + Idempotent Re-Upload (Isolated Year 2099)
+# ------------------------------------------------------------------------------
+def test_upload_mat_api_and_idempotent_reupload():
+    from backend.main import get_kecamatan_forecast_endpoint, upload_ecmwf_mat_endpoint
+
+    ensure_kecamatan_forecast_table()
+    mock_user = {"username": "test_mat_operator", "role": "forecaster"}
+
+    rain_das = np.full((100, 62, 176), 175.0, dtype=np.float64)
+    rain_das[:, :, 0] = 0.0
+    mat_das_bytes = _make_synthetic_mat_bytes(rain_das, scale_uint32=True)
+
+    rain_mon = np.full((100, 62, 176), 350.0, dtype=np.float64)
+    rain_mon[:, :, 0] = 0.0
+    mat_mon_bytes = _make_synthetic_mat_bytes(rain_mon, scale_uint32=True)
+
+    try:
+        # 1st upload (multi-file: 1 Dasarian + 1 Bulanan)
+        body1 = asyncio.run(
+            upload_ecmwf_mat_endpoint(
+                files=[
+                    UploadFile(
+                        file=io.BytesIO(mat_das_bytes),
+                        filename="tpOriDas.2099.12.das.1_ver_2099.11.27.mat",
+                    ),
+                    UploadFile(
+                        file=io.BytesIO(mat_mon_bytes),
+                        filename="tpOriMon.2099.12_ver_2099.11.27.mat",
+                    ),
+                ],
+                model_source="ECMWF-COR",
+                resolution=None,
+                target_period=None,
+                vintage_date=None,
+                current_user=mock_user,
+            )
+        )
+        assert body1["status"] == "SUCCESS"
+        assert body1["files_processed"] == 2
+        assert body1["files"][0]["stations_saved"] == 57
+        assert body1["files"][0]["kecamatan_saved"] == 80
+        assert body1["files"][0]["resolution"] == "DASARIAN"
+        assert body1["files"][1]["resolution"] == "BULANAN"
+        assert body1["files"][1]["stations_saved"] == 57
+        assert body1["files"][1]["kecamatan_saved"] == 80
+
+        # 2nd identical re-upload (idempotent upsert — no duplicate key error, exact same 80 rows in DB)
+        body2 = asyncio.run(
+            upload_ecmwf_mat_endpoint(
+                files=[
+                    UploadFile(
+                        file=io.BytesIO(mat_das_bytes),
+                        filename="tpOriDas.2099.12.das.1_ver_2099.11.27.mat",
+                    ),
+                ],
+                model_source="ECMWF-COR",
+                resolution=None,
+                target_period=None,
+                vintage_date=None,
+                current_user=mock_user,
+            )
+        )
+        assert body2["status"] == "SUCCESS"
+        assert body2["files_processed"] == 1
+
+        # Query GET /api/v1/forecast/kecamatan handler
+        kdata = get_kecamatan_forecast_endpoint(
+            target_period="2099-12-das1",
+            vintage_date=None,
+            resolution="DASARIAN",
+            cutoff_date=None,
+            current_user=mock_user,
+        )
+        assert kdata["available"] is True
+        assert kdata["total_kecamatan"] == 80
+        assert kdata["vintage_date"] == "2099-11-27"
+        assert len(kdata["items"]) == 80
+        assert pytest.approx(kdata["items"][0]["pa150"], abs=0.1) == 100.0
+
+        # Verify MariaDB uniqueness (strictly 80 rows for 2099-12-das1, not 160)
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT COUNT(*) AS cnt FROM cews_forecast_kecamatan_snapshot WHERE target_period = '2099-12-das1' AND vintage_date = '2099-11-27'"
+                )
+                assert cur.fetchone()["cnt"] == 80
+                cur.execute(
+                    "SELECT COUNT(DISTINCT station_id) AS cnt FROM cews_forecast_snapshot WHERE target_year = 2099 AND target_month = 12 AND target_dasarian = 1 AND issue_date = '2099-11-27'"
+                )
+                assert cur.fetchone()["cnt"] == 57
+                cur.execute(
+                    "SELECT COUNT(DISTINCT station_id) AS cnt FROM cews_forecast_deterministic_snapshot WHERE target_year = 2099 AND target_month = 12 AND target_dasarian = 1 AND issue_date = '2099-11-27'"
+                )
+                assert cur.fetchone()["cnt"] == 57
+    finally:
+        # Clean up synthetic 2099 test rows so local dev DB remains clean
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM cews_forecast_kecamatan_snapshot WHERE target_period IN ('2099-12-das1', '2099-12')")
+                cur.execute("DELETE FROM cews_forecast_snapshot WHERE target_year = 2099")
+                cur.execute("DELETE FROM cews_forecast_deterministic_snapshot WHERE target_year = 2099")
+                cur.execute("DELETE FROM cews_ingestion_history WHERE file_name LIKE '%2099%' AND operator = 'test_mat_operator'")
+            conn.commit()
+
+
+# ------------------------------------------------------------------------------
+# 7. Frontend UI & OfficialMapModal Layout Contracts
+# ------------------------------------------------------------------------------
+def test_frontend_mat_upload_and_official_map_modal_contracts():
+    dc_src = (REPO_ROOT / "frontend" / "src" / "components" / "DataCenter.jsx").read_text(encoding="utf-8")
+    mat_modal_src = (REPO_ROOT / "frontend" / "src" / "components" / "EcmwfMatUploadModal.jsx").read_text(encoding="utf-8")
+    map_modal_src = (REPO_ROOT / "frontend" / "src" / "components" / "OfficialMapModal.jsx").read_text(encoding="utf-8")
+    css_src = (REPO_ROOT / "frontend" / "src" / "cobalt-theme.css").read_text(encoding="utf-8")
+
+    # DataCenter preserves .xlsx button AND adds .mat primary button
+    assert "Upload File .mat (ECMWF)" in dc_src
+    assert "EcmwfMatUploadModal" in dc_src
+    assert "EcmwfForecastInputModal" in dc_src
+
+    # EcmwfMatUploadModal has multi-file .mat picker, model selector, and loading text
+    assert 'accept=".mat"' in mat_modal_src
+    assert "Mengekstrak 100-ensemble ke 57 Pos &amp; 80 Kecamatan (IDW 0.005°)" in mat_modal_src
+    assert "ECMWF-COR" in mat_modal_src
+    assert "InaMME" in mat_modal_src
+
+    # OfficialMapModal displays transparent grid basis & keeps header actions single-row
+    assert "official-map-header-actions" in map_modal_src
+    assert "kecamatan-grid-basis-line" in map_modal_src
+    assert "flex-wrap: nowrap !important" in css_src
+    assert ".dual-output-action-strip" in css_src

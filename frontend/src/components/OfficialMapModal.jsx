@@ -792,13 +792,13 @@ export default function OfficialMapModal({
             </div>
           </div>
 
-          <div className="flex-align gap-2 flex-wrap">
-            <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 gap-0.5" role="group" aria-label="Pilih Rekomendasi Awal">
+          <div className="official-map-header-actions">
+            <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 gap-0.5 shrink-0" role="group" aria-label="Pilih Rekomendasi Awal">
               <button
                 type="button"
-                className={`px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors inline-flex items-center gap-1 ${
+                className={`px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
                   activeRecPreset === 'PDKM'
-                    ? 'bg-[#1e3a5f] text-white'
+                    ? 'bg-[#b45309] text-white'
                     : 'text-slate-700 hover:bg-white'
                 }`}
                 onClick={() => handleApplyRecommendationPreset('PDKM')}
@@ -810,9 +810,9 @@ export default function OfficialMapModal({
               </button>
               <button
                 type="button"
-                className={`px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors inline-flex items-center gap-1 ${
+                className={`px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
                   activeRecPreset === 'PDCHT'
-                    ? 'bg-[#1e3a5f] text-white'
+                    ? 'bg-[#1d4ed8] text-white'
                     : 'text-slate-700 hover:bg-white'
                 }`}
                 onClick={() => handleApplyRecommendationPreset('PDCHT')}
@@ -825,9 +825,10 @@ export default function OfficialMapModal({
             </div>
             <button
               type="button"
-              className="btn-close-compact"
+              className="btn-close-compact shrink-0"
               onClick={onClose}
               title="Tutup jendela"
+              aria-label="Tutup jendela"
             >
               <X size={18} />
             </button>
@@ -1013,6 +1014,13 @@ export default function OfficialMapModal({
                 const pdkmRec = recObj?.pdkm?.recommended_level || 'INSUFFICIENT_DATA';
                 const pdchtRec = recObj?.pdcht?.recommended_level || 'INSUFFICIENT_DATA';
                 const stnCount = recObj?.stations_count || 0;
+                const hasMatGrid = Boolean(recObj?.has_mat_grid || recObj?.pdcht?.basis_label || recObj?.pdkm?.basis_label);
+                const pdkmBasisLabel = recObj?.pdkm?.basis_label || '';
+                const pdchtBasisLabel = recObj?.pdcht?.basis_label || '';
+                const activeBasisNote =
+                  activeRecPreset === 'PDCHT'
+                    ? (pdchtBasisLabel || pdkmBasisLabel)
+                    : (pdkmBasisLabel || pdchtBasisLabel);
                 const isOverride = checkKecamatanOverride(item.id);
 
                 const currentUnifiedVal = dec.warningType === 'NONE' || !dec.warningType
@@ -1039,9 +1047,16 @@ export default function OfficialMapModal({
                         </span>
                         <span className="bullet-sep">&bull;</span>
                         <span className="pos-count-text">
-                          {stnCount === 0 ? '0 Pos (Data Tidak Cukup)' : `${stnCount} Pos`}
+                          {stnCount === 0
+                            ? (hasMatGrid ? '0 Pos (Grid ECMWF .mat)' : '0 Pos (Data Tidak Cukup)')
+                            : `${stnCount} Pos`}
                         </span>
                       </div>
+                      {activeBasisNote && (
+                        <div className="kecamatan-grid-basis-line" title={activeBasisNote}>
+                          {activeBasisNote}
+                        </div>
+                      )}
                     </div>
 
                     <div className="streamlined-select-side">

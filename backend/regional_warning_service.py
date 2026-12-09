@@ -40,6 +40,8 @@ from backend.database import get_db, get_raw_connection
 from backend.decision_engine import (
     evaluate_pdkm_full,
     evaluate_pdcht_full,
+    evaluate_pdcht_dasarian,
+    evaluate_pdcht_monthly,
     arbitrate_final_synthesis,
     normalize_pdcht_resolution_mode,
     LEVEL_TO_STATUS,
@@ -1104,18 +1106,191 @@ def compute_regional_recommendations(
     }
 
 
+def _extract_grid_metrics_summary(grid_row: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "vintage_date": grid_row.get("vintage_date"),
+        "model_source": grid_row.get("model_source"),
+        "source_filename": grid_row.get("source_filename"),
+        "sample_points_count": int(grid_row.get("sample_points_count") or 1),
+        "ens_mean": round(float(grid_row.get("ens_mean") or 0.0), 2),
+        "ens_max": round(float(grid_row.get("ens_max") or 0.0), 2),
+        "pb20": round(float(grid_row.get("pb20") or 0.0), 2),
+        "pa50": round(float(grid_row.get("pa50") or 0.0), 2),
+        "pa100": round(float(grid_row.get("pa100") or 0.0), 2),
+        "pa150": round(float(grid_row.get("pa150") or 0.0), 2),
+        "pa200": round(float(grid_row.get("pa200") or 0.0), 2),
+        "pa250": round(float(grid_row.get("pa250") or 0.0), 2),
+        "pa300": round(float(grid_row.get("pa300") or 0.0), 2),
+        "pa400": round(float(grid_row.get("pa400") or 0.0), 2),
+        "pa500": round(float(grid_row.get("pa500") or 0.0), 2),
+    }
+
+
+def _build_grid_pdcht_recommendation(
+    kname: str,
+    kabkot: str,
+    grid_row: Dict[str, Any],
+    period_label: str,
+    pdcht_resolution: str = "DASARIAN",
+) -> Dict[str, Any]:
+    """Evaluates a single kecamatan's PDCHT directly from its `.mat` IDW 0.005° grid probabilities."""
+    metrics = _extract_grid_metrics_summary(grid_row)
+    res_mode = normalize_pdcht_resolution_mode(pdcht_resolution)
+
+    if res_mode == "BULANAN":
+        eval_res = evaluate_pdcht_monthly(
+            pm300=metrics["pa300"],
+            pm400=metrics["pa400"],
+            pm500=metrics["pa500"],
+        )
+        basis_label = (
+            f"Grid ECMWF (.mat) • CH >300mm: {metrics['pa300']:.0f}%, "
+            f">400mm: {metrics['pa400']:.0f}%, >500mm: {metrics['pa500']:.0f}%"
+        )
+    else:
+        eval_res = evaluate_pdcht_dasarian(
+            pa150=metrics["pa150"],
+            pa200=metrics["pa200"],
+            pa300=metrics["pa300"],
+        )
+        basis_parts = [
+            f">50mm: {metrics['pa50']:.0f}%",
+            f">100mm: {metrics['pa100']:.0f}%",
+            f">150mm: {metrics['pa150']:.0f}%",
+        ]
+        if metrics["pa200"] > 0.0 or eval_res["level"] >= 2:
+            basis_parts.append(f">200mm: {metrics['pa200']:.0f}%")
+        if metrics["pa300"] > 0.0 or eval_res["level"] >= 3:
+            basis_parts.append(f">300mm: {metrics['pa300']:.0f}%")
+        basis_label = f"Grid ECMWF (.mat) • CH {', '.join(basis_parts)}"
+
+    rec_level = _normalize_warning_level(eval_res["status"])
+    reasons = list(eval_res.get("reasons") or [])
+    if rec_level == "AMAN":
+        narrative = (
+            f"Berdasarkan grid ECMWF (.mat) periode {period_label}, Kecamatan {kname} ({kabkot}) "
+            f"berstatus AMAN (peluang curah hujan tinggi di bawah ambang 50%)."
+        )
+    else:
+        narrative = (
+            f"Berdasarkan grid ECMWF (.mat) periode {period_label}, Kecamatan {kname} ({kabkot}) "
+            f"berpotensi {rec_level} Curah Hujan Tinggi ({'; '.join(reasons)})."
+        )
+
+    return {
+        "hazard_code": "PDCHT",
+        "hazard_name": HAZARD_NAMES["PDCHT"],
+        "recommended_level": rec_level,
+        "recommended_color_hex": LEVEL_COLOR_HEX[rec_level],
+        "data_status": "COMPLETE",
+        "insufficient_reason": None,
+        "basis_source": "ECMWF_MAT_GRID",
+        "basis_label": basis_label,
+        "grid_metrics": metrics,
+        "station_coverage": {"total_master": 0, "applicable_total": 0, "valid": 0, "missing": 0, "percentage": 100.0},
+        "triggering_stations_count": 0,
+        "triggering_stations": [],
+        "missing_stations": [],
+        "causing_indicators": reasons,
+        "default_narrative": narrative,
+    }
+
+
+def _apply_grid_pdkm_pb20_rule(
+    kname: str,
+    kabkot: str,
+    stns: List[Dict[str, Any]],
+    station_pdkm_agg: Optional[Dict[str, Any]],
+    grid_row: Dict[str, Any],
+    period_label: str,
+) -> Dict[str, Any]:
+    """
+    Applies the strict 3-factor PDKM rule (`HTH` + `SPI` + `PB20 > 70%`) at kecamatan level:
+      - Strict PB20 rule: `pb20 > 70%` -> WASPADA (level 1); `pb20 <= 70%` -> AMAN (level 0).
+        PB20 NEVER escalates alone to SIAGA or AWAS.
+      - >= 1 Pos: combines station HTH/SPI evaluation with PB20 taking the highest severity across all 3 factors.
+      - 0 Pos: evaluates grid PB20 directly -> WASPADA (> 70%) or AMAN (<= 70%) with transparent note:
+        `0 Pos (Tanpa Obs HTH/SPI) • Grid PB20: X% → AMAN/WASPADA`.
+    """
+    metrics = _extract_grid_metrics_summary(grid_row)
+    pb20 = float(metrics["pb20"])
+    pb20_triggered = pb20 > 70.0
+    pb20_level_num = 1 if pb20_triggered else 0
+    pb20_level_str = "WASPADA" if pb20_triggered else "AMAN"
+
+    if len(stns) == 0 or station_pdkm_agg is None:
+        basis_label = f"0 Pos (Tanpa Obs HTH/SPI) • Grid PB20: {pb20:.0f}% → {pb20_level_str}"
+        causing = [f"P(CH < 20 mm) Grid = {pb20:.1f}% (> 70%)"] if pb20_triggered else []
+        narrative = (
+            f"Kecamatan {kname} ({kabkot}) belum memiliki pos hujan (tanpa observasi HTH/SPI). "
+            f"Evaluasi grid ECMWF (.mat) menunjukkan P(CH < 20 mm) = {pb20:.1f}% → rekomendasi PDKM {pb20_level_str}."
+        )
+        return {
+            "hazard_code": "PDKM",
+            "hazard_name": HAZARD_NAMES["PDKM"],
+            "recommended_level": pb20_level_str,
+            "recommended_color_hex": LEVEL_COLOR_HEX[pb20_level_str],
+            "data_status": "PARTIAL_GRID_PB20",
+            "insufficient_reason": None,
+            "basis_source": "ECMWF_MAT_GRID_PB20_ONLY",
+            "basis_label": basis_label,
+            "grid_metrics": metrics,
+            "station_coverage": {"total_master": 0, "applicable_total": 0, "valid": 0, "missing": 0, "percentage": 0.0},
+            "triggering_stations_count": 0,
+            "triggering_stations": [],
+            "missing_stations": [],
+            "causing_indicators": causing,
+            "default_narrative": narrative,
+        }
+
+    # >= 1 Pos: combine station HTH/SPI/PB20 aggregation with kecamatan grid PB20 (highest severity wins; PB20 capped at WASPADA)
+    lvl_order = {"INSUFFICIENT_DATA": -1, "AMAN": 0, "WASPADA": 1, "SIAGA": 2, "AWAS": 3}
+    num_to_lvl = {0: "AMAN", 1: "WASPADA", 2: "SIAGA", 3: "AWAS"}
+
+    stn_lvl_str = _normalize_warning_level(station_pdkm_agg.get("recommended_level"))
+    stn_lvl_num = lvl_order.get(stn_lvl_str, -1)
+
+    merged = dict(station_pdkm_agg)
+    causing = list(merged.get("causing_indicators") or [])
+
+    if pb20_triggered and pb20_level_num > stn_lvl_num:
+        final_lvl = num_to_lvl[pb20_level_num]
+        merged["recommended_level"] = final_lvl
+        merged["recommended_color_hex"] = LEVEL_COLOR_HEX[final_lvl]
+        if merged.get("data_status") == "INSUFFICIENT_DATA":
+            merged["data_status"] = "PARTIAL_GRID_PB20"
+            merged["insufficient_reason"] = None
+        pb20_reason = f"P(CH < 20 mm) Grid = {pb20:.1f}% (> 70%)"
+        if pb20_reason not in causing:
+            causing.append(pb20_reason)
+    elif pb20_triggered:
+        pb20_reason = f"P(CH < 20 mm) Grid = {pb20:.1f}% (> 70%)"
+        if pb20_reason not in causing:
+            causing.append(pb20_reason)
+
+    merged["causing_indicators"] = causing
+    merged["basis_source"] = "STATION_AND_ECMWF_MAT_GRID"
+    merged["basis_label"] = f"{len(stns)} Pos (HTH/SPI) • Grid PB20: {pb20:.0f}% → {merged['recommended_level']}"
+    merged["grid_metrics"] = metrics
+    return merged
+
+
 def compute_kecamatan_recommendations(
     period_id: Optional[str] = None,
     snap_override: Optional[Dict[str, Any]] = None,
     min_coverage_pct: float = DEFAULT_MIN_COVERAGE_PCT,
     pdcht_resolution: str = "DASARIAN",
+    kecamatan_grid_override: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
-    Computes recommendations at KECAMATAN level (59 kecamatan across Kepulauan Riau).
-    For each kecamatan:
-    1. Gathers stations located in that kecamatan via station_kecamatan_mapping.
-    2. If stations exist in that kecamatan, aggregates PDKM & PDCHT based on station alerts.
-    3. If no station exists in that kecamatan, inherits the baseline recommendation of its parent Kabupaten/Kota.
+    Computes recommendations at KECAMATAN level (80 official kecamatan across Kepulauan Riau).
+    When `.mat` IDW 0.005° kecamatan grid forecasts (`cews_forecast_kecamatan_snapshot`) exist for
+    the period:
+      - PDCHT evaluates ALL 80 kecamatan directly from `.mat` grid probabilities (pa150/pa200/pa300 > 50%).
+      - PDKM applies the 3-factor rule (`HTH` + `SPI` + `PB20 > 70%` -> WASPADA, never SIAGA/AWAS):
+        * >= 1 Pos: combines station HTH/SPI with PB20 taking highest severity.
+        * 0 Pos: evaluates grid PB20 directly (`> 70%` -> WASPADA, else AMAN) with transparent note.
+    When no `.mat` kecamatan snapshot exists, falls back cleanly to station-based logic (100% backward-compatible).
     """
     mode = normalize_pdcht_resolution_mode(pdcht_resolution)
     reg_bundle = compute_regional_recommendations(
@@ -1169,6 +1344,30 @@ def compute_kecamatan_recommendations(
     period_label = reg_bundle["evaluation_period"]
     cutoff_date = reg_bundle["observation_cutoff_date"]
     forecast_issue = reg_bundle.get("forecast_issue_date")
+    resolved_period_id = reg_bundle["period_id"]
+
+    # Load 80-kecamatan `.mat` IDW 0.005° grid forecast (DASARIAN) if available
+    kec_grid_map: Dict[str, Dict[str, Any]] = {}
+    kec_grid_meta: Dict[str, Any] = {"available": False, "vintage_date": None, "model_source": None}
+    if kecamatan_grid_override is not None:
+        kec_grid_map = {str(k).strip().upper(): v for k, v in kecamatan_grid_override.items()}
+        kec_grid_meta = {
+            "available": len(kec_grid_map) > 0,
+            "vintage_date": next(iter(kec_grid_map.values())).get("vintage_date") if kec_grid_map else None,
+            "model_source": next(iter(kec_grid_map.values())).get("model_source") if kec_grid_map else None,
+            "total_kecamatan": len(kec_grid_map),
+        }
+    else:
+        try:
+            from backend.ecmwf_mat_processor import get_kecamatan_forecast_map
+
+            kec_grid_map, kec_grid_meta = get_kecamatan_forecast_map(
+                target_period=resolved_period_id,
+                resolution="DASARIAN",
+                cutoff_date=cutoff_date,
+            )
+        except Exception as exc:
+            logger.debug("Kecamatan .mat grid lookup unavailable for %s: %s", resolved_period_id, exc)
 
     kecamatan_output: List[Dict[str, Any]] = []
     for k_item in canonical_kec:
@@ -1179,8 +1378,10 @@ def compute_kecamatan_recommendations(
         p_reg = parent_by_kabkot.get(kabkot) or parent_by_kabkot.get(poly)
 
         stns = stations_by_kec.get(kid, [])
+        grid_row = kec_grid_map.get(kid.upper())
+
         if len(stns) > 0:
-            pdkm_agg = aggregate_region_hazard(
+            station_pdkm_agg = aggregate_region_hazard(
                 region_meta={"region_name": f"Kecamatan {kname}, {kabkot}"},
                 evaluated_stations=stns,
                 hazard_code="PDKM",
@@ -1189,47 +1390,89 @@ def compute_kecamatan_recommendations(
                 forecast_issue_date=forecast_issue,
                 min_coverage_pct=min_coverage_pct,
             )
-            pdcht_agg = aggregate_region_hazard(
-                region_meta={"region_name": f"Kecamatan {kname}, {kabkot}"},
-                evaluated_stations=stns,
-                hazard_code="PDCHT",
-                period_label=period_label,
-                cutoff_date=cutoff_date,
-                forecast_issue_date=forecast_issue,
-                min_coverage_pct=min_coverage_pct,
-            )
+            if grid_row is not None:
+                pdkm_agg = _apply_grid_pdkm_pb20_rule(
+                    kname=kname,
+                    kabkot=kabkot,
+                    stns=stns,
+                    station_pdkm_agg=station_pdkm_agg,
+                    grid_row=grid_row,
+                    period_label=period_label,
+                )
+                pdcht_agg = _build_grid_pdcht_recommendation(
+                    kname=kname,
+                    kabkot=kabkot,
+                    grid_row=grid_row,
+                    period_label=period_label,
+                    pdcht_resolution=mode,
+                )
+                pdcht_agg["station_coverage"] = {
+                    "total_master": len(stns),
+                    "applicable_total": len(stns),
+                    "valid": len(stns),
+                    "missing": 0,
+                    "percentage": 100.0,
+                }
+            else:
+                pdkm_agg = station_pdkm_agg
+                pdcht_agg = aggregate_region_hazard(
+                    region_meta={"region_name": f"Kecamatan {kname}, {kabkot}"},
+                    evaluated_stations=stns,
+                    hazard_code="PDCHT",
+                    period_label=period_label,
+                    cutoff_date=cutoff_date,
+                    forecast_issue_date=forecast_issue,
+                    min_coverage_pct=min_coverage_pct,
+                )
             inherited_from_parent = False
         else:
-            # Phase 2.3: Kecamatan without any weather station MUST NOT auto-default to AMAN.
-            # Report honest INSUFFICIENT_DATA / Tidak Ada Data unless forecaster explicitly decides.
-            pdkm_agg = {
-                "hazard_code": "PDKM",
-                "hazard_name": HAZARD_NAMES["PDKM"],
-                "recommended_level": "INSUFFICIENT_DATA",
-                "recommended_color_hex": LEVEL_COLOR_HEX["INSUFFICIENT_DATA"],
-                "data_status": "INSUFFICIENT_DATA",
-                "insufficient_reason": f"Belum terdapat pos hujan dalam wilayah Kecamatan {kname} ({kabkot}).",
-                "station_coverage": {"total_master": 0, "applicable_total": 0, "valid": 0, "missing": 0, "percentage": 0.0},
-                "triggering_stations_count": 0,
-                "triggering_stations": [],
-                "missing_stations": [],
-                "causing_indicators": [],
-                "default_narrative": f"Data pos hujan belum tersedia untuk Kecamatan {kname}, {kabkot} (Data Tidak Tersedia).",
-            }
-            pdcht_agg = {
-                "hazard_code": "PDCHT",
-                "hazard_name": HAZARD_NAMES["PDCHT"],
-                "recommended_level": "INSUFFICIENT_DATA",
-                "recommended_color_hex": LEVEL_COLOR_HEX["INSUFFICIENT_DATA"],
-                "data_status": "INSUFFICIENT_DATA",
-                "insufficient_reason": f"Belum terdapat pos hujan dalam wilayah Kecamatan {kname} ({kabkot}).",
-                "station_coverage": {"total_master": 0, "applicable_total": 0, "valid": 0, "missing": 0, "percentage": 0.0},
-                "triggering_stations_count": 0,
-                "triggering_stations": [],
-                "missing_stations": [],
-                "causing_indicators": [],
-                "default_narrative": f"Data pos hujan belum tersedia untuk Kecamatan {kname}, {kabkot} (Data Tidak Tersedia).",
-            }
+            if grid_row is not None:
+                pdkm_agg = _apply_grid_pdkm_pb20_rule(
+                    kname=kname,
+                    kabkot=kabkot,
+                    stns=[],
+                    station_pdkm_agg=None,
+                    grid_row=grid_row,
+                    period_label=period_label,
+                )
+                pdcht_agg = _build_grid_pdcht_recommendation(
+                    kname=kname,
+                    kabkot=kabkot,
+                    grid_row=grid_row,
+                    period_label=period_label,
+                    pdcht_resolution=mode,
+                )
+            else:
+                # Phase 2.3 fallback: Kecamatan without any weather station and without .mat grid
+                # MUST NOT auto-default to AMAN. Report honest INSUFFICIENT_DATA.
+                pdkm_agg = {
+                    "hazard_code": "PDKM",
+                    "hazard_name": HAZARD_NAMES["PDKM"],
+                    "recommended_level": "INSUFFICIENT_DATA",
+                    "recommended_color_hex": LEVEL_COLOR_HEX["INSUFFICIENT_DATA"],
+                    "data_status": "INSUFFICIENT_DATA",
+                    "insufficient_reason": f"Belum terdapat pos hujan dalam wilayah Kecamatan {kname} ({kabkot}).",
+                    "station_coverage": {"total_master": 0, "applicable_total": 0, "valid": 0, "missing": 0, "percentage": 0.0},
+                    "triggering_stations_count": 0,
+                    "triggering_stations": [],
+                    "missing_stations": [],
+                    "causing_indicators": [],
+                    "default_narrative": f"Data pos hujan belum tersedia untuk Kecamatan {kname}, {kabkot} (Data Tidak Tersedia).",
+                }
+                pdcht_agg = {
+                    "hazard_code": "PDCHT",
+                    "hazard_name": HAZARD_NAMES["PDCHT"],
+                    "recommended_level": "INSUFFICIENT_DATA",
+                    "recommended_color_hex": LEVEL_COLOR_HEX["INSUFFICIENT_DATA"],
+                    "data_status": "INSUFFICIENT_DATA",
+                    "insufficient_reason": f"Belum terdapat pos hujan dalam wilayah Kecamatan {kname} ({kabkot}).",
+                    "station_coverage": {"total_master": 0, "applicable_total": 0, "valid": 0, "missing": 0, "percentage": 0.0},
+                    "triggering_stations_count": 0,
+                    "triggering_stations": [],
+                    "missing_stations": [],
+                    "causing_indicators": [],
+                    "default_narrative": f"Data pos hujan belum tersedia untuk Kecamatan {kname}, {kabkot} (Data Tidak Tersedia).",
+                }
             inherited_from_parent = False
 
         kecamatan_output.append({
@@ -1239,16 +1482,18 @@ def compute_kecamatan_recommendations(
             "parent_polygon_key": poly,
             "stations_count": len(stns),
             "inherited_from_parent": inherited_from_parent,
+            "has_mat_grid": grid_row is not None,
             "pdkm": pdkm_agg,
             "pdcht": pdcht_agg,
             "stations": stns,
         })
 
     return {
-        "period_id": reg_bundle["period_id"],
+        "period_id": resolved_period_id,
         "evaluation_period": period_label,
         "pdcht_resolution_mode": mode,
         "total_kecamatan": len(kecamatan_output),
+        "kecamatan_grid_meta": kec_grid_meta,
         "kecamatan": kecamatan_output,
         "regions": reg_bundle["regions"],
         "summary": reg_bundle["summary"],
