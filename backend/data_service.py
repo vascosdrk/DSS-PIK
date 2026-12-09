@@ -194,13 +194,29 @@ def clear_spi_cache():
     _SPI_PARQUET_CACHE.clear()
 
 
+def _canonical_spi_cache_key(period_type: str, timescale: str) -> str:
+    pt = period_type.strip().upper()
+    ts = timescale.strip().upper()
+    if "BULAN" in pt:
+        is_90 = (
+            ts in ("3", "3M", "SPI3", "90", "90D", "SPI90")
+            or "3M" in ts
+            or "90" in ts
+            or ("3" in ts and "BULAN" in ts and "1" not in ts)
+        )
+        return "BULANAN_90D" if is_90 else "BULANAN_30D"
+    res_norm = "DASARIAN" if "DAS" in pt else "DAILY"
+    scale_norm = "30D" if "30" in ts else "90D"
+    return f"{res_norm}_{scale_norm}"
+
+
 def _resolve_spi_parquet_path(period_type: str, timescale: str) -> Path:
     pt = period_type.strip().upper()
     ts = timescale.strip().upper()
 
     if "BULAN" in pt:
         is_3m = (
-            ts in ("3", "3M", "90", "90D")
+            ts in ("3", "3M", "SPI3", "90", "90D", "SPI90")
             or "3M" in ts
             or "90" in ts
             or ("3" in ts and "BULAN" in ts and "1" not in ts)
@@ -220,7 +236,7 @@ def _resolve_spi_parquet_path(period_type: str, timescale: str) -> Path:
 
 
 def get_cached_spi_df(period_type: str, timescale: str) -> pd.DataFrame:
-    key = f"{period_type.upper()}_{timescale.upper()}"
+    key = _canonical_spi_cache_key(period_type, timescale)
     if key not in _SPI_PARQUET_CACHE:
         parquet_path = _resolve_spi_parquet_path(period_type, timescale)
         df = pd.read_parquet(parquet_path)
@@ -244,6 +260,9 @@ def get_cached_spi_df(period_type: str, timescale: str) -> pd.DataFrame:
         }]
         if meta_cols_to_drop:
             df = df.drop(columns=meta_cols_to_drop)
+
+        # Normalize station_id columns to uppercase so lookups never fail on case mismatch
+        df.columns = [str(c).strip().upper() for c in df.columns]
 
         # Filter out invalid 1970 dates (which indicate corrupt 0-epoch nanosecond conversions)
         valid_mask = df.index.year > 1970
@@ -322,10 +341,11 @@ def get_spi_data(
             "data": [],
         }
 
-    # Filter by dates
+    # Filter by dates (align start_date to YYYY-MM-01 for BULANAN month-start indices)
     date_mask = pd.Series(True, index=spi_df.index)
     if start_date:
-        date_mask &= (spi_df.index >= start_date)
+        eff_start = f"{start_date[:7]}-01" if ("BULAN" in period_type.upper() and len(start_date) >= 7) else start_date
+        date_mask &= (spi_df.index >= eff_start)
     if end_date:
         date_mask &= (spi_df.index <= end_date)
 
@@ -1040,7 +1060,8 @@ def export_spi_data(
 
     date_mask = pd.Series(True, index=spi_df.index)
     if start_date:
-        date_mask &= (spi_df.index >= start_date)
+        eff_start = f"{start_date[:7]}-01" if ("BULAN" in period_type.upper() and len(start_date) >= 7) else start_date
+        date_mask &= (spi_df.index >= eff_start)
     if end_date:
         date_mask &= (spi_df.index <= end_date)
 
@@ -1516,7 +1537,8 @@ def get_export_preview_summary(
             return {"ready": False, "row_count": 0, "station_count": 0, "range_label": "-", "message": f"Dataset SPI {pt} {ts} belum tersedia."}
         mask = pd.Series(True, index=spi_df.index)
         if start_date:
-            mask &= (spi_df.index >= start_date)
+            eff_start = f"{start_date[:7]}-01" if ("BULAN" in pt and len(start_date) >= 7) else start_date
+            mask &= (spi_df.index >= eff_start)
         if end_date:
             mask &= (spi_df.index <= end_date)
         sub = spi_df[mask]

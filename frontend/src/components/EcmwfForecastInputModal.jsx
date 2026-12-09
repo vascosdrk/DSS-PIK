@@ -43,6 +43,7 @@ export default function EcmwfForecastInputModal({
   onClose,
   onSuccess,
   onOpenManagement,
+  embedded = false,
 }) {
   // Operator explicitly selects resolution in Step 1 (independent of active page tab)
   const [selectedResolution, setSelectedResolution] = useState(null); // 'DASARIAN' | 'BULANAN' | null
@@ -277,10 +278,9 @@ export default function EcmwfForecastInputModal({
   const canProceedToAuth =
     Boolean(summary) && !summary.hasAdjustConflicts && !summary.isIncompleteDasarian;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
-        {/* Header — selaras dengan RainfallInputModal */}
+  const innerWizard = (
+    <>
+      {!embedded && (
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50/80">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center">
@@ -331,6 +331,7 @@ export default function EcmwfForecastInputModal({
             </button>
           </div>
         </div>
+      )}
 
         {/* 5-Step Stepper Bar — selaras dengan RainfallInputModal */}
         <div className="grid grid-cols-5 border-b border-slate-100 bg-white px-5 py-2 text-[11px] font-medium">
@@ -1134,6 +1135,21 @@ export default function EcmwfForecastInputModal({
             )}
           </div>
         </div>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-white">
+        {innerWizard}
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+        {innerWizard}
       </div>
     </div>
   );

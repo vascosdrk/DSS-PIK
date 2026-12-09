@@ -9,8 +9,7 @@ import {
   Database,
   UploadCloud,
   ShieldAlert,
-  CloudRain,
-  FileCode2
+  CloudRain
 } from 'lucide-react';
 import DailyRainfallTable from './DailyRainfallTable';
 import SpiDataTable from './SpiDataTable';
@@ -19,7 +18,6 @@ import DeterministicForecastTable from './DeterministicForecastTable';
 import StationInfoModal from './StationInfoModal';
 import DataDownloadModal from './DataDownloadModal';
 import DataIngestionModal from './DataIngestionModal';
-import EcmwfForecastInputModal from './EcmwfForecastInputModal';
 import EcmwfMatUploadModal from './EcmwfMatUploadModal';
 import RainfallInputModal from './RainfallInputModal';
 import SpiGeneratorModal from './SpiGeneratorModal';
@@ -36,9 +34,7 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showDownloadModal, setShowDownloadModal] = useState(false);
   const [showIngestionModal, setShowIngestionModal] = useState(false);
-  const [showEcmwfModal, setShowEcmwfModal] = useState(false);
-  const [showEcmwfMatModal, setShowEcmwfMatModal] = useState(false);
-  const [ecmwfModalResolution, setEcmwfModalResolution] = useState('DASARIAN');
+  const [showEcmwfUnifiedModal, setShowEcmwfUnifiedModal] = useState(false);
   const [showRainfallInputModal, setShowRainfallInputModal] = useState(false);
   const [showGeneratorModal, setShowGeneratorModal] = useState(false);
   const [generatorContext, setGeneratorContext] = useState({ resolution: 'DASARIAN', timescale: 30 });
@@ -66,8 +62,7 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
       return;
     }
     if (category === 'PROBABILITAS_DASARIAN' || category === 'PROBABILITAS_BULANAN') {
-      setEcmwfModalResolution(category === 'PROBABILITAS_BULANAN' ? 'BULANAN' : 'DASARIAN');
-      setShowEcmwfModal(true);
+      setShowEcmwfUnifiedModal(true);
       return;
     }
     setIngestionCategory(category);
@@ -82,7 +77,7 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
         ? 'BULANAN'
         : 'DASARIAN';
     const rawTs = String(ts || '30').trim().toUpperCase();
-    const mappedTs = rawTs.includes('90') ? 90 : 30;
+    const mappedTs = (rawTs === '3M' || rawTs === '3' || rawTs.includes('90')) ? 90 : 30;
     setGeneratorContext({ resolution: mappedRes, timescale: mappedTs });
     setShowGeneratorModal(true);
   };
@@ -206,7 +201,6 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
             <SpiDataTable
               refreshTrigger={spiRefreshTrigger}
               onOpenDownload={handleOpenDownload}
-              onOpenIngestion={handleOpenIngestion}
               onOpenManagement={handleOpenManagement}
               onOpenGenerator={handleOpenGenerator}
             />
@@ -240,18 +234,8 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
                   <button
                     type="button"
                     className="prob-v2-btn-primary"
-                    onClick={() => setShowEcmwfMatModal(true)}
-                    title="Unggah berkas MATLAB .mat (100-ensemble ECMWF) untuk ekstraksi IDW 0.005° ke 57 Pos dan 80 Kecamatan"
-                  >
-                    <FileCode2 size={15} />
-                    <span>Upload File .mat (ECMWF)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="prob-v2-btn-secondary"
-                    onClick={() => handleOpenIngestion('PROBABILITAS_DASARIAN')}
-                    title="Unggah workbook Excel (.xlsx) ECMWF (pilih resolusi Dasarian atau Bulanan di dalam popup)"
+                    onClick={() => setShowEcmwfUnifiedModal(true)}
+                    title="Unggah data prakiraan ECMWF melalui file .mat (Utama) atau arsip Excel .xlsx"
                   >
                     <UploadCloud size={15} />
                     <span>Input Data ECMWF</span>
@@ -411,31 +395,18 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
         />
       </ErrorBoundary>
 
-      <ErrorBoundary name="Input Data Prakiraan ECMWF">
-        <EcmwfForecastInputModal
-          isOpen={showEcmwfModal}
-          onClose={() => setShowEcmwfModal(false)}
+      <ErrorBoundary name="Input Data ECMWF">
+        <EcmwfMatUploadModal
+          isOpen={showEcmwfUnifiedModal}
+          onClose={() => setShowEcmwfUnifiedModal(false)}
           onOpenManagement={(tab) => {
-            setShowEcmwfModal(false);
+            setShowEcmwfUnifiedModal(false);
             handleOpenManagement(tab);
           }}
           onSuccess={(res) => {
             setRefreshKey((prev) => prev + 1);
             if (onDataIngestionCommitted) {
               onDataIngestionCommitted(res);
-            }
-          }}
-        />
-      </ErrorBoundary>
-
-      <ErrorBoundary name="Upload File .mat ECMWF">
-        <EcmwfMatUploadModal
-          isOpen={showEcmwfMatModal}
-          onClose={() => setShowEcmwfMatModal(false)}
-          onSuccess={(res) => {
-            setRefreshKey((prev) => prev + 1);
-            if (onDataIngestionCommitted) {
-              onDataIngestionCommitted({ data_type: 'ECMWF_MAT', data: res });
             }
           }}
         />

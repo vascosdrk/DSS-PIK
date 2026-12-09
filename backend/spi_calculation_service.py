@@ -20,6 +20,7 @@ from joblib import Parallel, delayed
 from backend.database import get_db
 from backend.rainfall_normalization import (
     build_station_numeric_series,
+    build_station_spi_series,
     evaluate_output_date_range_compliance,
 )
 from backend.spi_distribution_registry import (
@@ -222,7 +223,7 @@ def execute_spi_generation(
         with conn.cursor() as cur:
             format_strings = ','.join(['%s'] * len(target_sids))
             query = f"""
-                SELECT station_id, observation_date, rainfall_mm, obs_status
+                SELECT station_id, observation_date, rainfall_mm, obs_status, original_symbol
                 FROM cews_rainfall_daily
                 WHERE station_id IN ({format_strings})
                   AND (obs_status IS NULL OR UPPER(obs_status) != 'VOID')
@@ -231,11 +232,11 @@ def execute_spi_generation(
             cur.execute(query, tuple(target_sids))
             rows = cur.fetchall()
 
-    # Group series by station using centralized DSS-PIK numeric normalization:
-    # - TTU and OBSERVED_ZERO ('-') -> 0.0 mm in numeric processing (TTU remains 'TTU' in CH table)
-    # - MISSING, MISSING_INTERNAL, DAMAGED, AMBIGUOUS -> NaN
+    # Group series by station using SPI-specific numeric normalization:
+    # - BMKG code 9999 (numeric 9999 or original_symbol '9999') -> 0.0 mm strictly inside SPI
+    # - TTU (8888) and OBSERVED_ZERO ('-') -> 0.0 mm
     # - VOID -> excluded
-    station_series = build_station_numeric_series(rows, target_sids)
+    station_series = build_station_spi_series(rows, target_sids)
 
     # Parallel calculation via Joblib with automatic Sequential fallback
     # On Windows, adaptively cap workers to 4 to prevent OS handle exhaustion
@@ -332,8 +333,12 @@ def execute_spi_generation(
     df_wide = df_wide.sort_index()
 
     # Filter output date range if specified (without affecting the historical calculation above)
+    # For BULANAN, rows are indexed at month-start (YYYY-MM-01), so align start_date to month-start
     if output_start_date:
-        df_wide = df_wide[df_wide.index >= pd.to_datetime(output_start_date)]
+        start_ts = pd.to_datetime(output_start_date)
+        if preview["resolution"] == "BULANAN":
+            start_ts = start_ts.replace(day=1)
+        df_wide = df_wide[df_wide.index >= start_ts]
     if output_end_date:
         df_wide = df_wide[df_wide.index <= pd.to_datetime(output_end_date)]
 

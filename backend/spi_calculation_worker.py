@@ -76,9 +76,12 @@ def normalize_spi_timescale(resolution: str, timescale: Any) -> int:
 
     raw = str(timescale).strip().upper()
     if res_key == "BULANAN":
-        mapping = {"1": 30, "1M": 30, "30": 30, "30D": 30, "3": 90, "3M": 90, "90": 90, "90D": 90}
+        mapping = {
+            "1": 30, "1M": 30, "SPI1": 30, "30": 30, "30D": 30, "SPI30": 30,
+            "3": 90, "3M": 90, "SPI3": 90, "90": 90, "90D": 90, "SPI90": 90,
+        }
     else:
-        mapping = {"30": 30, "30D": 30, "90": 90, "90D": 90}
+        mapping = {"30": 30, "30D": 30, "SPI30": 30, "90": 90, "90D": 90, "SPI90": 90}
 
     if raw in mapping:
         return mapping[raw]
@@ -141,7 +144,23 @@ def calculate_station_spi_worker(
             }
 
         dates = pd.to_datetime(series_dict["dates"])
-        vals = [float(v) if v is not None and not np.isnan(v) else np.nan for v in series_dict["values"]]
+        # Defensive SPI guardrail: map BMKG 9999 (and 8888 trace) numeric sentinels to 0.0 mm strictly inside SPI
+        vals = []
+        for v in series_dict["values"]:
+            if v is None:
+                vals.append(np.nan)
+                continue
+            try:
+                fval = float(v)
+            except (TypeError, ValueError):
+                vals.append(np.nan)
+                continue
+            if np.isnan(fval) or np.isinf(fval):
+                vals.append(np.nan)
+            elif abs(fval - 9999.0) < 1e-6 or abs(fval - 9999.9) < 1e-6 or abs(fval - 8888.0) < 1e-6:
+                vals.append(0.0)
+            else:
+                vals.append(fval)
         
         s = pd.Series(vals, index=dates, name=sid)
         # Sort and ensure complete daily frequency without lookahead or data distortion

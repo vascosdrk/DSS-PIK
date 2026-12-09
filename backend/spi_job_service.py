@@ -34,6 +34,7 @@ import pandas as pd
 from backend.database import get_db
 from backend.rainfall_normalization import (
     build_station_numeric_series,
+    build_station_spi_series,
     evaluate_output_date_range_compliance,
 )
 from backend.spi_calculation_service import (
@@ -212,7 +213,7 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
                 fmt = ",".join(["%s"] * len(target_sids))
                 cur.execute(
                     f"""
-                    SELECT station_id, observation_date, rainfall_mm, obs_status
+                    SELECT station_id, observation_date, rainfall_mm, obs_status, original_symbol
                     FROM cews_rainfall_daily
                     WHERE station_id IN ({fmt})
                       AND (obs_status IS NULL OR UPPER(obs_status) != 'VOID')
@@ -224,7 +225,7 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
         if _is_job_cancelled_in_db(job_id):
             return
 
-        station_series = build_station_numeric_series(rows, target_sids)
+        station_series = build_station_spi_series(rows, target_sids)
 
         n_workers = max(1, min(int(params.get("n_workers") or 4), os.cpu_count() or 2, 4))
         scale_label = format_spi_scale_label(preview["resolution"], preview["timescale"])
@@ -361,7 +362,10 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
         df_wide = df_wide.sort_index()
 
         if params.get("output_start_date"):
-            df_wide = df_wide[df_wide.index >= pd.to_datetime(params["output_start_date"])]
+            start_ts = pd.to_datetime(params["output_start_date"])
+            if preview["resolution"] == "BULANAN":
+                start_ts = start_ts.replace(day=1)
+            df_wide = df_wide[df_wide.index >= start_ts]
         if params.get("output_end_date"):
             df_wide = df_wide[df_wide.index <= pd.to_datetime(params["output_end_date"])]
 

@@ -461,12 +461,15 @@ def test_frontend_mat_upload_and_official_map_modal_contracts():
     map_modal_src = (REPO_ROOT / "frontend" / "src" / "components" / "OfficialMapModal.jsx").read_text(encoding="utf-8")
     css_src = (REPO_ROOT / "frontend" / "src" / "cobalt-theme.css").read_text(encoding="utf-8")
 
-    # DataCenter preserves .xlsx button AND adds .mat primary button
-    assert "Upload File .mat (ECMWF)" in dc_src
+    # DataCenter unifies .mat and legacy .xlsx into 1 primary Input Data ECMWF button opening 2-tab modal
+    assert "<span>Input Data ECMWF</span>" in dc_src
+    assert "Upload File .mat (ECMWF)" not in dc_src
     assert "EcmwfMatUploadModal" in dc_src
-    assert "EcmwfForecastInputModal" in dc_src
 
-    # EcmwfMatUploadModal has multi-file .mat picker, model selector, and loading text
+    # Unified 2-tab modal has File .mat (Utama) default + Excel .xlsx (Arsip Lama) + multi-file .mat picker
+    assert "File .mat (Utama)" in mat_modal_src
+    assert "Excel .xlsx (Arsip Lama)" in mat_modal_src
+    assert "EcmwfForecastInputModal" in mat_modal_src
     assert 'accept=".mat"' in mat_modal_src
     assert "Mengekstrak 100-ensemble ke 57 Pos &amp; 80 Kecamatan (IDW 0.005°)" in mat_modal_src
     assert "ECMWF-COR" in mat_modal_src

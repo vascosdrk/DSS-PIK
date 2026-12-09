@@ -1,16 +1,19 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   X,
   UploadCloud,
   FileCode2,
+  FileSpreadsheet,
   CheckCircle2,
   AlertTriangle,
   Loader2,
   Trash2,
   Layers,
   SlidersHorizontal,
+  History,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
+import EcmwfForecastInputModal from './EcmwfForecastInputModal';
 
 const DAS_MAT_REGEX = /(?:tpOriDas|tpDas)[._-](\d{4})[._-](\d{2})[._-]das[._-]?([123])(?:[._-]ver[._-](\d{4})[._-](\d{2})[._-](\d{2}))?/i;
 const MON_MAT_REGEX = /(?:tpOriMon|tpMon)[._-](\d{4})[._-](\d{2})(?:[._-]mon[._-]?\d+)?(?:[._-]ver[._-](\d{4})[._-](\d{2})[._-](\d{2}))?/i;
@@ -63,8 +66,9 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess }) {
+export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess, onOpenManagement }) {
   const fileInputRef = useRef(null);
+  const [activeTab, setActiveTab] = useState('MAT'); // 'MAT' (default) | 'XLSX'
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [modelSource, setModelSource] = useState('ECMWF-COR');
   const [showOverrides, setShowOverrides] = useState(false);
@@ -75,6 +79,13 @@ export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess }) {
   const [uploading, setUploading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [uploadResult, setUploadResult] = useState(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab('MAT');
+      setErrorMsg(null);
+    }
+  }, [isOpen]);
 
   const parsedEntries = useMemo(
     () =>
@@ -191,7 +202,7 @@ export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess }) {
       onClick={() => !uploading && onClose()}
       role="dialog"
       aria-modal="true"
-      aria-label="Upload File .mat ECMWF"
+      aria-label="Input Data ECMWF"
     >
       <div
         className="mat-upload-modal"
@@ -201,29 +212,84 @@ export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess }) {
         <div className="mat-upload-header">
           <div className="mat-upload-header-left">
             <div className="mat-upload-icon-box">
-              <FileCode2 size={18} />
+              {activeTab === 'MAT' ? <FileCode2 size={18} /> : <FileSpreadsheet size={18} />}
             </div>
             <div>
-              <h3 className="mat-upload-title">Upload File .mat (ECMWF 100-Ensemble)</h3>
+              <h3 className="mat-upload-title">Input Data ECMWF</h3>
               <p className="mat-upload-subtitle">
-                Ekstraksi langsung IDW 0.005° (k=12, p=2) ke 57 Pos Hujan &amp; 80 Kecamatan Kepulauan Riau
+                {activeTab === 'MAT'
+                  ? 'Ekstraksi langsung 100-ensemble (.mat) via IDW 0.005° ke 57 Pos & 80 Kecamatan'
+                  : 'Unggah arsip workbook Excel (.xlsx) Probabilitas (%) & Deterministik (mm)'}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn-close-compact"
-            onClick={() => !uploading && onClose()}
-            disabled={uploading}
-            title="Tutup"
-            aria-label="Tutup"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenManagement && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (uploading) return;
+                  onClose();
+                  onOpenManagement('BATCHES');
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-[11px] font-semibold text-slate-700 transition-colors"
+                title="Buka tabel riwayat batch di Manajemen Data Operasional"
+              >
+                <History size={13} className="text-slate-500" />
+                <span>Riwayat Batch</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-close-compact"
+              onClick={() => !uploading && onClose()}
+              disabled={uploading}
+              title="Tutup"
+              aria-label="Tutup"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        {/* Body */}
-        <div className="mat-upload-body">
+        {/* 2-Tab Segmented Switcher: File .mat (Utama) | Excel .xlsx (Arsip Lama) */}
+        <div className="ecmwf-unified-tabs-bar">
+          <div className="ecmwf-unified-tabs" role="tablist" aria-label="Metode Input Data ECMWF">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'MAT'}
+              className={`ecmwf-unified-tab-btn ${activeTab === 'MAT' ? 'active' : ''}`}
+              onClick={() => !uploading && setActiveTab('MAT')}
+            >
+              <FileCode2 size={14} />
+              <span>File .mat (Utama)</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'XLSX'}
+              className={`ecmwf-unified-tab-btn ${activeTab === 'XLSX' ? 'active' : ''}`}
+              onClick={() => !uploading && setActiveTab('XLSX')}
+            >
+              <FileSpreadsheet size={14} />
+              <span>Excel .xlsx (Arsip Lama)</span>
+            </button>
+          </div>
+        </div>
+
+        {activeTab === 'XLSX' ? (
+          <EcmwfForecastInputModal
+            isOpen={isOpen}
+            embedded={true}
+            onClose={onClose}
+            onOpenManagement={onOpenManagement}
+            onSuccess={onSuccess}
+          />
+        ) : (
+          <>
+            {/* Body */}
+            <div className="mat-upload-body">
           {/* Dropzone */}
           <div
             className={`mat-dropzone ${isDragging ? 'dragging' : ''}`}
@@ -460,36 +526,38 @@ export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess }) {
           )}
         </div>
 
-        {/* Footer */}
-        <div className="mat-upload-footer">
-          <button
-            type="button"
-            className="prob-v2-btn-secondary"
-            onClick={onClose}
-            disabled={uploading}
-          >
-            Tutup
-          </button>
+            {/* Footer */}
+            <div className="mat-upload-footer">
+              <button
+                type="button"
+                className="prob-v2-btn-secondary"
+                onClick={onClose}
+                disabled={uploading}
+              >
+                Tutup
+              </button>
 
-          <button
-            type="button"
-            className="prob-v2-btn-primary"
-            onClick={handleUpload}
-            disabled={uploading || selectedFiles.length === 0}
-          >
-            {uploading ? (
-              <>
-                <Loader2 size={14} className="spin" />
-                <span>Memproses IDW 0.005°...</span>
-              </>
-            ) : (
-              <>
-                <UploadCloud size={15} />
-                <span>Ekstrak &amp; Simpan ({selectedFiles.length} Berkas)</span>
-              </>
-            )}
-          </button>
-        </div>
+              <button
+                type="button"
+                className="prob-v2-btn-primary"
+                onClick={handleUpload}
+                disabled={uploading || selectedFiles.length === 0}
+              >
+                {uploading ? (
+                  <>
+                    <Loader2 size={14} className="spin" />
+                    <span>Memproses IDW 0.005°...</span>
+                  </>
+                ) : (
+                  <>
+                    <UploadCloud size={15} />
+                    <span>Ekstrak &amp; Simpan ({selectedFiles.length} Berkas)</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

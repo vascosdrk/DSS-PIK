@@ -98,6 +98,95 @@ def _parse_valid_numeric_mm(rainfall_mm: Any) -> float:
     return val
 
 
+def is_bmkg_9999_sentinel(
+    rainfall_mm: Any,
+    original_symbol: Optional[str] = None,
+) -> bool:
+    """
+    Returns True if a daily rainfall record carries the BMKG missing-data code `9999`
+    (either as numeric 9999 / 9999.0 / 9999.9 in rainfall_mm or as original_symbol '9999' / '(9999)').
+    """
+    if rainfall_mm is not None:
+        try:
+            fval = float(rainfall_mm)
+            if not (math.isnan(fval) or math.isinf(fval)):
+                if abs(fval - 9999.0) < 1e-6 or abs(fval - 9999.9) < 1e-6:
+                    return True
+        except (TypeError, ValueError):
+            pass
+
+    if original_symbol is not None:
+        sym = str(original_symbol).strip().upper()
+        if sym in ("9999", "9999.0", "9999.9") or "(9999)" in sym:
+            return True
+    return False
+
+
+def normalize_rainfall_for_spi(
+    rainfall_mm: Any,
+    obs_status: Optional[str],
+    original_symbol: Optional[str] = None,
+) -> float:
+    """
+    SPI-specific rainfall normalizer (used strictly inside SPI calculation / generation;
+    NEVER mutates raw MariaDB observations and NEVER alters HTH calculation):
+      - VOID -> NaN (excluded)
+      - BMKG code 9999 (numeric 9999 / 9999.9 OR original_symbol '9999' / 'ALAT RUSAK (9999)') -> 0.0 mm
+        so days coded 9999 count as valid 0.0 mm observations in SPI rolling windows & fitting.
+      - Trace (TTU / 8888) and OBSERVED_ZERO -> 0.0 mm
+      - OBSERVED_VALID / CORRECTED -> actual numeric rainfall_mm
+      - Other non-9999 MISSING / DAMAGED / AMBIGUOUS -> NaN
+    """
+    if is_excluded_obs_status(obs_status):
+        return float("nan")
+
+    if is_bmkg_9999_sentinel(rainfall_mm, original_symbol):
+        return 0.0
+
+    # Handle legacy numeric 8888 trace sentinel strictly as 0.0 mm
+    if rainfall_mm is not None:
+        try:
+            fval = float(rainfall_mm)
+            if not (math.isnan(fval) or math.isinf(fval)) and abs(fval - 8888.0) < 1e-6:
+                return 0.0
+        except (TypeError, ValueError):
+            pass
+
+    return normalize_rainfall_for_numeric(rainfall_mm, obs_status)
+
+
+def build_station_spi_series(
+    rows: Iterable[Dict[str, Any]],
+    target_station_ids: Iterable[str],
+) -> Dict[str, Dict[str, List[Any]]]:
+    """
+    Groups MariaDB cews_rainfall_daily rows into per-station date/value lists
+    strictly for SPI calculation using `normalize_rainfall_for_spi()` (mapping 9999 -> 0.0 mm
+    without altering source DB rows). VOID records are excluded entirely.
+    """
+    station_series: Dict[str, Dict[str, List[Any]]] = {
+        str(sid).strip().upper(): {"dates": [], "values": []}
+        for sid in target_station_ids
+    }
+    for r in rows:
+        sid = str(r.get("station_id") or "").strip().upper()
+        if sid not in station_series:
+            continue
+        obs_st = r.get("obs_status")
+        if is_excluded_obs_status(obs_st):
+            continue
+        obs_date = r["observation_date"]
+        d_str = obs_date.strftime("%Y-%m-%d") if hasattr(obs_date, "strftime") else str(obs_date)[:10]
+        val = normalize_rainfall_for_spi(
+            r.get("rainfall_mm"),
+            obs_st,
+            r.get("original_symbol"),
+        )
+        station_series[sid]["dates"].append(d_str)
+        station_series[sid]["values"].append(val if not math.isnan(val) else np.nan)
+    return station_series
+
+
 def build_station_numeric_series(
     rows: Iterable[Dict[str, Any]],
     target_station_ids: Iterable[str],

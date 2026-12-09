@@ -250,7 +250,8 @@ def test_task05_and_07_ui_button_naming_and_critical_notices_preserved():
     assert "<span>Input Data ECMWF</span>" in dc_jsx
     assert "<span>Input Data CH</span>" in rf_table_jsx
     assert "<span>Kelola Data CH</span>" in rf_table_jsx
-    assert "<span>Input Data SPI</span>" in spi_jsx
+    assert "<span>Generator SPI</span>" in spi_jsx
+    assert "Input Data SPI" not in spi_jsx
     assert "Pos Perhatian Khusus" in app_jsx
 
     # Critical operational distinctions & notices strictly preserved
