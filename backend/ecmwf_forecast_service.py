@@ -1864,7 +1864,7 @@ def get_deterministic_forecast_data(
 ) -> Dict[str, Any]:
     """
     Returns cutoff-aware ECMWF ENSMEAN (deterministic rainfall forecast, mm) across
-    canonical 57 master stations (52 manual + 5 ARG marked is_arg=True, value_mm=None).
+    canonical 57 master stations (52 manual + 5 ARG; ARG returns .mat value_mm when present or None on legacy Excel vintages).
     Strictly excludes voided records (`is_voided = 0`).
     """
     from backend.data_service import get_station_metadata_df
@@ -1933,6 +1933,8 @@ def get_deterministic_forecast_data(
     all_rows: List[Dict[str, Any]] = []
     manual_total = 0
     manual_available = 0
+    arg_total = 0
+    arg_available = 0
     adjusted_count = 0
     regular_count = 0
 
@@ -1945,21 +1947,30 @@ def get_deterministic_forecast_data(
         kab = str(mr["regency"]).strip() if mr.get("regency") is not None else ""
         is_arg = sid.endswith("B") or "ARG" in sname.upper() or sid in ARG_STATION_IDS
 
+        det_entry = station_det_map.get(sid)
+        has_det_val = det_entry is not None and det_entry.get("value_mm") is not None
+
         if not is_arg:
             manual_total += 1
-            if sid in station_det_map and station_det_map[sid]["value_mm"] is not None:
+            if has_det_val:
                 manual_available += 1
-                if station_det_map[sid]["adjustment_status"] == "ADJUSTED":
-                    adjusted_count += 1
-                else:
-                    regular_count += 1
+        else:
+            arg_total += 1
+            if has_det_val:
+                arg_available += 1
+
+        if has_det_val:
+            if det_entry["adjustment_status"] == "ADJUSTED":
+                adjusted_count += 1
+            else:
+                regular_count += 1
 
         if stn_filter and sid != stn_filter:
             continue
         if kab_filter and kab_filter not in kab.lower():
             continue
 
-        det = station_det_map.get(sid) if not is_arg else None
+        det = det_entry
         all_rows.append({
             "station_id": sid,
             "station_name": sname,
@@ -1987,6 +1998,9 @@ def get_deterministic_forecast_data(
     page_rows = all_rows[(page - 1) * page_size : page * page_size]
 
     completeness_pct = round((manual_available / manual_total) * 100.0, 2) if manual_total > 0 else 0.0
+    total_stations = manual_total + arg_total
+    total_available = manual_available + arg_available
+    total_completeness_pct = round((total_available / total_stations) * 100.0, 2) if total_stations > 0 else 0.0
     eligible_vintages = [v for v in available_vintages if not cutoff_date or v <= cutoff_date]
 
     return {
@@ -2011,6 +2025,11 @@ def get_deterministic_forecast_data(
                 "manual_stations_available": manual_available,
                 "manual_stations_missing": max(0, manual_total - manual_available),
                 "completeness_pct": completeness_pct,
+                "arg_stations_total": arg_total,
+                "arg_stations_available": arg_available,
+                "total_stations": total_stations,
+                "total_stations_available": total_available,
+                "total_completeness_pct": total_completeness_pct,
                 "adjusted_count": adjusted_count,
                 "regular_count": regular_count,
             },

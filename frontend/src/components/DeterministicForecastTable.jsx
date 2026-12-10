@@ -251,10 +251,14 @@ export default function DeterministicForecastTable({
         <div className="prob-v2-header-right">
           <div className="prob-v2-meta-cards">
             <div className="prob-v2-meta-card">
-              <span className="prob-v2-meta-label">Kelengkapan Manual</span>
+              <span className="prob-v2-meta-label">
+                {completeness?.arg_stations_available > 0 ? 'Kelengkapan Pos' : 'Kelengkapan Manual'}
+              </span>
               <span className="prob-v2-meta-value font-mono">
                 {completeness
-                  ? `${completeness.manual_stations_available}/${completeness.manual_stations_total} (${completeness.completeness_pct}%)`
+                  ? completeness.arg_stations_available > 0
+                    ? `${completeness.total_stations_available}/${completeness.total_stations} (${completeness.total_completeness_pct}%)`
+                    : `${completeness.manual_stations_available}/${completeness.manual_stations_total} (${completeness.completeness_pct}%)`
                   : '0/52 (0%)'}
               </span>
             </div>
@@ -332,7 +336,9 @@ export default function DeterministicForecastTable({
             <span className="ecmwf-inline-meta font-mono">
               Kelengkapan:{' '}
               {completeness
-                ? `${completeness.manual_stations_available}/${completeness.manual_stations_total} (${completeness.completeness_pct}%)`
+                ? completeness.arg_stations_available > 0
+                  ? `${completeness.total_stations_available}/${completeness.total_stations} (${completeness.total_completeness_pct}%)`
+                  : `${completeness.manual_stations_available}/${completeness.manual_stations_total} (${completeness.completeness_pct}%)`
                 : '0/52 (0%)'}
             </span>
             <span className="ecmwf-inline-meta font-mono">

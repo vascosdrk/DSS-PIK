@@ -611,7 +611,7 @@ def load_master_stations_with_coords() -> List[Dict[str, Any]]:
                 if rows:
                     return [
                         {
-                            "station_id": str(r["station_id"]).strip(),
+                            "station_id": str(r["station_id"]).strip().upper(),
                             "station_name": str(r["station_name"]).strip(),
                             "kabupaten": str(r["kabupaten"]).strip(),
                             "latitude": float(r["latitude"]),
@@ -630,7 +630,7 @@ def load_master_stations_with_coords() -> List[Dict[str, Any]]:
         if pd.isna(lat_val) or pd.isna(lon_val):
             continue
         out.append({
-            "station_id": str(row["station_id"]).strip(),
+            "station_id": str(row["station_id"]).strip().upper(),
             "station_name": str(row["station_name"]).strip(),
             "kabupaten": str(row.get("regency", row.get("kabupaten", ""))).strip(),
             "latitude": float(lat_val),
@@ -939,10 +939,13 @@ def ingest_ecmwf_mat_files(
                 total_prob_rows += len(prob_params_batch)
 
                 # 2. Upsert 57 stations -> cews_forecast_deterministic_snapshot (ENSMEAN)
+                grid_var_name = str(
+                    (extracted.get("grid_info") or {}).get("variable_name") or "tpOriGrid"
+                )[:100]
                 det_params_batch = [
                     (
                         stn["station_id"], res, v_date, t_year, t_month, t_das,
-                        stn["ens_mean"], "REGULAR", fname, "tpOriGrid",
+                        stn["ens_mean"], "REGULAR", fname, grid_var_name,
                         src_model, release_group_id, batch_id,
                     )
                     for stn in extracted["stations"]

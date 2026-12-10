@@ -562,3 +562,140 @@ def test_frontend_mat_upload_and_official_map_modal_contracts():
     assert "kecamatan-grid-basis-line" in map_modal_src
     assert "flex-wrap: nowrap !important" in css_src
     assert ".dual-output-action-strip" in css_src
+
+    # ProbabilityDataTable must NOT hardcode-mask ARG rows as '—' (formatProb handles null cleanly)
+    prob_table_src = (
+        REPO_ROOT / "frontend" / "src" / "components" / "ProbabilityDataTable.jsx"
+    ).read_text(encoding="utf-8")
+    assert "r.is_arg ? <span" not in prob_table_src
+    assert "formatProb(r.prob_below20" in prob_table_src
+    assert "formatProb(r.prob_above150" in prob_table_src
+    assert "formatProb(r.prob_month_above300" in prob_table_src
+
+
+# ------------------------------------------------------------------------------
+# 8. ARG .mat Forecast Display, Processor Hygiene & Sabang Mawang Coordinates
+# ------------------------------------------------------------------------------
+def test_sabang_mawang_pulau_tiga_cell_and_uppercase_parquet_hygiene(monkeypatch):
+    import backend.ecmwf_mat_processor as mp
+
+    # 1. Verify Parquet fallback normalizes lowercase IDs to uppercase & resolves 21031101A to (16, 45)
+    def _fail_db():
+        raise RuntimeError("Simulated DB offline to force Parquet fallback")
+
+    monkeypatch.setattr(mp, "get_db", _fail_db)
+    stations_pq = mp.load_master_stations_with_coords()
+    assert len(stations_pq) == 57
+    assert all(s["station_id"] == s["station_id"].upper() for s in stations_pq)
+
+    by_sid_pq = {s["station_id"]: s for s in stations_pq}
+    sm = by_sid_pq["21031101A"]
+    assert pytest.approx(sm["latitude"], abs=1e-5) == 3.63827
+    assert pytest.approx(sm["longitude"], abs=1e-5) == 108.084
+    # Confirm Bukti Padi, Langir, and Melia were NOT altered
+    assert pytest.approx(by_sid_pq["21050501A"]["latitude"], abs=1e-5) == 2.95485
+    assert pytest.approx(by_sid_pq["21050201A"]["latitude"], abs=1e-5) == 3.30285
+    assert pytest.approx(by_sid_pq["21030901A"]["latitude"], abs=1e-5) == 2.91000
+
+    # 2. Extract synthetic .mat with non-tpOriGrid variable name ('tpGrid') and verify cell (16, 45)
+    rain = np.full((51, 62, 176), 45.0, dtype=np.float64)
+    rain[:, :, 0] = 0.0
+    rain[:, 16, 45] = 175.5  # Pulau Tiga cell: lat=3.6°N (r=16), lon=108.0°E (c=45)
+    buf = io.BytesIO()
+    savemat(buf, {"tpGrid": np.round(rain * 100.0).astype(np.uint32)})
+    extracted = extract_mat_to_stations_and_kecamatan(
+        buf.getvalue(),
+        "tpDas.2099.12.das.2_ver_2099.12.07.mat",
+    )
+    assert extracted["grid_info"]["variable_name"] == "tpGrid"
+    assert extracted["grid_info"]["ensemble_members"] == 51
+    sm_ext = next(s for s in extracted["stations"] if s["station_id"] == "21031101A")
+    assert (sm_ext["grid_row"], sm_ext["grid_col"]) == (16, 45)
+    assert pytest.approx(sm_ext["ens_mean"], abs=1e-4) == 175.5
+
+
+def test_arg_stations_display_mat_prob_and_det_while_keeping_spi_none():
+    from backend.config import ARG_STATION_IDS
+    from backend.data_service import get_probability_data
+    from backend.ecmwf_forecast_service import get_deterministic_forecast_data
+    from backend.ecmwf_mat_processor import ingest_ecmwf_mat_files
+
+    rain = np.full((100, 62, 176), 165.0, dtype=np.float64)
+    rain[:, :, 0] = 0.0
+    buf = io.BytesIO()
+    savemat(buf, {"tpGrid": np.round(rain * 100.0).astype(np.uint32)})
+    mat_bytes = buf.getvalue()
+
+    try:
+        ingest_ecmwf_mat_files(
+            files_payload=[("tpDas.2098.12.das.2_ver_2098.12.07.mat", mat_bytes)],
+            model_source="ECMWF-COR",
+            uploaded_by="test_arg_mat_display",
+        )
+
+        # 1. Probabilistic API returns non-null values for ALL 5 ARG stations
+        prob_res = get_probability_data(
+            period_id="2098-12-das2",
+            issue_date="2098-12-07",
+            page=1,
+            page_size=60,
+        )
+        assert prob_res["meta"]["available_stations_count"] == 57
+        prob_by_sid = {r["station_id"]: r for r in prob_res["data"]}
+        for arg_sid in ARG_STATION_IDS:
+            row = prob_by_sid[arg_sid]
+            assert row["is_arg"] is True
+            assert row["prob_below20"] == 0.0
+            assert row["prob_above150"] == 100.0
+            assert row["prob_above200"] == 0.0
+            assert row["prob_above300"] == 0.0
+
+        # 2. Deterministic API returns non-null ENSMEAN for ALL 5 ARG stations + updated coverage
+        det_res = get_deterministic_forecast_data(
+            period_id="2098-12-das2",
+            resolution="DASARIAN",
+            issue_date="2098-12-07",
+            page=1,
+            page_size=60,
+        )
+        comp = det_res["meta"]["completeness"]
+        assert comp["manual_stations_available"] == 52
+        assert comp["arg_stations_available"] == 5
+        assert comp["total_stations_available"] == 57
+        assert comp["total_stations"] == 57
+        assert comp["total_completeness_pct"] == 100.0
+
+        det_by_sid = {r["station_id"]: r for r in det_res["data"]}
+        for arg_sid in ARG_STATION_IDS:
+            row = det_by_sid[arg_sid]
+            assert row["is_arg"] is True
+            assert pytest.approx(row["value_mm"], abs=1e-4) == 165.0
+
+        # 3. Verify dynamic source_sheet recorded 'tpGrid' (not hardcoded 'tpOriGrid')
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT DISTINCT source_sheet
+                    FROM cews_forecast_deterministic_snapshot
+                    WHERE target_year = 2098 AND target_month = 12 AND target_dasarian = 2
+                      AND issue_date = '2098-12-07'
+                    """
+                )
+                sheets = {r["source_sheet"] for r in cur.fetchall()}
+                assert sheets == {"tpGrid"}
+
+        # 4. Verify backend/main.py & backend/period_service.py keep ARG SPI strictly None
+        main_src = (REPO_ROOT / "backend" / "main.py").read_text(encoding="utf-8")
+        assert 'spi_value=None if is_arg else' in main_src
+        assert 'spi_value_90d=None if is_arg else' in main_src
+        assert 'prob_below20=None if is_arg else' not in main_src
+        assert 'prob_above150=None if is_arg else' not in main_src
+    finally:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM cews_forecast_kecamatan_snapshot WHERE target_period = '2098-12-das2'")
+                cur.execute("DELETE FROM cews_forecast_snapshot WHERE target_year = 2098")
+                cur.execute("DELETE FROM cews_forecast_deterministic_snapshot WHERE target_year = 2098")
+                cur.execute("DELETE FROM cews_ingestion_history WHERE file_name LIKE '%2098%' AND operator = 'test_arg_mat_display'")
+            conn.commit()

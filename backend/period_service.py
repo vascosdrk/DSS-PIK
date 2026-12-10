@@ -880,15 +880,16 @@ def generate_dynamic_snapshot_for_period(period_id: str) -> Dict[str, Any]:
                 s_val_90 = float(spi90_row[sid])
 
         # Probability indicators from active forecast snapshot
+        # Surfaced for all 57 stations (including 5 ARG when .mat forecast exists; None on legacy Excel vintages)
         stn_probs = fc_prob_map.get(sid, {})
         stn_m_probs = fc_monthly_map.get(sid, {})
-        pb20_val = None if is_arg else stn_probs.get("pb20", stn_probs.get("prob_below20"))
-        pa150_val = None if is_arg else stn_probs.get("pa150", stn_probs.get("prob_above150"))
-        pa200_val = None if is_arg else stn_probs.get("pa200", stn_probs.get("prob_above200"))
-        pa300_val = None if is_arg else stn_probs.get("pa300", stn_probs.get("prob_above300"))
-        pm300_val = None if is_arg else stn_m_probs.get("pa300", stn_m_probs.get("prob_month_above300"))
-        pm400_val = None if is_arg else stn_m_probs.get("pa400", stn_m_probs.get("prob_month_above400"))
-        pm500_val = None if is_arg else stn_m_probs.get("pa500", stn_m_probs.get("prob_month_above500"))
+        pb20_val = stn_probs.get("pb20", stn_probs.get("prob_below20"))
+        pa150_val = stn_probs.get("pa150", stn_probs.get("prob_above150"))
+        pa200_val = stn_probs.get("pa200", stn_probs.get("prob_above200"))
+        pa300_val = stn_probs.get("pa300", stn_probs.get("prob_above300"))
+        pm300_val = stn_m_probs.get("pa300", stn_m_probs.get("prob_month_above300"))
+        pm400_val = stn_m_probs.get("pa400", stn_m_probs.get("prob_month_above400"))
+        pm500_val = stn_m_probs.get("pa500", stn_m_probs.get("prob_month_above500"))
 
         # Evaluate PDKM & PDCHT using authoritative decision engine
         # SPI 90D is the authoritative drought indicator; SPI 30D is purely informational

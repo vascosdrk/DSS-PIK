@@ -563,28 +563,28 @@ export default function ProbabilityDataTable({
                       {resolution === 'DASARIAN' ? (
                         <>
                           <td className="col-num">
-                            {r.is_arg ? <span className="prob-v2-val-empty" title="Data probabilitas tidak tersedia">—</span> : formatProb(r.prob_below20, 70.0, 'pdkm')}
+                            {formatProb(r.prob_below20, 70.0, 'pdkm')}
                           </td>
                           <td className="col-num">
-                            {r.is_arg ? <span className="prob-v2-val-empty" title="Data probabilitas tidak tersedia">—</span> : formatProb(r.prob_above150, 50.0, 'pdcht')}
+                            {formatProb(r.prob_above150, 50.0, 'pdcht')}
                           </td>
                           <td className="col-num">
-                            {r.is_arg ? <span className="prob-v2-val-empty" title="Data probabilitas tidak tersedia">—</span> : formatProb(r.prob_above200, 50.0, 'pdcht')}
+                            {formatProb(r.prob_above200, 50.0, 'pdcht')}
                           </td>
                           <td className="col-num">
-                            {r.is_arg ? <span className="prob-v2-val-empty" title="Data probabilitas tidak tersedia">—</span> : formatProb(r.prob_above300, 50.0, 'pdcht')}
+                            {formatProb(r.prob_above300, 50.0, 'pdcht')}
                           </td>
                         </>
                       ) : (
                         <>
                           <td className="col-num">
-                            {r.is_arg ? <span className="prob-v2-val-empty" title="Data probabilitas tidak tersedia">—</span> : formatProb(r.prob_month_above300, 50.0, 'pdcht')}
+                            {formatProb(r.prob_month_above300, 50.0, 'pdcht')}
                           </td>
                           <td className="col-num">
-                            {r.is_arg ? <span className="prob-v2-val-empty" title="Data probabilitas tidak tersedia">—</span> : formatProb(r.prob_month_above400, 50.0, 'pdcht')}
+                            {formatProb(r.prob_month_above400, 50.0, 'pdcht')}
                           </td>
                           <td className="col-num">
-                            {r.is_arg ? <span className="prob-v2-val-empty" title="Data probabilitas tidak tersedia">—</span> : formatProb(r.prob_month_above500, 50.0, 'pdcht')}
+                            {formatProb(r.prob_month_above500, 50.0, 'pdcht')}
                           </td>
                         </>
                       )}

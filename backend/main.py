@@ -1083,12 +1083,22 @@ def get_station_detail(
     stn_meta = meta_dict.get(sid, {})
 
     is_arg = bool(stn_item.get("is_arg", False) or sid in ARG_STATION_IDS)
+    has_arg_prob = any(
+        stn_item.get(k) is not None
+        for k in ("forecast_pb20", "forecast_pa150", "forecast_pa200", "forecast_pa300", "monthly_pa300", "monthly_pa400", "monthly_pa500")
+    )
     trigger_reason = stn_item.get("warning_reasons") or stn_item.get("narrative") or "Tidak ada kondisi peringatan dini terpenuhi."
     if is_arg:
-        trigger_reason = (
-            "Stasiun ARG. Evaluasi periode ini menggunakan data Hari Tanpa Hujan (HTH) yang tersedia. "
-            "Data SPI dan probabilitas prakiraan tidak tersedia untuk stasiun ini, sehingga status peringatan lengkap belum dapat ditentukan."
-        )
+        if has_arg_prob:
+            trigger_reason = (
+                "Stasiun ARG. Evaluasi periode ini menggunakan data Hari Tanpa Hujan (HTH) dan prakiraan probabilitas ECMWF (.mat) yang tersedia. "
+                "Data SPI tidak tersedia untuk stasiun ARG karena riwayat observasi belum mencukupi."
+            )
+        else:
+            trigger_reason = (
+                "Stasiun ARG. Evaluasi periode ini menggunakan data Hari Tanpa Hujan (HTH) yang tersedia. "
+                "Data SPI dan probabilitas prakiraan tidak tersedia untuk stasiun ini, sehingga status peringatan lengkap belum dapat ditentukan."
+            )
 
     parts = snap["period_id"].split("-")
     t_year = int(parts[0])
@@ -1096,56 +1106,55 @@ def get_station_detail(
     t_das = int(parts[2].replace("das", ""))
 
     evidence_items = []
-    if not is_arg:
-        if stn_item.get("forecast_pb20") is not None:
-            evidence_items.append(ForecastEvidenceItem(
-                forecast_parameter="prob_below20",
-                probability_value=float(stn_item["forecast_pb20"]),
-                issue_date=snap["forecast_issue"],
-                source_file="ECMWF Dasarian Probability",
-            ))
-        if stn_item.get("forecast_pa150") is not None:
-            evidence_items.append(ForecastEvidenceItem(
-                forecast_parameter="prob_above150",
-                probability_value=float(stn_item["forecast_pa150"]),
-                issue_date=snap["forecast_issue"],
-                source_file="ECMWF Dasarian Probability",
-            ))
-        if stn_item.get("forecast_pa200") is not None:
-            evidence_items.append(ForecastEvidenceItem(
-                forecast_parameter="prob_above200",
-                probability_value=float(stn_item["forecast_pa200"]),
-                issue_date=snap["forecast_issue"],
-                source_file="ECMWF Dasarian Probability",
-            ))
-        if stn_item.get("forecast_pa300") is not None:
-            evidence_items.append(ForecastEvidenceItem(
-                forecast_parameter="prob_above300",
-                probability_value=float(stn_item["forecast_pa300"]),
-                issue_date=snap["forecast_issue"],
-                source_file="ECMWF Dasarian Probability",
-            ))
-        if stn_item.get("monthly_pa300") is not None:
-            evidence_items.append(ForecastEvidenceItem(
-                forecast_parameter="prob_month_above300",
-                probability_value=float(stn_item["monthly_pa300"]),
-                issue_date=snap["forecast_issue"],
-                source_file="ECMWF Monthly Probability",
-            ))
-        if stn_item.get("monthly_pa400") is not None:
-            evidence_items.append(ForecastEvidenceItem(
-                forecast_parameter="prob_month_above400",
-                probability_value=float(stn_item["monthly_pa400"]),
-                issue_date=snap["forecast_issue"],
-                source_file="ECMWF Monthly Probability",
-            ))
-        if stn_item.get("monthly_pa500") is not None:
-            evidence_items.append(ForecastEvidenceItem(
-                forecast_parameter="prob_month_above500",
-                probability_value=float(stn_item["monthly_pa500"]),
-                issue_date=snap["forecast_issue"],
-                source_file="ECMWF Monthly Probability",
-            ))
+    if stn_item.get("forecast_pb20") is not None:
+        evidence_items.append(ForecastEvidenceItem(
+            forecast_parameter="prob_below20",
+            probability_value=float(stn_item["forecast_pb20"]),
+            issue_date=snap["forecast_issue"],
+            source_file="ECMWF Dasarian Probability",
+        ))
+    if stn_item.get("forecast_pa150") is not None:
+        evidence_items.append(ForecastEvidenceItem(
+            forecast_parameter="prob_above150",
+            probability_value=float(stn_item["forecast_pa150"]),
+            issue_date=snap["forecast_issue"],
+            source_file="ECMWF Dasarian Probability",
+        ))
+    if stn_item.get("forecast_pa200") is not None:
+        evidence_items.append(ForecastEvidenceItem(
+            forecast_parameter="prob_above200",
+            probability_value=float(stn_item["forecast_pa200"]),
+            issue_date=snap["forecast_issue"],
+            source_file="ECMWF Dasarian Probability",
+        ))
+    if stn_item.get("forecast_pa300") is not None:
+        evidence_items.append(ForecastEvidenceItem(
+            forecast_parameter="prob_above300",
+            probability_value=float(stn_item["forecast_pa300"]),
+            issue_date=snap["forecast_issue"],
+            source_file="ECMWF Dasarian Probability",
+        ))
+    if stn_item.get("monthly_pa300") is not None:
+        evidence_items.append(ForecastEvidenceItem(
+            forecast_parameter="prob_month_above300",
+            probability_value=float(stn_item["monthly_pa300"]),
+            issue_date=snap["forecast_issue"],
+            source_file="ECMWF Monthly Probability",
+        ))
+    if stn_item.get("monthly_pa400") is not None:
+        evidence_items.append(ForecastEvidenceItem(
+            forecast_parameter="prob_month_above400",
+            probability_value=float(stn_item["monthly_pa400"]),
+            issue_date=snap["forecast_issue"],
+            source_file="ECMWF Monthly Probability",
+        ))
+    if stn_item.get("monthly_pa500") is not None:
+        evidence_items.append(ForecastEvidenceItem(
+            forecast_parameter="prob_month_above500",
+            probability_value=float(stn_item["monthly_pa500"]),
+            issue_date=snap["forecast_issue"],
+            source_file="ECMWF Monthly Probability",
+        ))
 
     # Compute top 5 nearest stations from snapshot for spatial context
     cur_lat = float(stn_item["latitude"])
@@ -1252,7 +1261,7 @@ def get_station_detail(
         data_quality_status=stn_item.get("data_quality_status", "VALID"),
 
         spi_condition="DRY" if (stn_item.get("spi_value") is not None and stn_item["spi_value"] <= -1.0) else "NORMAL",
-        probability_support=False if is_arg else bool(
+        probability_support=bool(
             (float(stn_item["forecast_pb20"]) > 70 if stn_item.get("forecast_pb20") is not None else False) or
             (float(stn_item["forecast_pa150"]) > 50 if stn_item.get("forecast_pa150") is not None else False)
         ),
@@ -1272,15 +1281,15 @@ def get_station_detail(
         spi_monthly_value=v_monthly,
         spi_monthly_evidence_month=monthly_label_ref,
         spi_monthly_condition=monthly_condition,
-        prob_below20=None if is_arg else (float(stn_item["forecast_pb20"]) if stn_item.get("forecast_pb20") is not None else None),
+        prob_below20=float(stn_item["forecast_pb20"]) if stn_item.get("forecast_pb20") is not None else None,
         prob_ch_lt20_dasarian_1=None,
         prob_ch_lt20_dasarian_2=None,
-        prob_above150=None if is_arg else (float(stn_item["forecast_pa150"]) if stn_item.get("forecast_pa150") is not None else None),
-        prob_above200=None if is_arg else (float(stn_item["forecast_pa200"]) if stn_item.get("forecast_pa200") is not None else None),
-        prob_above300=None if is_arg else (float(stn_item["forecast_pa300"]) if stn_item.get("forecast_pa300") is not None else None),
-        prob_month_above300=None if is_arg else (float(stn_item["monthly_pa300"]) if stn_item.get("monthly_pa300") is not None else None),
-        prob_month_above400=None if is_arg else (float(stn_item["monthly_pa400"]) if stn_item.get("monthly_pa400") is not None else None),
-        prob_month_above500=None if is_arg else (float(stn_item["monthly_pa500"]) if stn_item.get("monthly_pa500") is not None else None),
+        prob_above150=float(stn_item["forecast_pa150"]) if stn_item.get("forecast_pa150") is not None else None,
+        prob_above200=float(stn_item["forecast_pa200"]) if stn_item.get("forecast_pa200") is not None else None,
+        prob_above300=float(stn_item["forecast_pa300"]) if stn_item.get("forecast_pa300") is not None else None,
+        prob_month_above300=float(stn_item["monthly_pa300"]) if stn_item.get("monthly_pa300") is not None else None,
+        prob_month_above400=float(stn_item["monthly_pa400"]) if stn_item.get("monthly_pa400") is not None else None,
+        prob_month_above500=float(stn_item["monthly_pa500"]) if stn_item.get("monthly_pa500") is not None else None,
 
         last_observation_period=f"Dasarian {t_das} {t_month:02d} {t_year}",
         last_observation_date=snap["observation_cutoff"],
@@ -1425,16 +1434,17 @@ def get_hth_table(
         is_arg = bool(it.get("is_arg", False) or it["station_id"] in ARG_STATION_IDS)
         eval_status = str(it.get("evaluation_status", "COMPLETE" if is_arg else "INCOMPLETE"))
 
-        # SPI and probabilities: strictly None for ARG stations (scientific integrity)
+        # SPI remains strictly None for ARG stations (insufficient historical record).
+        # ECMWF probabilities from .mat are surfaced when persisted in DB (None on legacy Excel vintages).
         spi_val = float(it["spi_value"]) if (not is_arg and it.get("spi_value") is not None) else None
         spi_val_90 = float(it["spi_value_90d"]) if (not is_arg and it.get("spi_value_90d") is not None) else None
-        pb20 = float(it["forecast_pb20"]) if (not is_arg and it.get("forecast_pb20") is not None) else None
-        pa150 = float(it["forecast_pa150"]) if (not is_arg and it.get("forecast_pa150") is not None) else None
-        pa200 = float(it["forecast_pa200"]) if (not is_arg and it.get("forecast_pa200") is not None) else None
-        pa300 = float(it["forecast_pa300"]) if (not is_arg and it.get("forecast_pa300") is not None) else None
-        m_pa300 = float(it["monthly_pa300"]) if (not is_arg and it.get("monthly_pa300") is not None) else None
-        m_pa400 = float(it["monthly_pa400"]) if (not is_arg and it.get("monthly_pa400") is not None) else None
-        m_pa500 = float(it["monthly_pa500"]) if (not is_arg and it.get("monthly_pa500") is not None) else None
+        pb20 = float(it["forecast_pb20"]) if it.get("forecast_pb20") is not None else None
+        pa150 = float(it["forecast_pa150"]) if it.get("forecast_pa150") is not None else None
+        pa200 = float(it["forecast_pa200"]) if it.get("forecast_pa200") is not None else None
+        pa300 = float(it["forecast_pa300"]) if it.get("forecast_pa300") is not None else None
+        m_pa300 = float(it["monthly_pa300"]) if it.get("monthly_pa300") is not None else None
+        m_pa400 = float(it["monthly_pa400"]) if it.get("monthly_pa400") is not None else None
+        m_pa500 = float(it["monthly_pa500"]) if it.get("monthly_pa500") is not None else None
 
         reason_text = it.get("warning_reasons") or it.get("trigger_reason")
         if not reason_text:
