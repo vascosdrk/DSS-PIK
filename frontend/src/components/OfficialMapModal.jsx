@@ -205,9 +205,10 @@ export default function OfficialMapModal({
     }
   }, []);
 
-  // Helper: direct browser JSON download from memory
+  // Helper: direct browser GeoJSON download from memory (strictly compact/minified to stay < 2 MB)
   const triggerJsonObjectDownload = useCallback((geojsonObj, filename) => {
-    const blob = new Blob([JSON.stringify(geojsonObj, null, 2)], { type: 'application/json' });
+    const compactJson = JSON.stringify(geojsonObj);
+    const blob = new Blob([compactJson], { type: 'application/geo+json;charset=utf-8' });
     const objUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = objUrl;
@@ -766,7 +767,7 @@ export default function OfficialMapModal({
 
   const handleCopyJson = () => {
     if (!jsonResult?.geojson) return;
-    navigator.clipboard.writeText(JSON.stringify(jsonResult.geojson, null, 2));
+    navigator.clipboard.writeText(JSON.stringify(jsonResult.geojson));
     setCopiedJson(true);
     setTimeout(() => setCopiedJson(false), 2000);
   };
@@ -1540,7 +1541,7 @@ export default function OfficialMapModal({
               </div>
               <div className="json-code-viewport">
                 <pre className="json-code-block font-mono text-xs">
-                  {JSON.stringify(jsonResult.geojson, null, 2)}
+                  {JSON.stringify(jsonResult.geojson)}
                 </pre>
               </div>
               <div className="json-preview-footer">

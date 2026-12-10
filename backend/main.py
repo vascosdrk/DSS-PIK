@@ -4229,9 +4229,17 @@ def get_sih3_webgis_geojson_endpoint(
     period_id: Optional[str] = Query(None, description="Target Dasarian period ID"),
     hazard_type: str = Query("PDCHT", description="PDKM or PDCHT (operational PDCHT uses DASARIAN)"),
 ):
-    from backend.forecaster_persistence_service import build_webgis_kecamatan_geojson
+    from fastapi.responses import Response
+    from backend.forecaster_persistence_service import (
+        build_webgis_kecamatan_geojson,
+        serialize_compact_geojson,
+    )
     try:
-        return build_webgis_kecamatan_geojson(period_id=period_id, hazard_type=hazard_type)
+        geojson = build_webgis_kecamatan_geojson(period_id=period_id, hazard_type=hazard_type)
+        return Response(
+            content=serialize_compact_geojson(geojson),
+            media_type="application/geo+json",
+        )
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
     except Exception as e:
@@ -4362,14 +4370,20 @@ def generate_json_only_endpoint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
 ):
     _require_authenticated_forecaster(current_user)
+    import json as _json
+    from fastapi.responses import Response
     from backend.forecaster_persistence_service import generate_webgis_json_output
     try:
-        return generate_webgis_json_output(
+        res = generate_webgis_json_output(
             period_id=payload.period_id,
             hazard_type=payload.hazard_type,
             period_title=payload.period_title,
             kecamatan_decisions=payload.kecamatan_decisions,
             pdcht_resolution=payload.pdcht_resolution or "DASARIAN",
+        )
+        return Response(
+            content=_json.dumps(res, ensure_ascii=False, separators=(",", ":")),
+            media_type="application/json",
         )
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))

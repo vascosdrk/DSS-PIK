@@ -3032,7 +3032,7 @@ def execute_publication_workflow(
     if not val_res["valid"]:
         raise ValueError("Validasi JSON SIH3 gagal: " + "; ".join(val_res["errors"]))
 
-    payload_str = json.dumps(json_payload, ensure_ascii=False, indent=2)
+    payload_str = json.dumps(json_payload, ensure_ascii=False, separators=(",", ":"))
     active_cnt = val_res["active_warnings_count"]
 
     with get_db() as conn:
@@ -3528,7 +3528,7 @@ def build_map_modal_sih3_json(
     target_path_maps = out_maps_dir / export_filename
     target_path_sih3 = out_sih3_dir / export_filename
 
-    payload_json_str = json.dumps(standard_export_payload, ensure_ascii=False, indent=2, allow_nan=False)
+    payload_json_str = json.dumps(standard_export_payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     with open(target_path_maps, "w", encoding="utf-8") as f:
         f.write(payload_json_str)
     with open(target_path_sih3, "w", encoding="utf-8") as f:

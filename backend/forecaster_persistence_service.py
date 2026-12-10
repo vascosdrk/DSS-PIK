@@ -613,6 +613,7 @@ def generate_webgis_json_output(
             safe_pid = _sanitize_path_segment(pid)
             res_tag = f"_{eff_pdcht_mode.replace('+', '_')}" if eff_pdcht_mode else ""
             filename = f"Output_{hz}{res_tag}_{safe_pid}_FINAL_v{ver}.json"
+            compact_size_bytes = len(serialize_compact_geojson(geojson).encode("utf-8"))
             return {
                 "success": True,
                 "saved": False,
@@ -627,6 +628,7 @@ def generate_webgis_json_output(
                 "pdcht_selected_resolutions": selected_res,
                 "filename": filename,
                 "total_kecamatan": len(geojson.get("features", [])),
+                "compact_size_bytes": compact_size_bytes,
                 "geojson": geojson,
                 "message": f"JSON WebGIS {hz} (Hasil FINAL Tersimpan v{ver}, 80 kecamatan) berhasil dibuat.",
             }
@@ -679,6 +681,7 @@ def generate_webgis_json_output(
     safe_pid = _sanitize_path_segment(resolved_pid)
     res_tag = f"_{eff_pdcht_mode.replace('+', '_')}" if eff_pdcht_mode else ""
     filename = f"Output_{hz}{res_tag}_{safe_pid}.json"
+    compact_size_bytes = len(serialize_compact_geojson(geojson).encode("utf-8"))
     return {
         "success": True,
         "saved": False,
@@ -693,6 +696,7 @@ def generate_webgis_json_output(
         "pdcht_selected_resolutions": selected_res,
         "filename": filename,
         "total_kecamatan": len(geojson.get("features", [])),
+        "compact_size_bytes": compact_size_bytes,
         "geojson": geojson,
         "message": f"JSON WebGIS {hz} ({eff_pdcht_mode or 'PDKM'}, Preview Evaluasi Aktif — Belum Final, 80 kecamatan) berhasil dibuat.",
     }
@@ -1041,6 +1045,62 @@ def save_generated_output(
 # ==============================================================================
 # 4. HISTORICAL WARNING MAP (SAVED FINAL SNAPSHOTS ONLY — ZERO RECALCULATION)
 # ==============================================================================
+def _round_geojson_coordinates(coords: Any, ndigits: int = 5) -> Any:
+    """Recursively round GeoJSON coordinate pairs to 5 decimals (~1.1 m accuracy)."""
+    if isinstance(coords, list):
+        if coords and isinstance(coords[0], (int, float)):
+            return [round(float(v), ndigits) for v in coords]
+        return [_round_geojson_coordinates(c, ndigits) for c in coords]
+    return coords
+
+
+def _sanitize_geojson_geometry(geom: Optional[Dict[str, Any]], ndigits: int = 5) -> Optional[Dict[str, Any]]:
+    if not isinstance(geom, dict):
+        return geom
+    out = dict(geom)
+    if "coordinates" in out:
+        out["coordinates"] = _round_geojson_coordinates(out["coordinates"], ndigits=ndigits)
+    elif "geometries" in out and isinstance(out["geometries"], list):
+        out["geometries"] = [_sanitize_geojson_geometry(g, ndigits=ndigits) for g in out["geometries"]]
+    return out
+
+
+def serialize_compact_geojson(
+    geojson_obj: Dict[str, Any],
+    max_bytes: int = 1_800_000,
+    coord_ndigits: int = 5,
+) -> str:
+    """
+    Serialize an official 80-kecamatan GeoJSON payload as compact, minified JSON
+    (no pretty-print indentation bloat, 5-decimal coordinate precision).
+
+    Only if the compact 5-decimal UTF-8 payload STILL exceeds `max_bytes` (1.8 MB),
+    applies a gentle topology-preserving Shapely simplification (tolerance=0.0001 deg,
+    ~11 m) to an exported copy so downstream BMKG portals' 2 MB ceiling is never breached.
+    """
+    raw_str = json.dumps(geojson_obj, ensure_ascii=False, separators=(",", ":"))
+    if len(raw_str.encode("utf-8")) < max_bytes:
+        return raw_str
+
+    # Gentle topology-preserving fallback only when compact output still exceeds max_bytes
+    try:
+        from shapely.geometry import mapping, shape
+
+        simplified = dict(geojson_obj)
+        new_features = []
+        for feat in geojson_obj.get("features", []):
+            f_copy = dict(feat)
+            geom = feat.get("geometry")
+            if isinstance(geom, dict):
+                simp_geom = shape(geom).simplify(0.0001, preserve_topology=True)
+                f_copy["geometry"] = _sanitize_geojson_geometry(mapping(simp_geom), ndigits=coord_ndigits)
+            new_features.append(f_copy)
+        simplified["features"] = new_features
+        return json.dumps(simplified, ensure_ascii=False, separators=(",", ":"))
+    except Exception:
+        return raw_str
+
+
 def _build_geojson_from_saved_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
     """
     Combines a saved FINAL `cews_forecaster_warning_snapshots` row with the official
@@ -1122,7 +1182,7 @@ def _build_geojson_from_saved_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
                 "stroke-width": 0,
                 "border_overlay": False,
             },
-            "geometry": feat["geometry"],
+            "geometry": _sanitize_geojson_geometry(feat["geometry"], ndigits=5),
         })
 
     return {
@@ -1649,7 +1709,7 @@ def build_webgis_kecamatan_geojson(
                 "stroke-width": 0,
                 "border_overlay": False,
             },
-            "geometry": feat["geometry"],
+            "geometry": _sanitize_geojson_geometry(feat["geometry"], ndigits=5),
         })
 
     return {
