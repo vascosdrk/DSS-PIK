@@ -188,10 +188,36 @@ def get_station_detailed_info(station_id: str) -> Dict[str, Any]:
 # ==============================================================================
 # 2. SPI DATA CENTER
 # ==============================================================================
+_SPI_PROVENANCE_CACHE: Dict[str, Dict[str, Any]] = {}
+
+
 def clear_spi_cache():
-    """Clears the in-memory SPI cache upon data update."""
-    global _SPI_PARQUET_CACHE
+    """Clears the in-memory SPI cache and sidecar provenance cache upon data update."""
+    global _SPI_PARQUET_CACHE, _SPI_PROVENANCE_CACHE
     _SPI_PARQUET_CACHE.clear()
+    _SPI_PROVENANCE_CACHE.clear()
+
+
+def get_cached_spi_provenance(period_type: str, timescale: str) -> Dict[str, Any]:
+    """Returns cached sidecar provenance metadata (OBS vs PREDIKSI) for an SPI Parquet."""
+    from backend.spi_forecast_stitcher import read_spi_provenance
+
+    key = _canonical_spi_cache_key(period_type, timescale)
+    if key not in _SPI_PROVENANCE_CACHE:
+        try:
+            parquet_path = _resolve_spi_parquet_path(period_type, timescale)
+            _SPI_PROVENANCE_CACHE[key] = read_spi_provenance(parquet_path)
+        except FileNotFoundError:
+            _SPI_PROVENANCE_CACHE[key] = {
+                "mode": "OBS_ONLY",
+                "include_forecast": False,
+                "obs_cutoff_dekad": None,
+                "forecast_vintage_date": None,
+                "forecast_dekads_used": [],
+                "forecast_months_used": [],
+                "forecast_dates": [],
+            }
+    return _SPI_PROVENANCE_CACHE[key]
 
 
 def _canonical_spi_cache_key(period_type: str, timescale: str) -> str:
@@ -389,6 +415,10 @@ def get_spi_data(
             "status": "AVAILABLE" if has_spi else ("ARG_UNAVAILABLE" if is_arg else "NOT_IN_SPI_SOURCE"),
         })
 
+    provenance = get_cached_spi_provenance(period_type, timescale)
+    fc_dates_set = set(str(d)[:10] for d in (provenance.get("forecast_dates") or []))
+    fc_vintage = provenance.get("forecast_vintage_date")
+
     # Build row items
     rows = []
     months_id = [
@@ -419,9 +449,12 @@ def get_spi_data(
         except Exception:
             period_label = str(dt_str)
 
+        is_prediksi = str(dt_str)[:10] in fc_dates_set
         rows.append({
             "date": dt_str,
             "period_label": period_label,
+            "data_source_type": "PREDIKSI" if is_prediksi else "OBS",
+            "forecast_vintage": fc_vintage if is_prediksi else None,
             "stations": stn_vals,
         })
 
@@ -437,6 +470,7 @@ def get_spi_data(
             "start_date": start_date,
             "end_date": end_date,
             "station_id": station_id,
+            "provenance": provenance,
         },
         "columns": columns_info,
         "data": rows,

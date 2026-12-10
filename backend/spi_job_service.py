@@ -42,6 +42,7 @@ from backend.spi_calculation_service import (
     SPI_RAW_DIR,
     _GENERATOR_SESSIONS,
     prepare_spi_preview_summary,
+    prepare_station_worker_inputs,
 )
 from backend.spi_calculation_worker import (
     calculate_station_spi_worker,
@@ -135,6 +136,8 @@ def _build_job_key(
     selected_stations: Optional[List[str]],
     output_start_date: Optional[str],
     output_end_date: Optional[str],
+    include_forecast: bool = False,
+    forecast_vintage_date: Optional[str] = None,
 ) -> str:
     payload = {
         "resolution": resolution.strip().upper(),
@@ -142,6 +145,8 @@ def _build_job_key(
         "stations": sorted(s.strip().upper() for s in (selected_stations or [])),
         "start": output_start_date or "",
         "end": output_end_date or "",
+        "include_forecast": bool(include_forecast),
+        "forecast_vintage_date": str(forecast_vintage_date or "").strip(),
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:40]
 
@@ -189,6 +194,8 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
             selected_stations=params.get("selected_stations"),
             output_start_date=params.get("output_start_date"),
             output_end_date=params.get("output_end_date"),
+            include_forecast=bool(params.get("include_forecast", False)),
+            forecast_vintage_date=params.get("forecast_vintage_date"),
         )
         eligible = preview["eligible_stations"]
         if not eligible:
@@ -225,14 +232,23 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
         if _is_job_cancelled_in_db(job_id):
             return
 
-        station_series = build_station_spi_series(rows, target_sids)
+        daily_station_series = build_station_spi_series(rows, target_sids)
+        station_series, preaggregated_mode, provenance = prepare_station_worker_inputs(
+            station_daily_series=daily_station_series,
+            target_sids=target_sids,
+            resolution=preview["resolution"],
+            timescale=int(preview["timescale"]),
+            include_forecast=bool(params.get("include_forecast", False)),
+            forecast_vintage_date=params.get("forecast_vintage_date"),
+        )
 
         n_workers = max(1, min(int(params.get("n_workers") or 4), os.cpu_count() or 2, 4))
         scale_label = format_spi_scale_label(preview["resolution"], preview["timescale"])
+        mode_tag = "Obs+Forecast ECMWF" if provenance["mode"] == "OBS_PLUS_FORECAST" else "Observasi Murni"
         _update_job_fields(
             job_id,
             heartbeat_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            stage_message=f"Menjalankan kalkulasi si.spi ({preview['resolution']} {scale_label}, {n_workers} worker)...",
+            stage_message=f"Menjalankan kalkulasi si.spi ({preview['resolution']} {scale_label} · {mode_tag}, {n_workers} worker)...",
         )
 
         results: List[Dict[str, Any]] = []
@@ -253,6 +269,7 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
                             preview["resolution"],
                             int(preview["timescale"]),
                             dist_map[sid],
+                            preaggregated_mode,
                         ): sid
                         for sid in target_sids
                     }
@@ -291,7 +308,7 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
                     if _is_job_cancelled_in_db(job_id):
                         return
                     res_item = calculate_station_spi_worker(
-                        sid, station_series[sid], preview["resolution"], int(preview["timescale"]), dist_map[sid]
+                        sid, station_series[sid], preview["resolution"], int(preview["timescale"]), dist_map[sid], preaggregated_mode
                     )
                     results.append(res_item)
                     completed += 1
@@ -315,7 +332,7 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
                 if _is_job_cancelled_in_db(job_id):
                     return
                 res_item = calculate_station_spi_worker(
-                    sid, station_series[sid], preview["resolution"], int(preview["timescale"]), dist_map[sid]
+                    sid, station_series[sid], preview["resolution"], int(preview["timescale"]), dist_map[sid], preaggregated_mode
                 )
                 results.append(res_item)
                 completed += 1
@@ -397,6 +414,13 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
             "date_range_start": actual_start,
             "date_range_end": actual_end,
             "elapsed_seconds": elapsed,
+            "mode": provenance["mode"],
+            "include_forecast": provenance["include_forecast"],
+            "obs_cutoff_dekad": provenance["obs_cutoff_dekad"],
+            "forecast_vintage_date": provenance["forecast_vintage_date"],
+            "forecast_dekads_used": provenance["forecast_dekads_used"],
+            "forecast_months_used": provenance["forecast_months_used"],
+            "provenance": provenance,
             **range_check,
         }
         sample_preview = {
@@ -415,6 +439,7 @@ def _run_spi_job_worker(job_id: str, params: Dict[str, Any]) -> None:
             "target_parquet_path": target_parquet,
             "staged_parquet_path": str(staged_path),
             "df_wide": df_wide,
+            "provenance": provenance,
             "results_detail": results_detail,
             "summary": summary,
         }
@@ -458,6 +483,8 @@ def submit_spi_generation_job(
     n_workers: int = 4,
     operator: str = "OPERATOR_BMKG",
     run_sync: bool = False,
+    include_forecast: bool = False,
+    forecast_vintage_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Creates a persistent QUEUED job in MariaDB (or returns existing active duplicate job),
@@ -470,7 +497,11 @@ def submit_spi_generation_job(
     ts = normalize_spi_timescale(res_key, timescale)
     scale_code = format_spi_scale_label(res_key, ts)
 
-    job_key = _build_job_key(res_key, ts, selected_stations, output_start_date, output_end_date)
+    job_key = _build_job_key(
+        res_key, ts, selected_stations, output_start_date, output_end_date,
+        include_forecast=include_forecast,
+        forecast_vintage_date=forecast_vintage_date,
+    )
 
     with _JOB_SUBMIT_LOCK:
         # Deduplicate identical concurrent active job
@@ -505,6 +536,8 @@ def submit_spi_generation_job(
                     "output_start_date": output_start_date,
                     "output_end_date": output_end_date,
                     "n_workers": n_workers,
+                    "include_forecast": bool(include_forecast),
+                    "forecast_vintage_date": forecast_vintage_date,
                 }
                 now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 cur.execute(
@@ -658,4 +691,6 @@ def retry_spi_job(job_id: str, operator: str = "OPERATOR_BMKG") -> Dict[str, Any
         output_end_date=params.get("output_end_date"),
         n_workers=int(params.get("n_workers") or 4),
         operator=operator,
+        include_forecast=bool(params.get("include_forecast", False)),
+        forecast_vintage_date=params.get("forecast_vintage_date"),
     )

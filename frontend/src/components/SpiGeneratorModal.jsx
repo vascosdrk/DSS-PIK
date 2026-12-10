@@ -45,6 +45,8 @@ export default function SpiGeneratorModal({
   // Configuration State (synchronized with active SpiDataTable resolution & timescale)
   const [resolution, setResolution] = useState(() => normalizeGeneratorResolution(initialResolution)); // 'HARIAN' | 'DASARIAN' | 'BULANAN'
   const [timescale, setTimescale] = useState(() => normalizeGeneratorTimescale(initialTimescale));     // 30 | 90
+  const [includeForecast, setIncludeForecast] = useState(false);
+  const [forecastVintageDate, setForecastVintageDate] = useState('');
   const [outputStartDate, setOutputStartDate] = useState('');
   const [outputEndDate, setOutputEndDate] = useState('');
   const [stationSearchQuery, setStationSearchQuery] = useState('');
@@ -84,6 +86,15 @@ export default function SpiGeneratorModal({
             .filter((s) => s.eligible_for_spi)
             .map((s) => s.station_id);
           setSelectedStationIds(defaultSids);
+        }
+        // Default to Prediksi SPI (Obs + Forecast ECMWF) when dasarian forecast exists
+        const fcAug = data.forecast_augmentation;
+        if (fcAug?.has_dasarian_forecast) {
+          setIncludeForecast(Boolean(fcAug.default_include_forecast ?? true));
+          setForecastVintageDate('');
+        } else {
+          setIncludeForecast(false);
+          setForecastVintageDate('');
         }
       } else {
         const errJson = await res.json().catch(() => ({}));
@@ -175,6 +186,29 @@ export default function SpiGeneratorModal({
     setPreviewSummary(null);
   };
 
+  const supportsForecastStitch = resolution === 'DASARIAN' || resolution === 'BULANAN';
+  const effectiveIncludeForecast = supportsForecastStitch && includeForecast;
+
+  const selectedVintageInfo = useMemo(() => {
+    const vintages = optionsData?.forecast_augmentation?.available_vintages || [];
+    if (!vintages.length) return null;
+    if (forecastVintageDate) {
+      return vintages.find((v) => v.issue_date === forecastVintageDate) || vintages[0];
+    }
+    return vintages[0];
+  }, [optionsData, forecastVintageDate]);
+
+  const previewStitchedLabels = useMemo(() => {
+    const obsCut = optionsData?.forecast_augmentation?.obs_last_complete_dekad;
+    if (!selectedVintageInfo) return [];
+    const dekads = selectedVintageInfo.target_dekads || [];
+    const labels = selectedVintageInfo.target_labels || [];
+    return dekads
+      .map((d, idx) => ({ d, label: labels[idx] || d }))
+      .filter((item) => !obsCut || item.d > obsCut)
+      .map((item) => item.label);
+  }, [optionsData, selectedVintageInfo]);
+
   // 2. Fetch Preview Feasibility
   const handleFetchPreview = async () => {
     setPreviewLoading(true);
@@ -185,7 +219,9 @@ export default function SpiGeneratorModal({
         timescale: Number(timescale),
         selected_stations: selectedStationIds.length > 0 ? selectedStationIds : null,
         output_start_date: outputStartDate || null,
-        output_end_date: outputEndDate || null
+        output_end_date: outputEndDate || null,
+        include_forecast: effectiveIncludeForecast,
+        forecast_vintage_date: effectiveIncludeForecast && forecastVintageDate ? forecastVintageDate : null,
       };
       const res = await authFetch(API_ENDPOINTS.SPI_GENERATOR_PREVIEW, {
         method: 'POST',
@@ -219,7 +255,9 @@ export default function SpiGeneratorModal({
         selected_stations: selectedStationIds.length > 0 ? selectedStationIds : null,
         output_start_date: outputStartDate || null,
         output_end_date: outputEndDate || null,
-        n_workers: Number(workerCount) || 4
+        n_workers: Number(workerCount) || 4,
+        include_forecast: effectiveIncludeForecast,
+        forecast_vintage_date: effectiveIncludeForecast && forecastVintageDate ? forecastVintageDate : null,
       };
       const res = await authFetch(API_ENDPOINTS.SPI_GENERATOR_JOBS, {
         method: 'POST',
@@ -408,16 +446,16 @@ export default function SpiGeneratorModal({
                   >
                     <option value={30}>
                       {resolution === 'DASARIAN'
-                        ? 'SPI 3 Dasarian (30d — Rolling 30 Hari)'
+                        ? '3 Dasarian (30d)'
                         : resolution === 'BULANAN'
-                          ? 'SPI Bulanan 30 Hari (30d)'
+                          ? 'SPI-1 · SPI Bulanan 30 Hari (30d)'
                           : 'SPI 30 Hari (30d — Rolling 30 Hari)'}
                     </option>
                     <option value={90}>
                       {resolution === 'DASARIAN'
-                        ? 'SPI 9 Dasarian (90d — Rolling 90 Hari)'
+                        ? '9 Dasarian (90d)'
                         : resolution === 'BULANAN'
-                          ? 'SPI Bulanan 90 Hari (90d)'
+                          ? 'SPI-3 · SPI Bulanan 90 Hari (90d)'
                           : 'SPI 90 Hari (90d — Rolling 90 Hari)'}
                     </option>
                   </select>
@@ -452,6 +490,84 @@ export default function SpiGeneratorModal({
                   </p>
                 </div>
               </div>
+
+              {/* 4. Mode Perhitungan SPI: Obs + Forecast ECMWF vs Observasi Murni (Dasarian & Bulanan) */}
+              {supportsForecastStitch && (
+                <div className="spi-forecast-mode-panel">
+                  <div className="spi-forecast-mode-top">
+                    <div className="space-y-1">
+                      <span className="text-xs font-bold text-slate-800 block">
+                        4. Mode Deret Curah Hujan ({resolution === 'DASARIAN' ? 'Dasarian' : 'Bulanan'})
+                      </span>
+                      <div className="spi-mode-segmented" role="group" aria-label="Mode Sumber Data SPI">
+                        <button
+                          type="button"
+                          className={`spi-mode-btn ${includeForecast ? 'active' : ''}`}
+                          onClick={() => { setIncludeForecast(true); setPreviewSummary(null); }}
+                          disabled={!optionsData?.forecast_augmentation?.has_dasarian_forecast}
+                          title="Sambungkan akumulasi dasarian observasi dengan prakiraan EnsMean ECMWF (.mat)"
+                        >
+                          Prediksi SPI (Obs + Forecast ECMWF)
+                        </button>
+                        <button
+                          type="button"
+                          className={`spi-mode-btn ${!includeForecast ? 'active' : ''}`}
+                          onClick={() => { setIncludeForecast(false); setPreviewSummary(null); }}
+                          title="Hitung SPI murni dari data observasi curah hujan harian MariaDB"
+                        >
+                          SPI Observasi Murni
+                        </button>
+                      </div>
+                    </div>
+
+                    {includeForecast && optionsData?.forecast_augmentation?.has_dasarian_forecast && (
+                      <div className="spi-vintage-select-wrap">
+                        <label htmlFor="spi-fc-vintage" className="text-[11px] font-bold text-slate-700 block mb-1">
+                          Vintage Forecast ECMWF
+                        </label>
+                        <select
+                          id="spi-fc-vintage"
+                          className="text-xs px-2.5 py-1.5 border border-slate-300 rounded-md bg-white text-slate-800 font-mono"
+                          value={forecastVintageDate}
+                          onChange={(e) => { setForecastVintageDate(e.target.value); setPreviewSummary(null); }}
+                        >
+                          <option value="">
+                            Terbaru ({optionsData.forecast_augmentation.default_vintage_date || '-'})
+                          </option>
+                          {(optionsData.forecast_augmentation.available_vintages || []).map((v) => (
+                            <option key={v.issue_date} value={v.issue_date}>
+                              {v.issue_date} ({v.target_dekads?.length || 0} dasarian)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Live Stitch Preview Pill */}
+                  <div className="spi-stitch-preview-pill">
+                    {includeForecast && optionsData?.forecast_augmentation?.has_dasarian_forecast ? (
+                      <>
+                        <span className="spi-prov-tag obs">
+                          Observasi s.d. {optionsData.forecast_augmentation.obs_last_complete_dekad_label || '-'}
+                        </span>
+                        <ArrowRight size={13} className="text-slate-400 shrink-0" />
+                        <span className="spi-prov-tag prediksi">
+                          {previewStitchedLabels.length > 0
+                            ? `Disambung Forecast: ${previewStitchedLabels.join(', ')}`
+                            : 'Tidak ada dasarian forecast lebih baru dari observasi (otomatis Observasi Murni)'}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="spi-prov-tag obs">
+                        {optionsData?.forecast_augmentation?.has_dasarian_forecast
+                          ? `Mode Observasi Murni — observasi s.d. ${optionsData.forecast_augmentation.obs_last_complete_dekad_label || '-'}`
+                          : 'Belum ada prakiraan deterministik dasarian ECMWF (.mat) — menggunakan mode Observasi Murni'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Station Selection Box */}
               <div className="space-y-2.5 border border-slate-200 rounded-lg p-3 bg-slate-50/50">
@@ -591,7 +707,10 @@ export default function SpiGeneratorModal({
                 <div className="p-4 bg-slate-50 border border-slate-300 rounded-lg space-y-3 animate-in fade-in">
                   <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                     <span className="text-xs font-bold text-slate-800">
-                      Ringkasan Kelayakan: {previewSummary.resolution} {previewSummary.timescale}D (fit_freq: <code>{previewSummary.fit_freq}</code>)
+                      Ringkasan Kelayakan: {previewSummary.resolution} {previewSummary.scale_code || `${previewSummary.timescale}D`} (fit_freq: <code>{previewSummary.fit_freq}</code>)
+                      {previewSummary.forecast_augmentation?.mode === 'OBS_PLUS_FORECAST' && (
+                        <span className="spi-prediksi-pill ml-2">Prediksi (Obs+ECMWF)</span>
+                      )}
                     </span>
                     <span className="text-xs text-indigo-700 font-semibold">
                       Target: {previewSummary.target_parquet_path}
@@ -755,6 +874,18 @@ export default function SpiGeneratorModal({
                       <strong className="text-slate-800">{outCount} tanggal</strong>
                     </div>
                   </div>
+                  {execResult.summary?.mode === 'OBS_PLUS_FORECAST' && (
+                    <div className="p-2.5 bg-sky-50 border border-sky-200 rounded text-sky-900 text-[11px] flex flex-wrap items-center gap-2">
+                      <span className="spi-prediksi-pill">Prediksi (Obs+ECMWF)</span>
+                      <span>
+                        Observasi s.d. <strong className="font-mono">{execResult.summary.obs_cutoff_dekad || '-'}</strong> &bull; Vintage Forecast:{' '}
+                        <strong className="font-mono">{execResult.summary.forecast_vintage_date || '-'}</strong> &bull; Target Disambung:{' '}
+                        <strong className="font-mono">
+                          {(execResult.summary.forecast_dekads_used || []).join(', ') || '-'}
+                        </strong>
+                      </span>
+                    </div>
+                  )}
                   {dateWarning && (
                     <div className="p-2.5 bg-amber-50 border border-amber-300 rounded text-amber-900 text-[11px] flex items-start space-x-2">
                       <AlertTriangle size={15} className="text-amber-600 shrink-0 mt-0.5" />

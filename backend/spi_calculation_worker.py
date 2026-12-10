@@ -105,11 +105,13 @@ def calculate_station_spi_worker(
     series_dict: Dict[str, Any],  # {"dates": [...], "values": [...]}
     resolution: str,
     timescale: Any,
-    dist_code: str
+    dist_code: str,
+    preaggregated_mode: Optional[str] = None,  # None (daily raw) | "DEKAD" | "MONTHLY"
 ) -> Dict[str, Any]:
     """
     Worker function executed in parallel.
-    Takes station CH time series, applies SPEI si.spi(), and returns calculation results.
+    Takes station CH time series (daily observed OR pre-aggregated stitched obs+forecast
+    dasarian/monthly series), applies SPEI si.spi(), and returns calculation results.
     """
     sid = str(station_id).strip().upper()
     try:
@@ -144,6 +146,8 @@ def calculate_station_spi_worker(
             }
 
         dates = pd.to_datetime(series_dict["dates"])
+        if getattr(dates, "tz", None) is not None:
+            dates = dates.tz_localize(None)
         # Defensive SPI guardrail: map BMKG 9999 (and 8888 trace) numeric sentinels to 0.0 mm strictly inside SPI
         vals = []
         for v in series_dict["values"]:
@@ -161,25 +165,65 @@ def calculate_station_spi_worker(
                 vals.append(0.0)
             else:
                 vals.append(fval)
-        
-        s = pd.Series(vals, index=dates, name=sid)
-        # Sort and ensure complete daily frequency without lookahead or data distortion
+
+        s = pd.Series(vals, index=dates, name=sid, dtype=float)
         s = s.sort_index()
         s = s[~s.index.duplicated(keep="last")]
-        s = s.asfreq("D")
 
-        # Check data sufficiency
-        valid_count = int(s.notna().sum())
-        min_required = ts_int * 2
-        if valid_count < min_required:
-            return {
-                "station_id": sid,
-                "status": "SKIPPED",
-                "message": f"Jumlah observasi CH tidak mencukupi ({valid_count} hari valid, butuh minimal {min_required} hari untuk skala {scale_code}).",
-                "calculated_series": None
-            }
-
-        fit_freq = RESOLUTION_CONFIG[res_key]["fit_freq"]
+        pre_mode = str(preaggregated_mode or "").strip().upper() or None
+        if pre_mode == "DEKAD":
+            from spei.utils import is_valid_dasarian_labels
+            s.index = s.index.normalize()
+            if s.empty or not is_valid_dasarian_labels(s.index):
+                return {
+                    "station_id": sid,
+                    "status": "ERROR",
+                    "message": "Indeks deret dasarian tidak valid (harus tanggal 01/11/21 tz-naive).",
+                    "calculated_series": None,
+                }
+            valid_count = int(s.notna().sum())
+            min_required = 12 if ts_int == 30 else 18
+            if valid_count < min_required:
+                return {
+                    "station_id": sid,
+                    "status": "SKIPPED",
+                    "message": f"Jumlah dasarian valid tidak mencukupi ({valid_count} dasarian, butuh minimal {min_required} untuk skala {scale_code}).",
+                    "calculated_series": None,
+                }
+            fit_freq = "dekad"
+        elif pre_mode == "MONTHLY":
+            from spei.utils import is_valid_monthly_labels
+            s.index = s.index.normalize()
+            if s.empty or not is_valid_monthly_labels(s.index):
+                return {
+                    "station_id": sid,
+                    "status": "ERROR",
+                    "message": "Indeks deret bulanan tidak valid (harus tanggal YYYY-MM-01 tz-naive).",
+                    "calculated_series": None,
+                }
+            valid_count = int(s.notna().sum())
+            min_required = 6 if ts_int == 30 else 12
+            if valid_count < min_required:
+                return {
+                    "station_id": sid,
+                    "status": "SKIPPED",
+                    "message": f"Jumlah bulan valid tidak mencukupi ({valid_count} bulan, butuh minimal {min_required} untuk skala {scale_code}).",
+                    "calculated_series": None,
+                }
+            fit_freq = "monthly"
+        else:
+            # Pure daily observation path (100% preserved for OBS_ONLY reproducibility)
+            s = s.asfreq("D")
+            valid_count = int(s.notna().sum())
+            min_required = ts_int * 2
+            if valid_count < min_required:
+                return {
+                    "station_id": sid,
+                    "status": "SKIPPED",
+                    "message": f"Jumlah observasi CH tidak mencukupi ({valid_count} hari valid, butuh minimal {min_required} hari untuk skala {scale_code}).",
+                    "calculated_series": None
+                }
+            fit_freq = RESOLUTION_CONFIG[res_key]["fit_freq"]
 
         # Run authoritative SPEI computation
         spi_res = si.spi(

@@ -34,6 +34,16 @@ from backend.spi_calculation_worker import (
     normalize_spi_timescale,
     format_spi_scale_label,
 )
+from backend.spi_forecast_stitcher import (
+    aggregate_stitched_dasarian_to_monthly,
+    build_station_dasarian_obs_series,
+    format_dekad_label_short,
+    format_month_label_short,
+    get_available_dasarian_forecast_vintages,
+    load_station_dasarian_forecast_series,
+    stitch_obs_and_forecast_dasarian,
+    write_spi_provenance,
+)
 from config.paths import (
     PATH_STATION_METADATA,
     PATH_SPI_PARQUET_DASARIAN_30D,
@@ -82,22 +92,157 @@ def get_generator_readiness_options() -> Dict[str, Any]:
             "eligible_for_spi": not is_arg
         })
 
+    # Detect latest complete observed dekad and available ECMWF dasarian forecast vintages
+    obs_last_complete_dekad = None
+    if rf_summary and rf_summary.get("max_date"):
+        max_dt = pd.Timestamp(rf_summary["max_date"])
+        from calendar import monthrange
+        last_dom = monthrange(max_dt.year, max_dt.month)[1]
+        if max_dt.day >= last_dom:
+            obs_last_complete_dekad = f"{max_dt.year:04d}-{max_dt.month:02d}-21"
+        elif max_dt.day >= 20:
+            obs_last_complete_dekad = f"{max_dt.year:04d}-{max_dt.month:02d}-11"
+        elif max_dt.day >= 10:
+            obs_last_complete_dekad = f"{max_dt.year:04d}-{max_dt.month:02d}-01"
+        else:
+            prev_m = max_dt.month - 1 if max_dt.month > 1 else 12
+            prev_y = max_dt.year if max_dt.month > 1 else max_dt.year - 1
+            obs_last_complete_dekad = f"{prev_y:04d}-{prev_m:02d}-21"
+
+    fc_vintages = get_available_dasarian_forecast_vintages()
+    default_vintage = fc_vintages[0]["issue_date"] if fc_vintages else None
+    preview_fc_dekads = []
+    if fc_vintages:
+        for anchor in fc_vintages[0]["target_dekads"]:
+            if not obs_last_complete_dekad or anchor > obs_last_complete_dekad:
+                preview_fc_dekads.append(anchor)
+
     return {
         "rainfall_data_range": {
             "start_date": min_date_str,
             "end_date": max_date_str,
             "stations_reporting": rf_summary["total_stations_reporting"] if rf_summary else 0
         },
+        "forecast_augmentation": {
+            "has_dasarian_forecast": len(fc_vintages) > 0,
+            "default_include_forecast": len(preview_fc_dekads) > 0,
+            "obs_last_complete_dekad": obs_last_complete_dekad,
+            "obs_last_complete_dekad_label": format_dekad_label_short(obs_last_complete_dekad) if obs_last_complete_dekad else "-",
+            "default_vintage_date": default_vintage,
+            "available_vintages": fc_vintages,
+            "preview_forecast_dekads": preview_fc_dekads,
+            "preview_forecast_labels": [format_dekad_label_short(d) for d in preview_fc_dekads],
+        },
         "available_products": [
             {"resolution": "HARIAN", "label": "SPI Harian (30D — Rolling 30 Hari)", "timescale": 30, "scale_code": "30D", "accumulation_desc": "Rolling 30 hari kalender", "fit_freq": "D"},
             {"resolution": "HARIAN", "label": "SPI Harian (90D — Rolling 90 Hari)", "timescale": 90, "scale_code": "90D", "accumulation_desc": "Rolling 90 hari kalender", "fit_freq": "D"},
-            {"resolution": "DASARIAN", "label": "SPI 3 Dasarian (30D — Rolling 30 Hari)", "timescale": 30, "scale_code": "30D", "accumulation_desc": "Rolling 30 hari pada tanggal dasarian", "fit_freq": "dekad"},
-            {"resolution": "DASARIAN", "label": "SPI 9 Dasarian (90D — Rolling 90 Hari)", "timescale": 90, "scale_code": "90D", "accumulation_desc": "Rolling 90 hari pada tanggal dasarian", "fit_freq": "dekad"},
-            {"resolution": "BULANAN", "label": "SPI 1 Bulan (1M — 1 Bulan Kalender)", "timescale": 30, "scale_code": "1M", "accumulation_desc": "Akumulasi 1 bulan kalender", "fit_freq": "monthly"},
-            {"resolution": "BULANAN", "label": "SPI 3 Bulan (3M — 3 Bulan Kalender)", "timescale": 90, "scale_code": "3M", "accumulation_desc": "Akumulasi 3 bulan kalender berturut-turut", "fit_freq": "monthly"},
+            {"resolution": "DASARIAN", "label": "3 Dasarian (30d)", "timescale": 30, "scale_code": "30D", "accumulation_desc": "Akumulasi 3 dasarian (~30 hari)", "fit_freq": "dekad"},
+            {"resolution": "DASARIAN", "label": "9 Dasarian (90d)", "timescale": 90, "scale_code": "90D", "accumulation_desc": "Akumulasi 9 dasarian (~90 hari)", "fit_freq": "dekad"},
+            {"resolution": "BULANAN", "label": "SPI-1 (1 Bulan / 30d)", "timescale": 30, "scale_code": "1M", "accumulation_desc": "Akumulasi 1 bulan kalender (3 dasarian lengkap)", "fit_freq": "monthly"},
+            {"resolution": "BULANAN", "label": "SPI-3 (3 Bulan / 90d)", "timescale": 90, "scale_code": "3M", "accumulation_desc": "Akumulasi 3 bulan kalender berturut-turut", "fit_freq": "monthly"},
         ],
         "stations": stn_list
     }
+
+
+def prepare_station_worker_inputs(
+    station_daily_series: Dict[str, Dict[str, Any]],
+    target_sids: List[str],
+    resolution: str,
+    timescale: int,
+    include_forecast: bool = False,
+    forecast_vintage_date: Optional[str] = None,
+) -> Tuple[Dict[str, Dict[str, Any]], Optional[str], Dict[str, Any]]:
+    """
+    Prepares per-station input dicts for `calculate_station_spi_worker` and provenance metadata.
+    - When `include_forecast=False` or `resolution == 'HARIAN'`: returns the exact daily series
+      with `preaggregated_mode=None` (100% preserving existing pure observation SPI).
+    - When `include_forecast=True` and `resolution in ('DASARIAN', 'BULANAN')`:
+      aggregates observed daily rainfall -> complete BMKG dasarian totals (`01/11/21`),
+      stitches with ECMWF `.mat` dasarian `ENSMEAN` forecasts (`> obs_cutoff_dekad`),
+      and (for `BULANAN`) aggregates complete 3-dekad months (`das1+das2+das3`).
+    """
+    res_key = str(resolution).strip().upper()
+    if not include_forecast or res_key not in ("DASARIAN", "BULANAN"):
+        return (
+            station_daily_series,
+            None,
+            {
+                "resolution": res_key,
+                "timescale": int(timescale),
+                "mode": "OBS_ONLY",
+                "include_forecast": False,
+                "obs_cutoff_dekad": None,
+                "forecast_vintage_date": None,
+                "forecast_dekads_used": [],
+                "forecast_months_used": [],
+                "forecast_dates": [],
+            },
+        )
+
+    fc_map, fc_meta = load_station_dasarian_forecast_series(
+        target_sids=target_sids,
+        vintage_date=forecast_vintage_date,
+    )
+    eff_vintage = fc_meta.get("vintage_date")
+
+    worker_inputs: Dict[str, Dict[str, Any]] = {}
+    all_obs_cutoffs: List[str] = []
+    all_fc_dekads: set[str] = set()
+    all_fc_months: set[str] = set()
+
+    for sid in target_sids:
+        daily_dict = station_daily_series.get(sid) or {"dates": [], "values": []}
+        obs_das, obs_last = build_station_dasarian_obs_series(daily_dict, station_id=sid)
+        if obs_last is not None:
+            all_obs_cutoffs.append(obs_last.strftime("%Y-%m-%d"))
+
+        stitched_das, prov_stn = stitch_obs_and_forecast_dasarian(
+            obs_series=obs_das,
+            forecast_series=fc_map.get(sid),
+            obs_cutoff_dekad=obs_last,
+            vintage_date=eff_vintage,
+        )
+        all_fc_dekads.update(prov_stn.get("forecast_dekads_used") or [])
+
+        if res_key == "DASARIAN":
+            worker_inputs[sid] = {
+                "dates": [ts.strftime("%Y-%m-%d") for ts in stitched_das.index],
+                "values": [None if pd.isna(v) else float(v) for v in stitched_das.values],
+            }
+        else:
+            monthly_s, m_prov = aggregate_stitched_dasarian_to_monthly(
+                stitched_das,
+                forecast_dekads_used=prov_stn.get("forecast_dekads_used") or [],
+            )
+            all_fc_months.update(m_prov.get("forecast_months_used") or [])
+            worker_inputs[sid] = {
+                "dates": [ts.strftime("%Y-%m-%d") for ts in monthly_s.index],
+                "values": [None if pd.isna(v) else float(v) for v in monthly_s.values],
+            }
+
+    obs_cutoff_overall = max(all_obs_cutoffs) if all_obs_cutoffs else None
+    sorted_fc_dekads = sorted(all_fc_dekads)
+    sorted_fc_months = sorted(all_fc_months)
+    fc_dates = sorted_fc_dekads if res_key == "DASARIAN" else sorted_fc_months
+    has_fc = len(fc_dates) > 0
+
+    provenance = {
+        "resolution": res_key,
+        "timescale": int(timescale),
+        "mode": "OBS_PLUS_FORECAST" if has_fc else "OBS_ONLY",
+        "include_forecast": bool(include_forecast),
+        "obs_cutoff_dekad": obs_cutoff_overall,
+        "obs_cutoff_dekad_label": format_dekad_label_short(obs_cutoff_overall) if obs_cutoff_overall else None,
+        "forecast_vintage_date": eff_vintage if has_fc else None,
+        "forecast_dekads_used": sorted_fc_dekads,
+        "forecast_dekad_labels": [format_dekad_label_short(d) for d in sorted_fc_dekads],
+        "forecast_months_used": sorted_fc_months,
+        "forecast_month_labels": [format_month_label_short(m) for m in sorted_fc_months],
+        "forecast_dates": fc_dates,
+    }
+    pre_mode = "DEKAD" if res_key == "DASARIAN" else "MONTHLY"
+    return worker_inputs, pre_mode, provenance
 
 
 def prepare_spi_preview_summary(
@@ -105,7 +250,9 @@ def prepare_spi_preview_summary(
     timescale: Any,
     selected_stations: Optional[List[str]] = None,
     output_start_date: Optional[str] = None,
-    output_end_date: Optional[str] = None
+    output_end_date: Optional[str] = None,
+    include_forecast: bool = False,
+    forecast_vintage_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Validates input stations, checks distribution registry availability,
@@ -170,12 +317,85 @@ def prepare_spi_preview_summary(
 
     target_parquet = RESOLUTION_CONFIG[res_key]["output_parquet"][ts]
 
+    # Build lightweight forecast-stitch preview when include_forecast=True on DASARIAN/BULANAN
+    forecast_stitch_preview = {
+        "include_forecast": bool(include_forecast) and res_key in ("DASARIAN", "BULANAN"),
+        "mode": "OBS_ONLY",
+        "obs_cutoff_dekad": None,
+        "obs_cutoff_dekad_label": None,
+        "forecast_vintage_date": None,
+        "forecast_dekads_used": [],
+        "forecast_dekad_labels": [],
+        "forecast_months_used": [],
+        "forecast_month_labels": [],
+    }
+    if include_forecast and res_key in ("DASARIAN", "BULANAN") and eligible_stations:
+        elig_sids = [e["station_id"] for e in eligible_stations]
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                fmt = ",".join(["%s"] * len(elig_sids))
+                cur.execute(
+                    f"""
+                    SELECT MAX(observation_date) AS max_obs_date
+                    FROM cews_rainfall_daily
+                    WHERE station_id IN ({fmt})
+                      AND (obs_status IS NULL OR UPPER(obs_status) != 'VOID')
+                      AND (rainfall_mm IS NOT NULL OR UPPER(COALESCE(obs_status, '')) IN ('TTU', 'OBSERVED_ZERO'))
+                    """,
+                    tuple(elig_sids),
+                )
+                max_row = cur.fetchone()
+        obs_cut = None
+        if max_row and max_row.get("max_obs_date"):
+            mdt = pd.Timestamp(max_row["max_obs_date"])
+            from calendar import monthrange
+            ldom = monthrange(mdt.year, mdt.month)[1]
+            if mdt.day >= ldom:
+                obs_cut = f"{mdt.year:04d}-{mdt.month:02d}-21"
+            elif mdt.day >= 20:
+                obs_cut = f"{mdt.year:04d}-{mdt.month:02d}-11"
+            elif mdt.day >= 10:
+                obs_cut = f"{mdt.year:04d}-{mdt.month:02d}-01"
+            else:
+                pm = mdt.month - 1 if mdt.month > 1 else 12
+                py = mdt.year if mdt.month > 1 else mdt.year - 1
+                obs_cut = f"{py:04d}-{pm:02d}-21"
+
+        _, fc_meta = load_station_dasarian_forecast_series(elig_sids, vintage_date=forecast_vintage_date)
+        fc_dekads = [
+            d for d in (fc_meta.get("target_dekads_available") or [])
+            if not obs_cut or d > obs_cut
+        ]
+        # Determine which months have complete 3 dekads after stitching
+        fc_months = []
+        if res_key == "BULANAN" and fc_dekads:
+            fc_set = set(fc_dekads)
+            months_touched = sorted({d[:7] for d in fc_dekads})
+            for ym in months_touched:
+                d1, d2, d3 = f"{ym}-01", f"{ym}-11", f"{ym}-21"
+                all_three = all((dx in fc_set) or (obs_cut is not None and dx <= obs_cut) for dx in (d1, d2, d3))
+                if all_three:
+                    fc_months.append(d1)
+
+        forecast_stitch_preview = {
+            "include_forecast": True,
+            "mode": "OBS_PLUS_FORECAST" if (fc_dekads if res_key == "DASARIAN" else fc_months) else "OBS_ONLY",
+            "obs_cutoff_dekad": obs_cut,
+            "obs_cutoff_dekad_label": format_dekad_label_short(obs_cut) if obs_cut else None,
+            "forecast_vintage_date": fc_meta.get("vintage_date"),
+            "forecast_dekads_used": fc_dekads,
+            "forecast_dekad_labels": [format_dekad_label_short(d) for d in fc_dekads],
+            "forecast_months_used": fc_months,
+            "forecast_month_labels": [format_month_label_short(m) for m in fc_months],
+        }
+
     return {
         "resolution": res_key,
         "timescale": ts,
         "scale_code": scale_code,
         "fit_freq": RESOLUTION_CONFIG[res_key]["fit_freq"],
         "target_parquet_path": str(target_parquet.relative_to(Path(SPI_RAW_DIR).parent.parent)),
+        "forecast_augmentation": forecast_stitch_preview,
         "output_filter": {
             "start_date": output_start_date,
             "end_date": output_end_date
@@ -196,7 +416,9 @@ def execute_spi_generation(
     selected_stations: Optional[List[str]] = None,
     output_start_date: Optional[str] = None,
     output_end_date: Optional[str] = None,
-    n_workers: int = 4
+    n_workers: int = 4,
+    include_forecast: bool = False,
+    forecast_vintage_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Executes parallel calculation using Joblib and stores the result in a staging session.
@@ -207,7 +429,9 @@ def execute_spi_generation(
         timescale=timescale,
         selected_stations=selected_stations,
         output_start_date=output_start_date,
-        output_end_date=output_end_date
+        output_end_date=output_end_date,
+        include_forecast=include_forecast,
+        forecast_vintage_date=forecast_vintage_date,
     )
 
     eligible = preview["eligible_stations"]
@@ -236,7 +460,15 @@ def execute_spi_generation(
     # - BMKG code 9999 (numeric 9999 or original_symbol '9999') -> 0.0 mm strictly inside SPI
     # - TTU (8888) and OBSERVED_ZERO ('-') -> 0.0 mm
     # - VOID -> excluded
-    station_series = build_station_spi_series(rows, target_sids)
+    daily_station_series = build_station_spi_series(rows, target_sids)
+    station_series, preaggregated_mode, provenance = prepare_station_worker_inputs(
+        station_daily_series=daily_station_series,
+        target_sids=target_sids,
+        resolution=preview["resolution"],
+        timescale=int(preview["timescale"]),
+        include_forecast=include_forecast,
+        forecast_vintage_date=forecast_vintage_date,
+    )
 
     # Parallel calculation via Joblib with automatic Sequential fallback
     # On Windows, adaptively cap workers to 4 to prevent OS handle exhaustion
@@ -259,7 +491,8 @@ def execute_spi_generation(
                     series_dict=station_series[sid],
                     resolution=preview["resolution"],
                     timescale=preview["timescale"],
-                    dist_code=dist_map[sid]
+                    dist_code=dist_map[sid],
+                    preaggregated_mode=preaggregated_mode,
                 )
                 for sid in target_sids
             )
@@ -285,7 +518,8 @@ def execute_spi_generation(
                     series_dict=station_series[sid],
                     resolution=preview["resolution"],
                     timescale=preview["timescale"],
-                    dist_code=dist_map[sid]
+                    dist_code=dist_map[sid],
+                    preaggregated_mode=preaggregated_mode,
                 )
                 fallback_results.append(res_single)
             except Exception as single_err:
@@ -362,6 +596,7 @@ def execute_spi_generation(
         "fit_freq": preview["fit_freq"],
         "target_parquet_path": RESOLUTION_CONFIG[preview["resolution"]]["output_parquet"][preview["timescale"]],
         "df_wide": df_wide,
+        "provenance": provenance,
         "results_detail": results_detail,
         "summary": {
             "total_requested": len(target_sids),
@@ -370,6 +605,13 @@ def execute_spi_generation(
             "computed_rows": len(df_wide),
             "date_range_start": actual_start,
             "date_range_end": actual_end,
+            "mode": provenance["mode"],
+            "include_forecast": provenance["include_forecast"],
+            "obs_cutoff_dekad": provenance["obs_cutoff_dekad"],
+            "forecast_vintage_date": provenance["forecast_vintage_date"],
+            "forecast_dekads_used": provenance["forecast_dekads_used"],
+            "forecast_months_used": provenance["forecast_months_used"],
+            "provenance": provenance,
             **range_check,
         }
     }
@@ -418,7 +660,7 @@ def _commit_spi_generation_session_impl(session_token: str, operator_notes: Opti
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT resolution, timescale, staged_parquet_path, target_parquet_path
+                    SELECT resolution, timescale, staged_parquet_path, target_parquet_path, result_summary_json
                     FROM cews_spi_generation_jobs
                     WHERE session_token = %s AND status = 'SUCCEEDED'
                     LIMIT 1
@@ -430,12 +672,15 @@ def _commit_spi_generation_session_impl(session_token: str, operator_notes: Opti
             raise ValueError(f"Sesi generator '{session_token}' tidak ditemukan atau telah kedaluwarsa.")
         staged_file_to_cleanup = Path(job_row["staged_parquet_path"])
         df_staged = pd.read_parquet(staged_file_to_cleanup)
+        import json as _json
+        summary_recovered = _json.loads(job_row.get("result_summary_json") or "{}")
         session = {
             "token": session_token,
             "resolution": job_row["resolution"],
             "timescale": int(job_row["timescale"]),
             "target_parquet_path": Path(job_row["target_parquet_path"]),
             "df_wide": df_staged,
+            "provenance": summary_recovered.get("provenance"),
         }
 
     target_path = Path(session["target_parquet_path"])
@@ -486,6 +731,17 @@ def _commit_spi_generation_session_impl(session_token: str, operator_notes: Opti
         df_merged.to_parquet(tmp_path)
         os.replace(tmp_path, target_path)
 
+        # Persist sidecar provenance JSON atomically alongside canonical Parquet
+        committed_date_strs = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in df_new.index]
+        prov_payload = session.get("provenance") or {
+            "resolution": session["resolution"],
+            "timescale": session["timescale"],
+            "mode": "OBS_ONLY",
+            "include_forecast": False,
+            "forecast_dates": [],
+        }
+        write_spi_provenance(target_path, prov_payload, committed_dates=committed_date_strs)
+
     except Exception as e:
         if backup_path and backup_path.exists():
             shutil.copy2(backup_path, target_path)
@@ -499,15 +755,17 @@ def _commit_spi_generation_session_impl(session_token: str, operator_notes: Opti
         except Exception:
             pass
 
-    # Invalidate caches
+    # Invalidate caches (including main.py operational SPI Parquet & provenance caches)
     try:
         from backend.data_service import clear_spi_cache
         clear_spi_cache()
     except Exception:
         pass
     try:
-        from backend.main import _SNAPSHOTS_CACHE
-        _SNAPSHOTS_CACHE.clear()
+        import backend.main as main_mod
+        main_mod._SNAPSHOTS_CACHE.clear()
+        main_mod._SPI_PARQUET_DF = None
+        main_mod._SPI_90D_PARQUET_DF = None
     except Exception:
         pass
     try:

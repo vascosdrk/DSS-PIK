@@ -210,25 +210,20 @@ def enrich_snapshot_with_parquet_spi(
     spi_df = get_operational_spi_parquet_df()
     spi90_df = get_operational_spi_90d_parquet_df()
 
-    has_date = target_date in spi_df.index
-    spi_row = spi_df.loc[target_date] if has_date else None
-    actual_spi30_date = target_date if has_date else None
-    if not has_date and not spi_df.empty:
-        prior_dates = [d for d in spi_df.index if d <= target_date]
-        if prior_dates:
-            best_d = max(prior_dates)
-            spi_row = spi_df.loc[best_d]
-            actual_spi30_date = best_d
+    from backend.spi_forecast_stitcher import read_spi_provenance, resolve_pdkm_spi_row_for_period
 
-    has_date_90 = target_date in spi90_df.index
-    spi90_row = spi90_df.loc[target_date] if has_date_90 else None
-    actual_spi90_date = target_date if has_date_90 else None
-    if not has_date_90 and not spi90_df.empty:
-        prior_dates_90 = [d for d in spi90_df.index if d <= target_date]
-        if prior_dates_90:
-            best_d_90 = max(prior_dates_90)
-            spi90_row = spi90_df.loc[best_d_90]
-            actual_spi90_date = best_d_90
+    prov30 = read_spi_provenance(PATH_SPI_PARQUET_DASARIAN_30D)
+    res30 = resolve_pdkm_spi_row_for_period(spi_df, pid, target_date, prov30)
+    spi_row = res30["row"]
+    actual_spi30_date = res30["actual_date"]
+
+    prov90 = read_spi_provenance(PATH_SPI_PARQUET_DASARIAN_90D)
+    res90 = resolve_pdkm_spi_row_for_period(spi90_df, pid, target_date, prov90)
+    spi90_row = res90["row"]
+    actual_spi90_date = res90["actual_date"]
+    spi90_source_type = res90["data_source_type"]
+    spi90_basis_label = res90["basis_label"]
+    spi90_forecast_vintage = res90["forecast_vintage"]
 
     summary_counts = {
         "TOTAL": len(snap.get("items", [])),
@@ -302,8 +297,15 @@ def enrich_snapshot_with_parquet_spi(
         it["spi_condition_90d"] = "DRY" if (s_val_90 is not None and s_val_90 <= -1.0) else "NORMAL"
         it["spi_evidence_date"] = actual_spi30_date or target_date
         it["spi_evidence_date_90d"] = actual_spi90_date or target_date
+        it["spi_data_source_type"] = spi90_source_type
+        it["spi_basis_label"] = spi90_basis_label
+        it["spi_forecast_vintage"] = spi90_forecast_vintage
         it["spi_source"] = "data/raw/spi/dasarian/SPI_all_30d.parquet"
-        it["spi_source_90d"] = "data/raw/spi/dasarian/SPI_all_90d.parquet"
+        it["spi_source_90d"] = (
+            f"data/raw/spi/dasarian/SPI_all_90d.parquet ({spi90_basis_label})"
+            if spi90_source_type == "PREDIKSI"
+            else "data/raw/spi/dasarian/SPI_all_90d.parquet"
+        )
 
         status_30 = "VERIFIED" if s_val is not None else "DATA_KOSONG"
         status_90 = "VERIFIED" if s_val_90 is not None else "DATA_KOSONG"
@@ -363,7 +365,10 @@ def enrich_snapshot_with_parquet_spi(
     snap["summary"] = summary_counts
     snap["spi_source"] = "data/raw/spi/dasarian/SPI_all_30d.parquet"
     snap["spi_source_90d"] = "data/raw/spi/dasarian/SPI_all_90d.parquet"
-    snap["spi_evidence_date"] = target_date
+    snap["spi_evidence_date"] = actual_spi90_date or target_date
+    snap["spi_data_source_type"] = spi90_source_type
+    snap["spi_basis_label"] = spi90_basis_label
+    snap["spi_forecast_vintage"] = spi90_forecast_vintage
     return snap
 
 
@@ -4552,6 +4557,8 @@ class SpiGeneratorPreviewRequest(BaseModel):
     selected_stations: Optional[List[str]] = None
     output_start_date: Optional[str] = None
     output_end_date: Optional[str] = None
+    include_forecast: Optional[bool] = False
+    forecast_vintage_date: Optional[str] = None
 
 class SpiGeneratorExecuteRequest(BaseModel):
     resolution: str
@@ -4560,6 +4567,8 @@ class SpiGeneratorExecuteRequest(BaseModel):
     output_start_date: Optional[str] = None
     output_end_date: Optional[str] = None
     n_workers: Optional[int] = 4
+    include_forecast: Optional[bool] = False
+    forecast_vintage_date: Optional[str] = None
 
 class SpiGeneratorCommitRequest(BaseModel):
     session_token: str
@@ -4595,7 +4604,9 @@ def post_spi_generator_preview_endpoint(
             timescale=req.timescale,
             selected_stations=req.selected_stations,
             output_start_date=req.output_start_date,
-            output_end_date=req.output_end_date
+            output_end_date=req.output_end_date,
+            include_forecast=bool(req.include_forecast),
+            forecast_vintage_date=req.forecast_vintage_date,
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -4617,7 +4628,9 @@ def post_spi_generator_execute_endpoint(
             selected_stations=req.selected_stations,
             output_start_date=req.output_start_date,
             output_end_date=req.output_end_date,
-            n_workers=req.n_workers or 4
+            n_workers=req.n_workers or 4,
+            include_forecast=bool(req.include_forecast),
+            forecast_vintage_date=req.forecast_vintage_date,
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Kalkulasi SPI gagal: {e}")
@@ -4663,6 +4676,8 @@ def post_spi_generator_job_endpoint(
             output_end_date=req.output_end_date,
             n_workers=req.n_workers or 4,
             operator=auth_operator,
+            include_forecast=bool(req.include_forecast),
+            forecast_vintage_date=req.forecast_vintage_date,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

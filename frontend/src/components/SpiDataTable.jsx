@@ -217,6 +217,14 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
             {periodType === 'BULANAN' && (
               <>Indeks kekeringan bulanan klimatologis Kepulauan Riau (57 stasiun).</>
             )}
+            {meta?.provenance?.mode === 'OBS_PLUS_FORECAST' && (
+              <span
+                className="spi-prediksi-pill ml-2"
+                title={`Observasi s.d. ${meta.provenance.obs_cutoff_dekad || '-'} · Vintage ECMWF: ${meta.provenance.forecast_vintage_date || '-'}`}
+              >
+                Prediksi (Obs+ECMWF) · Vintage {meta.provenance.forecast_vintage_date || '-'}
+              </span>
+            )}
           </p>
         </div>
 
@@ -461,9 +469,19 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
                 </tr>
               ) : (
                 rows.map((row, rIdx) => (
-                  <tr key={rIdx}>
+                  <tr key={rIdx} className={row.data_source_type === 'PREDIKSI' ? 'spi-row-prediksi' : ''}>
                     <td className="td-sticky-date font-mono font-medium">
-                      {formatPeriodDate(row.date, periodType, row.period_label)}
+                      <div className="spi-date-cell-wrap">
+                        <span>{formatPeriodDate(row.date, periodType, row.period_label)}</span>
+                        {row.data_source_type === 'PREDIKSI' && (
+                          <span
+                            className="spi-prediksi-pill"
+                            title={`SPI berbasis Observasi + Prakiraan EnsMean ECMWF (Vintage ${row.forecast_vintage || '-'})`}
+                          >
+                            Prediksi (Obs+ECMWF)
+                          </span>
+                        )}
+                      </div>
                     </td>
                     {visibleColumns.map((col) => {
                       const val = row.stations ? row.stations[col.station_id] : null;

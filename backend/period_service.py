@@ -737,40 +737,39 @@ def generate_dynamic_snapshot_for_period(period_id: str) -> Dict[str, Any]:
             latest_obs_map = {r["station_id"]: r["max_date"].strftime("%Y-%m-%d") for r in cur.fetchall() if r["max_date"]}
 
     # 2. SPI Data (Dasarian 30D & 90D)
-    # If the target date is in the DataFrame, use it; otherwise, use the latest available date <= target_date
+    # Target-period Forecast-Augmented SPI (PREDIKSI) takes priority when present for target dasarian;
+    # otherwise falls back seamlessly to mandated lag-1 observation SPI (OBS).
+    from backend.spi_forecast_stitcher import read_spi_provenance, resolve_pdkm_spi_row_for_period
+
     spi30_row = None
     actual_spi30_date = None
+    spi30_source_type = "OBS"
     if spi_target_date:
         try:
             df30 = pd.read_parquet(PATH_SPI_PARQUET_DASARIAN_30D)
-            dt = pd.to_datetime(spi_target_date)
-            if dt in df30.index:
-                spi30_row = df30.loc[dt]
-                actual_spi30_date = spi_target_date
-            else:
-                prior_dates = [d for d in df30.index if d <= dt]
-                if prior_dates:
-                    best_d = max(prior_dates)
-                    spi30_row = df30.loc[best_d]
-                    actual_spi30_date = best_d.strftime("%Y-%m-%d") if hasattr(best_d, "strftime") else str(best_d)[:10]
+            prov30 = read_spi_provenance(PATH_SPI_PARQUET_DASARIAN_30D)
+            res30 = resolve_pdkm_spi_row_for_period(df30, period_id, spi_target_date, prov30)
+            spi30_row = res30["row"]
+            actual_spi30_date = res30["actual_date"]
+            spi30_source_type = res30["data_source_type"]
         except Exception as e:
             print(f"[Warning] Failed to load SPI 30D parquet: {e}")
 
     spi90_row = None
     actual_spi90_date = None
+    spi90_source_type = "OBS"
+    spi90_basis_label = "SPI-9D Observasi (Lag-1)"
+    spi90_forecast_vintage = None
     if spi_target_date:
         try:
             df90 = pd.read_parquet(PATH_SPI_PARQUET_DASARIAN_90D)
-            dt = pd.to_datetime(spi_target_date)
-            if dt in df90.index:
-                spi90_row = df90.loc[dt]
-                actual_spi90_date = spi_target_date
-            else:
-                prior_dates = [d for d in df90.index if d <= dt]
-                if prior_dates:
-                    best_d = max(prior_dates)
-                    spi90_row = df90.loc[best_d]
-                    actual_spi90_date = best_d.strftime("%Y-%m-%d") if hasattr(best_d, "strftime") else str(best_d)[:10]
+            prov90 = read_spi_provenance(PATH_SPI_PARQUET_DASARIAN_90D)
+            res90 = resolve_pdkm_spi_row_for_period(df90, period_id, spi_target_date, prov90)
+            spi90_row = res90["row"]
+            actual_spi90_date = res90["actual_date"]
+            spi90_source_type = res90["data_source_type"]
+            spi90_basis_label = res90["basis_label"]
+            spi90_forecast_vintage = res90["forecast_vintage"]
         except Exception as e:
             print(f"[Warning] Failed to load SPI 90D parquet: {e}")
 
@@ -960,6 +959,9 @@ def generate_dynamic_snapshot_for_period(period_id: str) -> Dict[str, Any]:
             "spi_value_90d": s_val_90,
             "spi_evidence_date": actual_spi30_date or spi_target_date,
             "spi_evidence_date_90d": actual_spi90_date or spi_target_date,
+            "spi_data_source_type": spi90_source_type if not is_arg else None,
+            "spi_basis_label": spi90_basis_label if not is_arg else None,
+            "spi_forecast_vintage": spi90_forecast_vintage if not is_arg else None,
             "spi_validation_status": "VERIFIED" if s_val_30 is not None else ("TIDAK_TERSEDIA_ARG" if is_arg else "DATA_KOSONG"),
             "spi_validation_status_90d": "VERIFIED" if s_val_90 is not None else ("TIDAK_TERSEDIA_ARG" if is_arg else "DATA_KOSONG"),
             "warning_reasons": synth["reason"],
@@ -991,6 +993,10 @@ def generate_dynamic_snapshot_for_period(period_id: str) -> Dict[str, Any]:
         "target_start": t_start.strftime("%Y-%m-%d"),
         "target_end": t_end.strftime("%Y-%m-%d"),
         "prev_dasarian_label": prev_das_lbl,
+        "spi_evidence_date": actual_spi90_date or spi_target_date,
+        "spi_data_source_type": spi90_source_type,
+        "spi_basis_label": spi90_basis_label,
+        "spi_forecast_vintage": spi90_forecast_vintage,
         "summary": summary_counts,
         "has_complete_data": has_comp,
         "is_candidate_preview": True,
