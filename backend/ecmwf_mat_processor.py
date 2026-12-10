@@ -1,7 +1,7 @@
 """
 backend/ecmwf_mat_processor.py
 
-Direct ECMWF `.mat` 100-Ensemble Ingestion & AII-TOOLS-Faithful IDW 0.005° Spatial Extraction Engine.
+Direct ECMWF `.mat` 100-Ensemble Ingestion & AIITools MATLAB-Compatible Spatial Extraction Engine.
 
 Capabilities:
 1. Filename auto-detection for standard AII TOOLS / BMKG `.mat` exports:
@@ -11,15 +11,19 @@ Capabilities:
 2. Pure-Python MATLAB v5 reader (`scipy.io.loadmat`) with graceful `h5py` fallback for v7.3:
    - Auto-detects `tpOriGrid` or primary 3D numeric array of shape `(N_members, 62, 176)`.
    - Integer scaling: divides by 100.0 if integer dtype and max > 1000 (mm); float used directly.
-   - Verified 0.40° x 0.40° geographic grid (South -> North):
-       lons = 90.0 + np.arange(176) * 0.4   (90.0°E .. 160.0°E)
-       lats = -14.4 + np.arange(62) * 0.4   (-14.4°S .. +10.0°N)
+   - Verified 0.40° x 0.40° native ECMWF / AIITools geographic grid (North -> South):
+       lons = 90.0 + np.arange(176) * 0.4   (90.0°E .. 160.0°E, col 0 zero-padded)
+       lats = 10.0 - np.arange(62) * 0.4    (+10.0°N .. -14.4°S, step -0.4°)
    - Masks zero-padded border columns/nodes where ALL ensemble members equal 0 before KD-Tree construction.
-3. Dual-Level Spatial IDW Extraction (power=2, k=12, exact-node guard dist < 1e-9):
-   - Level A: 57 Master Stations -> persisted to `cews_forecast_snapshot` + `cews_forecast_deterministic_snapshot`.
+3. Dual-Level Spatial Extraction (N->S):
+   - Level A: 57 Master Stations via AIITools MATLAB-exact Nearest Neighbor on 0.40° grid
+     (`r = round((10.0 - lat)/0.4)`, `c = clamp(round((lon - 90.0)/0.4), 1, 175)`),
+     computing exact `EnsMean` (0.0001 mm) and `pbX (< T)` / `paX (>= T)` percentages (`pbX + paX == 100`)
+     -> persisted to `cews_forecast_snapshot` + `cews_forecast_deterministic_snapshot`.
    - Level B: 80 Kepri Kecamatan polygons (`kepri_kecamatan.geojson`) using process-cached 0.005° sampling mesh
-     (`shapely.prepared.prep` + guaranteed `representative_point()` fallback) -> zonal `max` for probability risk
-     fields and zonal `mean` / `max` for `ens_mean` -> persisted to `cews_forecast_kecamatan_snapshot`.
+     (`shapely.prepared.prep` + guaranteed `representative_point()` fallback, IDW power=2, k=12 on N->S grid)
+     -> zonal `max` for probability risk fields and zonal `mean` / `max` for `ens_mean`
+     -> persisted to `cews_forecast_kecamatan_snapshot`.
 """
 
 from __future__ import annotations
@@ -50,13 +54,16 @@ from config.paths import PATH_STATION_METADATA
 
 logger = logging.getLogger(__name__)
 
-MAT_PARSER_VERSION = "1.0.0-mat-idw"
+MAT_PARSER_VERSION = "2.0.0-mat-nn-ns"
 
-# Verified 0.40° x 0.40° AII TOOLS / BMKG physical grid (South -> North)
+STATION_EXTRACTION_METHOD = "Nearest Neighbor (0.4°, AIITools MATLAB-compatible, N→S)"
+KECAMATAN_EXTRACTION_METHOD = "IDW 0.005° (N→S)"
+
+# Verified 0.40° x 0.40° native ECMWF / AIITools MATLAB physical grid (North -> South)
 GRID_NLAT = 62
 GRID_NLON = 176
 GRID_LONS = 90.0 + np.arange(GRID_NLON, dtype=np.float64) * 0.4
-GRID_LATS = -14.4 + np.arange(GRID_NLAT, dtype=np.float64) * 0.4
+GRID_LATS = 10.0 - np.arange(GRID_NLAT, dtype=np.float64) * 0.4
 
 # Generous Kepulauan Riau buffer ensuring k=12 nearest valid grid nodes around all islands
 KEPRI_LON_MIN = 101.0
@@ -355,6 +362,9 @@ def load_mat_ensemble_grid(content_bytes: bytes) -> Tuple[np.ndarray, Dict[str, 
         "nlon": int(rain_mm.shape[2]),
         "original_dtype": orig_dtype,
         "scale_applied": scale_applied,
+        "orientation": "N->S (10.0..-14.4)",
+        "station_extraction_method": STATION_EXTRACTION_METHOD,
+        "kecamatan_extraction_method": KECAMATAN_EXTRACTION_METHOD,
     }
 
 
@@ -389,14 +399,14 @@ def compute_ensemble_fields(rain_mm: np.ndarray) -> Tuple[Dict[str, np.ndarray],
         "pb100": (rain_mm < 100.0).mean(axis=0) * 100.0,
         "pb150": (rain_mm < 150.0).mean(axis=0) * 100.0,
         "pb200": (rain_mm < 200.0).mean(axis=0) * 100.0,
-        "pa50": (rain_mm > 50.0).mean(axis=0) * 100.0,
-        "pa100": (rain_mm > 100.0).mean(axis=0) * 100.0,
-        "pa150": (rain_mm > 150.0).mean(axis=0) * 100.0,
-        "pa200": (rain_mm > 200.0).mean(axis=0) * 100.0,
-        "pa250": (rain_mm > 250.0).mean(axis=0) * 100.0,
-        "pa300": (rain_mm > 300.0).mean(axis=0) * 100.0,
-        "pa400": (rain_mm > 400.0).mean(axis=0) * 100.0,
-        "pa500": (rain_mm > 500.0).mean(axis=0) * 100.0,
+        "pa50": (rain_mm >= 50.0).mean(axis=0) * 100.0,
+        "pa100": (rain_mm >= 100.0).mean(axis=0) * 100.0,
+        "pa150": (rain_mm >= 150.0).mean(axis=0) * 100.0,
+        "pa200": (rain_mm >= 200.0).mean(axis=0) * 100.0,
+        "pa250": (rain_mm >= 250.0).mean(axis=0) * 100.0,
+        "pa300": (rain_mm >= 300.0).mean(axis=0) * 100.0,
+        "pa400": (rain_mm >= 400.0).mean(axis=0) * 100.0,
+        "pa500": (rain_mm >= 500.0).mean(axis=0) * 100.0,
     }
     return fields, valid_mask
 
@@ -673,33 +683,51 @@ def extract_mat_to_stations_and_kecamatan(
         fields[k][src_r, src_c] for k in ALL_FIELD_KEYS
     ]).astype(np.float64)
 
-    # --- LEVEL A: 57 MASTER STATIONS ---
+    # --- LEVEL A: 57 MASTER STATIONS (AIITools MATLAB-Exact Nearest Neighbor, 0.4° N->S Grid) ---
     stations = stations_override if stations_override is not None else load_master_stations_with_coords()
-    stn_coords = np.column_stack([
-        [s["longitude"] for s in stations],
-        [s["latitude"] for s in stations],
-    ]).astype(np.float64) if stations else np.empty((0, 2), dtype=np.float64)
-
-    stn_idxs, stn_weights = _compute_idw_weights(src_coords, stn_coords, k=IDW_K_NEIGHBORS, power=IDW_POWER)
-    # Vectorized IDW across all fields simultaneously: (N_stn, k, 1) * (N_stn, k, F) -> sum over k -> (N_stn, F)
-    stn_vals = np.sum(
-        stn_weights[:, :, np.newaxis] * src_field_matrix[stn_idxs],
-        axis=1,
-    ) if len(stations) > 0 else np.empty((0, len(ALL_FIELD_KEYS)), dtype=np.float64)
+    prob_thresholds_lt: Tuple[Tuple[str, float], ...] = (
+        ("pb20", 20.0),
+        ("pb50", 50.0),
+        ("pb100", 100.0),
+        ("pb150", 150.0),
+        ("pb200", 200.0),
+    )
+    prob_thresholds_ge: Tuple[Tuple[str, float], ...] = (
+        ("pa50", 50.0),
+        ("pa100", 100.0),
+        ("pa150", 150.0),
+        ("pa200", 200.0),
+        ("pa250", 250.0),
+        ("pa300", 300.0),
+        ("pa400", 400.0),
+        ("pa500", 500.0),
+    )
 
     station_records: List[Dict[str, Any]] = []
-    for i, stn in enumerate(stations):
-        row_vals = stn_vals[i]
+    for stn in stations:
+        lat = float(stn["latitude"])
+        lon = float(stn["longitude"])
+        # Exact N->S nearest grid cell (guard col 0 padded-zero border at 90.0°E via clip >= 1)
+        r = int(np.clip(np.rint((10.0 - lat) / 0.4), 0, GRID_NLAT - 1))
+        c = int(np.clip(np.rint((lon - 90.0) / 0.4), 1, GRID_NLON - 1))
+        members = rain_mm[:, r, c]
+
         rec: Dict[str, Any] = {
             "station_id": stn["station_id"],
             "station_name": stn["station_name"],
             "kabupaten": stn["kabupaten"],
-            "latitude": stn["latitude"],
-            "longitude": stn["longitude"],
-            "ens_mean": round(max(0.0, float(row_vals[0])), 4),
+            "latitude": lat,
+            "longitude": lon,
+            "grid_row": r,
+            "grid_col": c,
+            "grid_lat": round(float(GRID_LATS[r]), 2),
+            "grid_lon": round(float(GRID_LONS[c]), 2),
+            "ens_mean": round(max(0.0, float(np.mean(members))), 4),
         }
-        for f_idx, f_name in enumerate(ALL_PROB_FIELDS, start=1):
-            rec[f_name] = round(min(100.0, max(0.0, float(row_vals[f_idx]))), 2)
+        for f_name, thresh in prob_thresholds_lt:
+            rec[f_name] = round(min(100.0, max(0.0, float(np.mean(members < thresh) * 100.0))), 2)
+        for f_name, thresh in prob_thresholds_ge:
+            rec[f_name] = round(min(100.0, max(0.0, float(np.mean(members >= thresh) * 100.0))), 2)
         station_records.append(rec)
 
     # --- LEVEL B: 80 KECAMATAN (0.005° ZONAL IDW) ---
@@ -1016,12 +1044,15 @@ def ingest_ecmwf_mat_files(
                         len(prob_params_batch) + len(det_params_batch) + len(kec_params_batch),
                         len(extracted["stations"]) + len(extracted["kecamatan"]),
                         MAT_PARSER_VERSION,
-                        f"{src_model} | IDW 0.005° ({len(extracted['stations'])} Pos, {len(extracted['kecamatan'])} Kec)",
+                        f"{src_model} | {STATION_EXTRACTION_METHOD} ({len(extracted['stations'])} Pos) & {KECAMATAN_EXTRACTION_METHOD} ({len(extracted['kecamatan'])} Kec)",
                         uploaded_by,
                         json.dumps({
                             "release_group_id": release_group_id,
                             "model_source": src_model,
                             "ensemble_members": extracted["grid_info"]["ensemble_members"],
+                            "orientation": extracted["grid_info"]["orientation"],
+                            "station_extraction_method": STATION_EXTRACTION_METHOD,
+                            "kecamatan_extraction_method": KECAMATAN_EXTRACTION_METHOD,
                             "preview_stats": extracted["preview_stats"],
                         }, ensure_ascii=False),
                     ),
@@ -1034,6 +1065,9 @@ def ingest_ecmwf_mat_files(
                     "vintage_date": v_date,
                     "model_source": src_model,
                     "ensemble_members": extracted["grid_info"]["ensemble_members"],
+                    "orientation": extracted["grid_info"]["orientation"],
+                    "station_extraction_method": STATION_EXTRACTION_METHOD,
+                    "kecamatan_extraction_method": KECAMATAN_EXTRACTION_METHOD,
                     "stations_saved": len(extracted["stations"]),
                     "kecamatan_saved": len(extracted["kecamatan"]),
                     "prob_records_written": len(prob_params_batch),

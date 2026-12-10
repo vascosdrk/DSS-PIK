@@ -4,8 +4,9 @@ tests/test_ecmwf_mat_ingestion.py
 Comprehensive unit & integration test suite for:
 1. ECMWF `.mat` filename auto-detection (Dasarian & Bulanan) + manual overrides
 2. MATLAB v5 `tpOriGrid` (100, 62, 176) uint32 x100 parsing, zero-padded col 0 masking,
-   verified S->N latitude orientation (-14.4..+10.0), EnsMean & probability fields
-3. Vectorized IDW (power=2, k=12, 0.005 deg) extraction to all 57 master stations & 80 kecamatan
+   verified native ECMWF N->S latitude orientation (+10.0..-14.4), EnsMean & probability fields
+3. AIITools MATLAB-exact Nearest Neighbor (0.4 deg N->S) extraction to all 57 master stations
+   & vectorized IDW 0.005 deg (N->S) extraction to all 80 kecamatan
 4. 80-kecamatan PDCHT grid recommendation (43 0-Pos kecamatan resolve to AMAN/WASPADA/SIAGA/AWAS)
 5. 80-kecamatan PDKM 3-factor rule (HTH + SPI + PB20 > 70% -> WASPADA, never SIAGA/AWAS)
 6. FastAPI upload endpoint (`POST /api/v1/forecast/upload-mat`), `GET /api/v1/forecast/kecamatan`,
@@ -140,15 +141,16 @@ def test_mat_filename_autodetection_dasarian_and_bulanan():
 
 
 # ------------------------------------------------------------------------------
-# 2. Synthetic .mat Parsing, Scaling, Zero-Padded Col 0, S->N Grid & Probabilities
+# 2. Synthetic .mat Parsing, Scaling, Zero-Padded Col 0, N->S Grid & Probabilities
 # ------------------------------------------------------------------------------
-def test_mat_grid_parsing_scaling_south_to_north_and_probabilities():
+def test_mat_grid_parsing_scaling_north_to_south_and_probabilities():
     # Construct (100, 62, 176):
     # - Col 0 (90.0E) zero-padded across all 62 rows
-    # - South band (lat < 1.5°N, e.g. Lingga/Bintan): 80 members = 10 mm, 20 members = 60 mm
-    #   -> EnsMean = 20.0 mm, pb20 = 80.0%, pa50 = 20.0%, pa150 = 0.0%
-    # - North band (lat >= 2.0°N, e.g. Natuna/Anambas): 70 members = 220 mm, 30 members = 100 mm
-    #   -> EnsMean = 184.0 mm, pb20 = 0.0%, pa150 = 70.0%, pa200 = 70.0%, pa300 = 0.0%
+    # - South band (lat < 1.8°N, e.g. Lingga/Bintan): 80 members = 10 mm, 20 members = 60 mm
+    #   -> EnsMean = 20.0 mm, pb20 = 80.0%, pb50 = 80.0%, pa50 = 20.0%, pa150 = 0.0%
+    # - North band (lat >= 1.8°N, e.g. Natuna/Anambas): 70 members = 220 mm, 30 members = 100 mm
+    #   -> EnsMean = 184.0 mm, pb20 = 0.0%, pb100 = 0.0%, pa100 = 100.0% (members >= 100!),
+    #      pa150 = 70.0%, pa200 = 70.0%, pa300 = 0.0%
     rain = np.zeros((100, 62, 176), dtype=np.float64)
     south_rows = GRID_LATS < 1.8
     north_rows = ~south_rows
@@ -167,6 +169,7 @@ def test_mat_grid_parsing_scaling_south_to_north_and_probabilities():
     assert info["variable_name"] == "tpOriGrid"
     assert info["ensemble_members"] == 100
     assert info["scale_applied"] == 0.01
+    assert info["orientation"] == "N->S (10.0..-14.4)"
     assert loaded.shape == (100, 62, 176)
 
     fields, valid_mask = compute_ensemble_fields(loaded)
@@ -174,20 +177,26 @@ def test_mat_grid_parsing_scaling_south_to_north_and_probabilities():
     assert not np.any(valid_mask[:, 0])
     assert np.all(valid_mask[:, 1:])
 
-    # Verify South -> North mapping (row 0 = -14.4°S, row 61 = +10.0°N)
-    assert pytest.approx(GRID_LATS[0], abs=1e-6) == -14.4
-    assert pytest.approx(GRID_LATS[-1], abs=1e-6) == 10.0
+    # Verify North -> South mapping (row 0 = +10.0°N, row 61 = -14.4°S)
+    assert pytest.approx(GRID_LATS[0], abs=1e-6) == 10.0
+    assert pytest.approx(GRID_LATS[-1], abs=1e-6) == -14.4
     assert pytest.approx(GRID_LONS[0], abs=1e-6) == 90.0
     assert pytest.approx(GRID_LONS[-1], abs=1e-6) == 160.0
 
-    assert pytest.approx(fields["ens_mean"][0, 10], abs=1e-4) == 20.0
-    assert pytest.approx(fields["pb20"][0, 10], abs=1e-4) == 80.0
-    assert pytest.approx(fields["ens_mean"][-1, 10], abs=1e-4) == 184.0
-    assert pytest.approx(fields["pa150"][-1, 10], abs=1e-4) == 70.0
-    assert pytest.approx(fields["pa200"][-1, 10], abs=1e-4) == 70.0
-    assert pytest.approx(fields["pa300"][-1, 10], abs=1e-4) == 0.0
+    # Row 0 is North (+10.0°N -> 184.0 mm), Row 61 is South (-14.4°S -> 20.0 mm)
+    assert pytest.approx(fields["ens_mean"][0, 10], abs=1e-4) == 184.0
+    assert pytest.approx(fields["pb100"][0, 10], abs=1e-4) == 0.0
+    assert pytest.approx(fields["pa100"][0, 10], abs=1e-4) == 100.0
+    assert pytest.approx(fields["pa150"][0, 10], abs=1e-4) == 70.0
+    assert pytest.approx(fields["pa200"][0, 10], abs=1e-4) == 70.0
+    assert pytest.approx(fields["pa300"][0, 10], abs=1e-4) == 0.0
 
-    # Run full IDW extraction -> verify Northern Natuna vs Southern Lingga reflect S->N orientation!
+    assert pytest.approx(fields["ens_mean"][-1, 10], abs=1e-4) == 20.0
+    assert pytest.approx(fields["pb20"][-1, 10], abs=1e-4) == 80.0
+    assert pytest.approx(fields["pb50"][-1, 10], abs=1e-4) == 80.0
+    assert pytest.approx(fields["pa50"][-1, 10], abs=1e-4) == 20.0
+
+    # Run full extraction -> verify Northern Natuna vs Southern Lingga reflect N->S orientation!
     extracted = extract_mat_to_stations_and_kecamatan(
         mat_bytes,
         "tpOriDas.2026.12.das.1_ver_2026.11.27.mat",
@@ -203,6 +212,78 @@ def test_mat_grid_parsing_scaling_south_to_north_and_probabilities():
     assert natuna_kecs[0]["pa200"] > 50.0
     assert lingga_kecs[0]["ens_mean"] < 40.0
     assert lingga_kecs[0]["pb20"] > 70.0
+
+
+def test_aiitools_nearest_neighbor_exact_cell_shared_cell_and_north_south_anomaly():
+    # Build (100, 62, 176) baseline = 50.0 mm everywhere (col 0 = 0.0)
+    # Place distinct signatures on explicit N->S rows:
+    # - Wet anomaly at lat=+0.8° (r=23), lon=104.4° (c=36) [Tanjungpinang / RHF + Toapaya Asri]:
+    #   63 members = 200.01 mm, 32 members = 120.00 mm, 5 members = 50.00 mm
+    #   -> exact EnsMean = (63*200.01 + 32*120.00 + 5*50.00)/100 = 166.9063 mm
+    #   -> pb20=0, pb50=0, pa50=100, pb100=5, pa100=95, pb150=37, pa150=63, pa200=63
+    # - Dry anomaly at lat=+4.8° (r=13), lon=108.0° (c=45) [Pulau Laut, northern Natuna]:
+    #   85 members = 12.00 mm, 15 members = 25.00 mm -> EnsMean = 13.9500 mm, pb20 = 85
+    # - Decoy values at inverted S->N rows (-5.2°S -> r=38; -9.2°S -> r=48) = 400.0 mm
+    rain = np.full((100, 62, 176), 50.0, dtype=np.float64)
+    rain[:, :, 0] = 0.0
+
+    # Decoy southern hemisphere rows (would be erroneously sampled if S->N inverted!)
+    rain[:, 38, :] = 400.0
+    rain[:, 48, :] = 400.0
+
+    # Exact wet anomaly at r=23 (+0.8°N), c=36 (104.4°E) — shared by RHF & Toapaya Asri
+    rain[:63, 23, 36] = 200.01
+    rain[63:95, 23, 36] = 120.00
+    rain[95:, 23, 36] = 50.00
+
+    # Exact dry anomaly at r=13 (+4.8°N), c=44..46 (107.6..108.4°E) — Pulau Laut area
+    rain[:85, 13, 44:47] = 12.00
+    rain[85:, 13, 44:47] = 25.00
+
+    mat_bytes = _make_synthetic_mat_bytes(rain, scale_uint32=True)
+    res = extract_mat_to_stations_and_kecamatan(
+        mat_bytes,
+        "tpOriDas.2026.12.das.2_ver_2026.12.07.mat",
+    )
+
+    by_sid = {s["station_id"]: s for s in res["stations"]}
+    rhf = by_sid["21720201A"]      # (0.9227, 104.5289) -> r=23, c=36
+    toapaya = by_sid["21011201A"]  # (0.9830, 104.5547) -> r=23, c=36
+
+    # 1. Exact cell extraction (1e-4 precision) & NOT polluted by neighbor IDW or southern decoy
+    assert (rhf["grid_row"], rhf["grid_col"]) == (23, 36)
+    assert (toapaya["grid_row"], toapaya["grid_col"]) == (23, 36)
+    assert pytest.approx(rhf["ens_mean"], abs=1e-4) == 166.9063
+    assert rhf["pb20"] == 0.0
+    assert rhf["pb50"] == 0.0
+    assert rhf["pa50"] == 100.0
+    assert rhf["pb100"] == 5.0
+    assert rhf["pa100"] == 95.0
+    assert rhf["pb150"] == 37.0
+    assert rhf["pa150"] == 63.0
+    assert rhf["pa200"] == 63.0
+
+    # 2. Stations sharing the same 0.4° cell MUST match identically (AIITools parity)
+    for k in ("ens_mean", "pb20", "pb50", "pb100", "pb150", "pa50", "pa100", "pa150", "pa200", "pa250", "pa300"):
+        assert rhf[k] == toapaya[k], f"Shared cell mismatch for {k}: RHF={rhf[k]} vs Toapaya={toapaya[k]}"
+
+    # 3. pbX + paX == 100 and exact integer percentages across ALL 57 stations
+    for s in res["stations"]:
+        for t in (50, 100, 150, 200):
+            assert pytest.approx(s[f"pb{t}"] + s[f"pa{t}"], abs=1e-6) == 100.0
+        for p_key in ("pb20", "pb50", "pb100", "pb150", "pa50", "pa100", "pa150", "pa200", "pa250", "pa300"):
+            assert float(s[p_key]).is_integer()
+
+    # 4. 80-kecamatan N->S check: Pulau Laut (northern Natuna, ~4.7°N) gets dry anomaly (< 40 mm),
+    #    NOT the 400 mm southern-hemisphere decoy; Tanjungpinang gets wet anomaly (> 80 mm)
+    kec_by_id = {k["kecamatan_id"]: k for k in res["kecamatan"]}
+    pulau_laut = kec_by_id["NATUNA_PULAU_LAUT"]
+    tpi_kecs = [k for kid, k in kec_by_id.items() if "TANJUNGPINANG" in kid or "TANJUNG_PINANG" in kid]
+    assert len(tpi_kecs) > 0
+    assert pulau_laut["ens_mean"] < 40.0
+    assert pulau_laut["pb20"] > 50.0
+    assert max(k["ens_mean"] for k in tpi_kecs) > 100.0
+    assert max(k["ens_mean"] for k in res["kecamatan"]) < 250.0  # never samples r=38/48 400 mm decoy
 
 
 # ------------------------------------------------------------------------------
@@ -471,7 +552,8 @@ def test_frontend_mat_upload_and_official_map_modal_contracts():
     assert "Excel .xlsx (Arsip Lama)" in mat_modal_src
     assert "EcmwfForecastInputModal" in mat_modal_src
     assert 'accept=".mat"' in mat_modal_src
-    assert "Mengekstrak 100-ensemble ke 57 Pos &amp; 80 Kecamatan (IDW 0.005°)" in mat_modal_src
+    assert "Nearest Neighbor 0.4° AIITools" in mat_modal_src
+    assert "IDW 0.005°" in mat_modal_src
     assert "ECMWF-COR" in mat_modal_src
     assert "InaMME" in mat_modal_src
 

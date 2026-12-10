@@ -2852,7 +2852,7 @@ def get_forecast_vintage_catalog_endpoint(
 @app.post(
     "/api/v1/forecast/upload-mat",
     tags=["Operational Forecast Vintages"],
-    summary="Upload one or more ECMWF 100-ensemble .mat files and extract via IDW 0.005° to 57 stations and 80 kecamatan",
+    summary="Upload one or more ECMWF 100-ensemble .mat files (N->S: Nearest Neighbor 0.4° AIITools for 57 stations & IDW 0.005° for 80 kecamatan)",
 )
 async def upload_ecmwf_mat_endpoint(
     files: List[UploadFile] = File(..., description="One or more MATLAB .mat files (tpOriDas / tpOriMon)"),

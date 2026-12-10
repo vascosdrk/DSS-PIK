@@ -218,7 +218,7 @@ export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess, onOpen
               <h3 className="mat-upload-title">Input Data ECMWF</h3>
               <p className="mat-upload-subtitle">
                 {activeTab === 'MAT'
-                  ? 'Ekstraksi langsung 100-ensemble (.mat) via IDW 0.005° ke 57 Pos & 80 Kecamatan'
+                  ? 'Ekstraksi 100-ensemble (.mat) N→S: Nearest Neighbor 0.4° AIITools (57 Pos) & IDW 0.005° (80 Kecamatan)'
                   : 'Unggah arsip workbook Excel (.xlsx) Probabilitas (%) & Deterministik (mm)'}
               </p>
             </div>
@@ -468,7 +468,7 @@ export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess, onOpen
           {uploading && (
             <div className="mat-loading-banner">
               <Loader2 size={16} className="spin shrink-0" />
-              <span>Mengekstrak 100-ensemble ke 57 Pos &amp; 80 Kecamatan (IDW 0.005°)...</span>
+              <span>Mengekstrak 100-ensemble ke 57 Pos (Nearest Neighbor 0.4° AIITools, N→S) &amp; 80 Kecamatan (IDW 0.005°)...</span>
             </div>
           )}
 
@@ -546,7 +546,7 @@ export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess, onOpen
                 {uploading ? (
                   <>
                     <Loader2 size={14} className="spin" />
-                    <span>Memproses IDW 0.005°...</span>
+                    <span>Memproses Nearest Neighbor &amp; IDW...</span>
                   </>
                 ) : (
                   <>
