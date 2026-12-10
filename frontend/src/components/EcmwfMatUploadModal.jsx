@@ -218,7 +218,7 @@ export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess, onOpen
               <h3 className="mat-upload-title">Input Data ECMWF</h3>
               <p className="mat-upload-subtitle">
                 {activeTab === 'MAT'
-                  ? 'Ekstraksi 100-ensemble (.mat) N→S: Nearest Neighbor 0.4° AIITools (57 Pos) & IDW 0.005° (80 Kecamatan)'
+                  ? 'Auto-deteksi grid AIITools v1.5 (SEAS5 0.4°, S2S 0.25°, Blending/InaMME 0.05°): Nearest Neighbor (57 Pos) & IDW 0.005° (80 Kecamatan)'
                   : 'Unggah arsip workbook Excel (.xlsx) Probabilitas (%) & Deterministik (mm)'}
               </p>
             </div>
@@ -290,241 +290,245 @@ export default function EcmwfMatUploadModal({ isOpen, onClose, onSuccess, onOpen
           <>
             {/* Body */}
             <div className="mat-upload-body">
-          {/* Dropzone */}
-          <div
-            className={`mat-dropzone ${isDragging ? 'dragging' : ''}`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              handleAddFiles(e.dataTransfer.files);
-            }}
-            onClick={() => fileInputRef.current?.click()}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                fileInputRef.current?.click();
-              }
-            }}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".mat"
-              multiple
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                handleAddFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            <UploadCloud size={26} className="mat-dropzone-icon" />
-            <div className="mat-dropzone-title">
-              Klik atau seret 1 atau beberapa berkas <code>.mat</code> ke area ini
-            </div>
-            <div className="mat-dropzone-hint">
-              Mendukung <code>tpOriDas.YYYY.MM.das.D_ver_YYYY.MM.DD.mat</code> (Dasarian) &amp;{' '}
-              <code>tpOriMon.YYYY.MM_ver_YYYY.MM.DD.mat</code> (Bulanan)
-            </div>
-          </div>
-
-          {/* Model Source & Optional Manual Override Bar */}
-          <div className="mat-controls-row">
-            <div className="mat-control-field">
-              <label htmlFor="mat-model-source">Sumber Model</label>
-              <select
-                id="mat-model-source"
-                value={modelSource}
-                onChange={(e) => setModelSource(e.target.value)}
-                disabled={uploading}
+              {/* Dropzone */}
+              <div
+                className={`mat-dropzone ${isDragging ? 'dragging' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  handleAddFiles(e.dataTransfer.files);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
               >
-                <option value="ECMWF-COR">ECMWF-COR (Terkoreksi)</option>
-                <option value="ECMWF-RAW">ECMWF-RAW</option>
-                <option value="InaMME">InaMME</option>
-              </select>
-            </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".mat"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    handleAddFiles(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+                <UploadCloud size={26} className="mat-dropzone-icon" />
+                <div className="mat-dropzone-title">
+                  Klik atau seret 1 atau beberapa berkas <code>.mat</code> ke area ini
+                </div>
+                <div className="mat-dropzone-hint">
+                  Mendukung Dasarian (<code>tpOriDas</code> / <code>tpDas</code>) &amp; Bulanan (<code>tpOriMon</code> / <code>tpMon</code>) &bull; SEAS5 0.4°, S2S 0.25°, Blending/InaMME 0.05°
+                </div>
+              </div>
 
-            <button
-              type="button"
-              className="mat-override-toggle"
-              onClick={() => setShowOverrides((v) => !v)}
-              disabled={uploading}
-            >
-              <SlidersHorizontal size={13} />
-              <span>{showOverrides || hasUnmatchedFilename ? 'Sembunyikan Override' : 'Override Metadata Manual'}</span>
-            </button>
-          </div>
-
-          {(showOverrides || hasUnmatchedFilename) && (
-            <div className="mat-overrides-panel">
-              <div className="mat-override-grid">
+              {/* Model Source & Optional Manual Override Bar */}
+              <div className="mat-controls-row">
                 <div className="mat-control-field">
-                  <label htmlFor="mat-ov-res">Resolusi (Opsional)</label>
+                  <label htmlFor="mat-model-source">Sumber Model</label>
                   <select
-                    id="mat-ov-res"
-                    value={overrideResolution}
-                    onChange={(e) => setOverrideResolution(e.target.value)}
+                    id="mat-model-source"
+                    value={modelSource}
+                    onChange={(e) => setModelSource(e.target.value)}
                     disabled={uploading}
                   >
-                    <option value="">Otomatis dari Nama File</option>
-                    <option value="DASARIAN">DASARIAN</option>
-                    <option value="BULANAN">BULANAN</option>
+                    <option value="ECMWF-COR">ECMWF-COR (Terkoreksi)</option>
+                    <option value="ECMWF-RAW">ECMWF-RAW</option>
+                    <option value="InaMME">InaMME</option>
                   </select>
                 </div>
-                <div className="mat-control-field">
-                  <label htmlFor="mat-ov-tp">Periode Target (Opsional)</label>
-                  <input
-                    id="mat-ov-tp"
-                    type="text"
-                    placeholder="2026-12-das1 atau 2026-12"
-                    value={overrideTargetPeriod}
-                    onChange={(e) => setOverrideTargetPeriod(e.target.value)}
-                    disabled={uploading}
-                  />
-                </div>
-                <div className="mat-control-field">
-                  <label htmlFor="mat-ov-vin">Tanggal Vintage (Opsional)</label>
-                  <input
-                    id="mat-ov-vin"
-                    type="date"
-                    value={overrideVintageDate}
-                    onChange={(e) => setOverrideVintageDate(e.target.value)}
-                    disabled={uploading}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
 
-          {/* Selected Files Preview Table */}
-          {parsedEntries.length > 0 && (
-            <div className="mat-files-preview">
-              <div className="mat-files-preview-head">
-                <span>Berkas Terpilih ({parsedEntries.length})</span>
                 <button
                   type="button"
-                  className="mat-clear-all-btn"
-                  onClick={handleReset}
+                  className="mat-override-toggle"
+                  onClick={() => setShowOverrides((v) => !v)}
                   disabled={uploading}
                 >
-                  Hapus Semua
+                  <SlidersHorizontal size={13} />
+                  <span>{showOverrides || hasUnmatchedFilename ? 'Sembunyikan Override' : 'Override Metadata Manual'}</span>
                 </button>
               </div>
-              <div className="mat-files-table-wrap">
-                <table className="mat-files-table">
-                  <thead>
-                    <tr>
-                      <th>Nama Berkas</th>
-                      <th>Resolusi</th>
-                      <th>Periode Target</th>
-                      <th>Vintage</th>
-                      <th>Ukuran</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {parsedEntries.map(({ idx, file, parsed }) => {
-                      const effRes = overrideResolution || parsed.resolution;
-                      const effTp = (selectedFiles.length === 1 && overrideTargetPeriod) || parsed.target_period;
-                      const effVin = overrideVintageDate || parsed.vintage_date;
-                      return (
-                        <tr key={`${file.name}-${idx}`}>
-                          <td className="mat-fname-cell" title={file.name}>{file.name}</td>
-                          <td>
-                            <span className={`mat-res-tag ${effRes ? effRes.toLowerCase() : 'missing'}`}>
-                              {effRes || 'Perlu Override'}
-                            </span>
-                          </td>
-                          <td className="font-mono">{effTp || '—'}</td>
-                          <td className="font-mono">{effVin || '—'}</td>
-                          <td className="font-mono text-slate-500">{formatBytes(file.size)}</td>
-                          <td className="text-right">
-                            <button
-                              type="button"
-                              className="mat-remove-btn"
-                              onClick={() => handleRemoveFile(idx)}
-                              disabled={uploading}
-                              title="Hapus berkas"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
 
-          {/* Loading Progress Banner */}
-          {uploading && (
-            <div className="mat-loading-banner">
-              <Loader2 size={16} className="spin shrink-0" />
-              <span>Mengekstrak 100-ensemble ke 57 Pos (Nearest Neighbor 0.4° AIITools, N→S) &amp; 80 Kecamatan (IDW 0.005°)...</span>
-            </div>
-          )}
-
-          {/* Error Banner */}
-          {errorMsg && (
-            <div className="mat-error-banner">
-              <AlertTriangle size={16} className="shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {/* Post-Upload Summary Card */}
-          {uploadResult && (
-            <div className="mat-summary-card">
-              <div className="mat-summary-header">
-                <CheckCircle2 size={17} className="text-emerald-700 shrink-0" />
-                <div>
-                  <div className="mat-summary-title">
-                    Ekstraksi &amp; Penyimpanan Berhasil ({uploadResult.files_processed} Berkas)
-                  </div>
-                  <div className="mat-summary-sub font-mono">
-                    Batch: {uploadResult.batch_id} &bull; {uploadResult.total_prob_records} baris probabilitas &bull;{' '}
-                    {uploadResult.total_det_records} baris deterministik &bull; {uploadResult.total_kecamatan_records} baris kecamatan
+              {(showOverrides || hasUnmatchedFilename) && (
+                <div className="mat-overrides-panel">
+                  <div className="mat-override-grid">
+                    <div className="mat-control-field">
+                      <label htmlFor="mat-ov-res">Resolusi (Opsional)</label>
+                      <select
+                        id="mat-ov-res"
+                        value={overrideResolution}
+                        onChange={(e) => setOverrideResolution(e.target.value)}
+                        disabled={uploading}
+                      >
+                        <option value="">Otomatis dari Nama File</option>
+                        <option value="DASARIAN">DASARIAN</option>
+                        <option value="BULANAN">BULANAN</option>
+                      </select>
+                    </div>
+                    <div className="mat-control-field">
+                      <label htmlFor="mat-ov-tp">Periode Target (Opsional)</label>
+                      <input
+                        id="mat-ov-tp"
+                        type="text"
+                        placeholder="2026-12-das1 atau 2026-12"
+                        value={overrideTargetPeriod}
+                        onChange={(e) => setOverrideTargetPeriod(e.target.value)}
+                        disabled={uploading}
+                      />
+                    </div>
+                    <div className="mat-control-field">
+                      <label htmlFor="mat-ov-vin">Tanggal Vintage (Opsional)</label>
+                      <input
+                        id="mat-ov-vin"
+                        type="date"
+                        value={overrideVintageDate}
+                        onChange={(e) => setOverrideVintageDate(e.target.value)}
+                        disabled={uploading}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
-              <div className="mat-summary-list">
-                {(uploadResult.files || []).map((f, i) => (
-                  <div key={`${f.filename}-${i}`} className="mat-summary-item">
-                    <div className="mat-summary-item-top">
-                      <span className="mat-summary-fname">{f.filename}</span>
-                      <div className="mat-summary-badges">
-                        <span className="mat-res-tag">{f.resolution}</span>
-                        <span className="mat-count-pill">
-                          <Layers size={12} /> {f.stations_saved} Pos
-                        </span>
-                        <span className="mat-count-pill">
-                          <Layers size={12} /> {f.kecamatan_saved} Kecamatan
-                        </span>
+              {/* Selected Files Preview Table */}
+              {parsedEntries.length > 0 && (
+                <div className="mat-files-preview">
+                  <div className="mat-files-preview-head">
+                    <span>Berkas Terpilih ({parsedEntries.length})</span>
+                    <button
+                      type="button"
+                      className="mat-clear-all-btn"
+                      onClick={handleReset}
+                      disabled={uploading}
+                    >
+                      Hapus Semua
+                    </button>
+                  </div>
+                  <div className="mat-files-table-wrap">
+                    <table className="mat-files-table">
+                      <thead>
+                        <tr>
+                          <th>Nama Berkas</th>
+                          <th>Resolusi</th>
+                          <th>Periode Target</th>
+                          <th>Vintage</th>
+                          <th>Ukuran</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {parsedEntries.map(({ idx, file, parsed }) => {
+                          const effRes = overrideResolution || parsed.resolution;
+                          const effTp = (selectedFiles.length === 1 && overrideTargetPeriod) || parsed.target_period;
+                          const effVin = overrideVintageDate || parsed.vintage_date;
+                          return (
+                            <tr key={`${file.name}-${idx}`}>
+                              <td className="mat-fname-cell" title={file.name}>{file.name}</td>
+                              <td>
+                                <span className={`mat-res-tag ${effRes ? effRes.toLowerCase() : 'missing'}`}>
+                                  {effRes || 'Perlu Override'}
+                                </span>
+                              </td>
+                              <td className="font-mono">{effTp || '—'}</td>
+                              <td className="font-mono">{effVin || '—'}</td>
+                              <td className="font-mono text-slate-500">{formatBytes(file.size)}</td>
+                              <td className="text-right">
+                                <button
+                                  type="button"
+                                  className="mat-remove-btn"
+                                  onClick={() => handleRemoveFile(idx)}
+                                  disabled={uploading}
+                                  title="Hapus berkas"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Loading Progress Banner */}
+              {uploading && (
+                <div className="mat-loading-banner">
+                  <Loader2 size={16} className="spin shrink-0" />
+                  <span>Mengekstrak ensemble AIITools v1.5 (.mat) ke 57 Pos (Nearest Neighbor) &amp; 80 Kecamatan (IDW 0.005°)...</span>
+                </div>
+              )}
+
+              {/* Error Banner */}
+              {errorMsg && (
+                <div className="mat-error-banner">
+                  <AlertTriangle size={16} className="shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              {/* Post-Upload Summary Card */}
+              {uploadResult && (
+                <div className="mat-summary-card">
+                  <div className="mat-summary-header">
+                    <CheckCircle2 size={17} className="text-emerald-700 shrink-0" />
+                    <div>
+                      <div className="mat-summary-title">
+                        Ekstraksi &amp; Penyimpanan Berhasil ({uploadResult.files_processed} Berkas)
+                      </div>
+                      <div className="mat-summary-sub font-mono">
+                        Batch: {uploadResult.batch_id} &bull; {uploadResult.total_prob_records} baris probabilitas &bull;{' '}
+                        {uploadResult.total_det_records} baris deterministik &bull; {uploadResult.total_kecamatan_records} baris kecamatan
                       </div>
                     </div>
-                    <div className="mat-summary-metrics font-mono">
-                      <span>Target: <strong>{f.target_period}</strong></span>
-                      <span>Vintage: <strong>{f.vintage_date}</strong></span>
-                      <span>EnsMean: <strong>{f.preview_stats?.ens_mean_min_mm}–{f.preview_stats?.ens_mean_max_mm} mm</strong></span>
-                      <span>Max PB20: <strong>{f.preview_stats?.max_pb20_pct}%</strong></span>
-                      <span>Max PA50: <strong>{f.preview_stats?.max_pa50_pct}%</strong></span>
-                      <span>Max PA100: <strong>{f.preview_stats?.max_pa100_pct}%</strong></span>
-                    </div>
                   </div>
-                ))}
-              </div>
+
+                  <div className="mat-summary-list">
+                    {(uploadResult.files || []).map((f, i) => (
+                      <div key={`${f.filename}-${i}`} className="mat-summary-item">
+                        <div className="mat-summary-item-top">
+                          <span className="mat-summary-fname">{f.filename}</span>
+                          <div className="mat-summary-badges">
+                            <span className="mat-res-tag">{f.resolution}</span>
+                            {f.grid_profile && (
+                              <span className="mat-count-pill font-mono" title={f.grid_label || f.grid_profile}>
+                                {f.resolution_deg}° {f.lat_orientation}
+                              </span>
+                            )}
+                            <span className="mat-count-pill">
+                              <Layers size={12} /> {f.stations_saved} Pos
+                            </span>
+                            <span className="mat-count-pill">
+                              <Layers size={12} /> {f.kecamatan_saved} Kecamatan
+                            </span>
+                          </div>
+                        </div>
+                        <div className="mat-summary-metrics font-mono">
+                          <span>Target: <strong>{f.target_period}</strong></span>
+                          <span>Vintage: <strong>{f.vintage_date}</strong></span>
+                          <span>EnsMean: <strong>{f.preview_stats?.ens_mean_min_mm}–{f.preview_stats?.ens_mean_max_mm} mm</strong></span>
+                          <span>Max PB20: <strong>{f.preview_stats?.max_pb20_pct}%</strong></span>
+                          <span>Max PA50: <strong>{f.preview_stats?.max_pa50_pct}%</strong></span>
+                          <span>Max PA100: <strong>{f.preview_stats?.max_pa100_pct}%</strong></span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
             {/* Footer */}
             <div className="mat-upload-footer">

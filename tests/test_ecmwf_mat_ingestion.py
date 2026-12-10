@@ -552,7 +552,10 @@ def test_frontend_mat_upload_and_official_map_modal_contracts():
     assert "Excel .xlsx (Arsip Lama)" in mat_modal_src
     assert "EcmwfForecastInputModal" in mat_modal_src
     assert 'accept=".mat"' in mat_modal_src
-    assert "Nearest Neighbor 0.4° AIITools" in mat_modal_src
+    assert "SEAS5 0.4°" in mat_modal_src
+    assert "S2S 0.25°" in mat_modal_src
+    assert "Blending/InaMME 0.05°" in mat_modal_src
+    assert "Nearest Neighbor" in mat_modal_src
     assert "IDW 0.005°" in mat_modal_src
     assert "ECMWF-COR" in mat_modal_src
     assert "InaMME" in mat_modal_src
@@ -699,3 +702,146 @@ def test_arg_stations_display_mat_prob_and_det_while_keeping_spi_none():
                 cur.execute("DELETE FROM cews_forecast_deterministic_snapshot WHERE target_year = 2098")
                 cur.execute("DELETE FROM cews_ingestion_history WHERE file_name LIKE '%2098%' AND operator = 'test_arg_mat_display'")
             conn.commit()
+
+
+# ------------------------------------------------------------------------------
+# 9. Official AIITools v1.5 Multi-Grid Profiles (62x176, 64x176, 101x281, 336x920)
+# ------------------------------------------------------------------------------
+def test_multigrid_seas5_bulanan_64x176_north_to_south():
+    # Profile B: SEAS5 Bulanan (51, 64, 176), N->S (10.0..-15.2), lon 90.0..160.0
+    rain = np.full((51, 64, 176), 120.0, dtype=np.float64)
+    rain[:, :, 0] = 0.0  # col 0 zero-padded border
+
+    # Wet monthly anomaly at RHF Tanjungpinang cell: lat=+0.8°N -> r=23, lon=104.4°E -> c=36
+    # 41 members = 520 mm, 10 members = 350 mm -> pa300=100%, pa400=80.39%, pa500=80.39%
+    rain[:41, 23, 36] = 520.0
+    rain[41:, 23, 36] = 350.0
+    # Decoy at inverted S->N row (64 - 1 - 23 = 40) = 10.0 mm
+    rain[:, 40, :] = 10.0
+
+    buf = io.BytesIO()
+    savemat(buf, {"tpOriGrid": np.round(rain * 100.0).astype(np.uint32)})
+    res = extract_mat_to_stations_and_kecamatan(
+        buf.getvalue(),
+        "tpOriMon.2026.12_ver_2026.12.01.mat",
+    )
+
+    gi = res["grid_info"]
+    assert gi["grid_profile"] == "SEAS5_BULANAN_040"
+    assert gi["resolution_deg"] == 0.4
+    assert gi["lat_orientation"] == "N->S"
+    assert gi["ensemble_members"] == 51
+    assert res["meta"]["resolution"] == "BULANAN"
+    assert res["meta"]["target_period"] == "2026-12"
+    assert len(res["stations"]) == 57
+    assert len(res["kecamatan"]) == 80
+
+    by_sid = {s["station_id"]: s for s in res["stations"]}
+    rhf = by_sid["21720201A"]
+    assert (rhf["grid_row"], rhf["grid_col"]) == (23, 36)
+    assert pytest.approx(rhf["grid_lat"], abs=1e-4) == 0.8
+    assert pytest.approx(rhf["grid_lon"], abs=1e-4) == 104.4
+    assert rhf["pa300"] == 100.0
+    assert pytest.approx(rhf["pa400"], abs=0.05) == round(41 / 51 * 100.0, 2)
+    assert pytest.approx(rhf["pa500"], abs=0.05) == round(41 / 51 * 100.0, 2)
+
+
+def test_multigrid_s2s_dasarian_101x281_south_to_north_orientation():
+    # Profile C: S2S Dasarian (100, 101, 281), S->N (-15.0..+10.0, step +0.25), lon 90.0..160.0 (step +0.25)
+    rain = np.full((100, 101, 281), 40.0, dtype=np.float64)
+
+    # RHF Tanjungpinang (0.9227°N, 104.5289°E) -> nearest 0.25° node is (+1.00°N, 104.50°E)
+    # In S->N (-15.0..+10.0): r = round((1.00 - (-15.0)) / 0.25) = 64; c = round((104.50 - 90.0) / 0.25) = 58
+    rain[:80, 64, 58] = 210.0
+    rain[80:, 64, 58] = 160.0  # EnsMean = 200.0 mm, pa150=100%, pa200=80%
+
+    # Decoy at inverted N->S row: round((10.0 - 1.00) / 0.25) = 36 (which is -6.0°S in S->N!)
+    rain[:, 36, :] = 5.0  # pb20 = 100% decoy if orientation were mistakenly N->S!
+
+    buf = io.BytesIO()
+    savemat(buf, {"tpGrid": np.round(rain * 100.0).astype(np.uint32)})
+    res = extract_mat_to_stations_and_kecamatan(
+        buf.getvalue(),
+        "tpDas.2026.12.das.2_ver_2026.12.07.mat",
+    )
+
+    gi = res["grid_info"]
+    assert gi["grid_profile"] == "S2S_DASARIAN_025"
+    assert gi["resolution_deg"] == 0.25
+    assert gi["lat_orientation"] == "S->N"
+    assert gi["ensemble_members"] == 100
+    assert len(res["stations"]) == 57
+    assert len(res["kecamatan"]) == 80
+
+    by_sid = {s["station_id"]: s for s in res["stations"]}
+    rhf = by_sid["21720201A"]
+    assert (rhf["grid_row"], rhf["grid_col"]) == (64, 58)
+    assert pytest.approx(rhf["grid_lat"], abs=1e-4) == 1.0
+    assert pytest.approx(rhf["grid_lon"], abs=1e-4) == 104.5
+    assert pytest.approx(rhf["ens_mean"], abs=1e-4) == 200.0
+    assert rhf["pa150"] == 100.0
+    assert rhf["pa200"] == 80.0
+    assert rhf["pb20"] == 0.0  # Proves S->N was NOT inverted to southern decoy row 36!
+
+
+def test_multigrid_blending_5km_336x920_south_to_north_and_coastal_sea_fallback():
+    # Profile D: Blending / InaMME 5 km (51, 336, 920), S->N (-10.9..+5.85, step 0.05), lon 95.05..141.0 (step 0.05)
+    # 1. Test unmasked BMKG-style uint32 array -> auto-applies fullpchbox 5km land mask + coastal fallback
+    rain_unmasked = np.full((51, 336, 920), 130.0, dtype=np.float32)
+    # Mark northern Natuna land (lat >= 3.0°N -> r >= 278) wetter than southern Lingga/Bintan (r < 278)
+    rain_unmasked[:, 278:, :] = 240.0
+
+    buf1 = io.BytesIO()
+    savemat(buf1, {"tpDas": np.round(rain_unmasked * 100.0).astype(np.uint32)})
+    res1 = extract_mat_to_stations_and_kecamatan(
+        buf1.getvalue(),
+        "tpDas.2026.12.das.2_ver_2026.12.07.mat",
+        model_source="InaMME",
+    )
+
+    gi1 = res1["grid_info"]
+    assert gi1["grid_profile"] == "BLENDING_5KM_005"
+    assert gi1["resolution_deg"] == 0.05
+    assert gi1["lat_orientation"] == "S->N"
+    assert gi1["sea_mask_applied"] is True
+    assert len(res1["stations"]) == 57
+    assert len(res1["kecamatan"]) == 80
+
+    # Zero NaN failures across all 57 stations (coastal stations fall back to nearest valid land <= 0.15 deg)
+    assert res1["preview_stats"]["coastal_sea_fallback_count"] > 0
+    for stn in res1["stations"]:
+        assert np.isfinite(stn["ens_mean"])
+        assert np.isfinite(stn["pa150"])
+        if stn["sea_fallback"]:
+            assert stn["sea_fallback_dist_deg"] <= 0.15
+
+    # Verify S->N orientation: Natuna (lat ~3.9°N) gets 240 mm, Bintan (lat ~0.9°N) gets 130 mm
+    by_sid1 = {s["station_id"]: s for s in res1["stations"]}
+    assert pytest.approx(by_sid1["21030701A"]["ens_mean"], abs=1e-2) == 240.0  # Stamet Ranai Natuna (coastal fallback!)
+    assert by_sid1["21030701A"]["sea_fallback"] is True
+    assert pytest.approx(by_sid1["21720201A"]["ens_mean"], abs=1e-2) == 130.0  # Stamet RHF Tanjungpinang (land)
+    assert by_sid1["21720201A"]["sea_fallback"] is False
+
+    # 2. Test explicit -999 / NaN sea sentinels in float .mat (e.g. Bulanan tpMon)
+    rain_masked = np.full((51, 336, 920), -999.0, dtype=np.float32)
+    # Put valid land patch around Kepri stations (lat -0.6..+4.8, lon 103.2..109.1)
+    # EXCEPT explicitly mask RHF's exact nearest pixel (0.90°N -> r=236, 104.55°E -> c=190) as NaN sea!
+    rain_masked[:, 206:315, 163:282] = 360.0
+    rain_masked[:, 236, 190] = np.nan
+
+    buf2 = io.BytesIO()
+    savemat(buf2, {"tpMon": rain_masked})
+    res2 = extract_mat_to_stations_and_kecamatan(
+        buf2.getvalue(),
+        "tpMon.2026.12_ver_2026.12.01.mat",
+        model_source="InaMME",
+    )
+    assert res2["grid_info"]["grid_profile"] == "BLENDING_5KM_005"
+    assert res2["meta"]["resolution"] == "BULANAN"
+    by_sid2 = {s["station_id"]: s for s in res2["stations"]}
+    rhf2 = by_sid2["21720201A"]
+    assert rhf2["sea_fallback"] is True
+    assert rhf2["sea_fallback_dist_deg"] <= 0.15
+    assert pytest.approx(rhf2["ens_mean"], abs=1e-2) == 360.0
+    assert rhf2["pa300"] == 100.0
+    assert all(np.isfinite(k["ens_mean"]) for k in res2["kecamatan"])

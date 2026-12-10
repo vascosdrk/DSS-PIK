@@ -54,26 +54,141 @@ from config.paths import PATH_STATION_METADATA
 
 logger = logging.getLogger(__name__)
 
-MAT_PARSER_VERSION = "2.0.0-mat-nn-ns"
+MAT_PARSER_VERSION = "2.1.0-mat-mgrid"
 
-STATION_EXTRACTION_METHOD = "Nearest Neighbor (0.4°, AIITools MATLAB-compatible, N→S)"
-KECAMATAN_EXTRACTION_METHOD = "IDW 0.005° (N→S)"
+STATION_EXTRACTION_METHOD = "Nearest Neighbor (AIITools v1.5 Multi-Grid)"
+KECAMATAN_EXTRACTION_METHOD = "IDW 0.005° (AIITools v1.5 Multi-Grid)"
 
-# Verified 0.40° x 0.40° native ECMWF / AIITools MATLAB physical grid (North -> South)
+# Official BMKG AIITools v1.5 `.mat` Grid Profile Registry (verified against AIITOOLS/mapping_files.zip)
+# Keyed by canonical (n_lat, n_lon) spatial shape.
+MAT_GRID_PROFILES: Dict[Tuple[int, int], Dict[str, Any]] = {
+    (62, 176): {
+        "profile_id": "SEAS5_DASARIAN_040",
+        "label": "SEAS5 Dasarian 0.4° (62×176, N→S)",
+        "nlat": 62,
+        "nlon": 176,
+        "lat_start": 10.0,
+        "lat_step": -0.4,
+        "lon_start": 90.0,
+        "lon_step": 0.4,
+        "resolution_deg": 0.4,
+        "lat_orientation": "N->S",
+        "orientation_label": "N->S (10.0..-14.4)",
+        "zero_pad_col0": True,
+        "uses_sea_mask": False,
+    },
+    (64, 176): {
+        "profile_id": "SEAS5_BULANAN_040",
+        "label": "SEAS5 Bulanan 0.4° (64×176, N→S)",
+        "nlat": 64,
+        "nlon": 176,
+        "lat_start": 10.0,
+        "lat_step": -0.4,
+        "lon_start": 90.0,
+        "lon_step": 0.4,
+        "resolution_deg": 0.4,
+        "lat_orientation": "N->S",
+        "orientation_label": "N->S (10.0..-15.2)",
+        "zero_pad_col0": True,
+        "uses_sea_mask": False,
+    },
+    (101, 281): {
+        "profile_id": "S2S_DASARIAN_025",
+        "label": "S2S Dasarian 0.25° (101×281, S→N)",
+        "nlat": 101,
+        "nlon": 281,
+        "lat_start": -15.0,
+        "lat_step": 0.25,
+        "lon_start": 90.0,
+        "lon_step": 0.25,
+        "resolution_deg": 0.25,
+        "lat_orientation": "S->N",
+        "orientation_label": "S->N (-15.0..+10.0)",
+        "zero_pad_col0": False,
+        "uses_sea_mask": False,
+    },
+    (336, 920): {
+        "profile_id": "BLENDING_5KM_005",
+        "label": "Blending / InaMME 5 km 0.05° (336×920, S→N)",
+        "nlat": 336,
+        "nlon": 920,
+        "lat_start": -10.9,
+        "lat_step": 0.05,
+        "lon_start": 95.05,
+        "lon_step": 0.05,
+        "resolution_deg": 0.05,
+        "lat_orientation": "S->N",
+        "orientation_label": "S->N (-10.9..+5.85)",
+        "zero_pad_col0": False,
+        "uses_sea_mask": True,
+    },
+}
+
+# Backwards-compatible default SEAS5 Dasarian 0.4° constants (N->S)
 GRID_NLAT = 62
 GRID_NLON = 176
 GRID_LONS = 90.0 + np.arange(GRID_NLON, dtype=np.float64) * 0.4
 GRID_LATS = 10.0 - np.arange(GRID_NLAT, dtype=np.float64) * 0.4
 
-# Generous Kepulauan Riau buffer ensuring k=12 nearest valid grid nodes around all islands
+# Generous Kepulauan Riau buffer (superset of AIITools BATAS_PROV KEPRI LON 102..110, LAT -1..5)
+# ensuring full k=12 nearest valid grid nodes around all outer islands
 KEPRI_LON_MIN = 101.0
 KEPRI_LON_MAX = 111.5
 KEPRI_LAT_MIN = -3.0
 KEPRI_LAT_MAX = 7.0
 
+# Tight coastal fallback radius (deg) for 5 km sea-masked pixels (~16.7 km; all 11 coastal Kepri stations <= 0.087 deg)
+COASTAL_FALLBACK_MAX_DEG = 0.15
+
 IDW_POWER = 2.0
 IDW_K_NEIGHBORS = 12
 KECAMATAN_MESH_STEP_DEG = 0.005
+
+
+def get_grid_profile(shape_2d: Tuple[int, int]) -> Dict[str, Any]:
+    """Resolves official AIITools v1.5 grid profile metadata by `(n_lat, n_lon)` shape."""
+    key = (int(shape_2d[0]), int(shape_2d[1]))
+    if key not in MAT_GRID_PROFILES:
+        supported = ", ".join(f"{k[0]}x{k[1]} ({v['profile_id']})" for k, v in MAT_GRID_PROFILES.items())
+        raise ValueError(
+            f"Ukuran grid spasial {key[0]}x{key[1]} belum didukung. "
+            f"Profil resmi AIITools v1.5 yang didukung: {supported}."
+        )
+    return MAT_GRID_PROFILES[key]
+
+
+def build_grid_axes(profile: Dict[str, Any]) -> Tuple[np.ndarray, np.ndarray]:
+    """Builds exact 1D `(lats, lons)` coordinate vectors matching AIITools `mapping_files/*.mat`."""
+    lats = np.round(
+        profile["lat_start"] + np.arange(profile["nlat"], dtype=np.float64) * profile["lat_step"],
+        6,
+    )
+    lons = np.round(
+        profile["lon_start"] + np.arange(profile["nlon"], dtype=np.float64) * profile["lon_step"],
+        6,
+    )
+    return lats, lons
+
+
+@lru_cache(maxsize=1)
+def load_blending_5km_land_mask() -> Optional[np.ndarray]:
+    """
+    Loads the compact 6 KB bit-packed `(336, 920)` boolean land mask derived from
+    AIITools `fullpchbox.mat` (`True` = land, `False` = sea / `-999`).
+    """
+    asset_path = (
+        Path(__file__).resolve().parent
+        / "assets"
+        / "geospatial"
+        / "aiitools_land_mask_5km.npz"
+    )
+    if not asset_path.exists():
+        logger.warning("5 km land mask asset not found at %s", asset_path)
+        return None
+    data = np.load(asset_path)
+    shape_2d = tuple(int(x) for x in data["shape"])
+    unpacked = np.unpackbits(data["packed_land_mask"])[: shape_2d[0] * shape_2d[1]]
+    return unpacked.reshape(shape_2d).astype(bool)
 
 ALLOWED_MODEL_SOURCES = ("ECMWF-COR", "ECMWF-RAW", "InaMME", "ECMWF-MAT")
 
@@ -269,16 +384,28 @@ def resolve_mat_metadata(
 
 
 # ==============================================================================
-# 2. `.mat` MATRIX READING & 100-ENSEMBLE COMPUTATION
+# 2. `.mat` MATRIX READING & MULTI-GRID ENSEMBLE COMPUTATION
 # ==============================================================================
-def _extract_3d_grid_from_dict(mat_dict: Dict[str, Any]) -> Tuple[np.ndarray, str]:
-    """Selects `tpOriGrid` first, otherwise the primary 3D numeric array of shape (N, 62, 176)."""
+def _extract_3d_grid_from_dict(mat_dict: Dict[str, Any]) -> Tuple[np.ndarray, str, Dict[str, Any]]:
+    """
+    Selects primary 3D ensemble numeric array (`tpOriGrid`/`tpGrid`/`tpDas`/`tpMon` first,
+    otherwise first matching 3D numeric array) matching any of the 4 official BMKG AIITools v1.5
+    `(n_lat, n_lon)` grid profiles: `(62, 176)`, `(64, 176)`, `(101, 281)`, `(336, 920)`.
+    Normalizes axis order to `(N_members, n_lat, n_lon)`.
+    """
+    priority_keys = ("tpOriGrid", "tpGrid", "tpDas", "tpMon")
     candidates: List[Tuple[str, np.ndarray]] = []
-    if "tpOriGrid" in mat_dict and isinstance(mat_dict["tpOriGrid"], np.ndarray):
-        candidates.append(("tpOriGrid", mat_dict["tpOriGrid"]))
+    seen: set[str] = set()
+
+    for pk in priority_keys:
+        if pk in mat_dict and isinstance(mat_dict[pk], np.ndarray):
+            v = mat_dict[pk]
+            if v.ndim == 3 and np.issubdtype(v.dtype, np.number):
+                candidates.append((pk, v))
+                seen.add(pk)
 
     for k, v in mat_dict.items():
-        if k.startswith("__") or k == "tpOriGrid":
+        if k.startswith("__") or k in seen:
             continue
         if isinstance(v, np.ndarray) and v.ndim == 3 and np.issubdtype(v.dtype, np.number):
             candidates.append((k, v))
@@ -286,33 +413,47 @@ def _extract_3d_grid_from_dict(mat_dict: Dict[str, Any]) -> Tuple[np.ndarray, st
     for var_name, arr in candidates:
         if arr.ndim != 3:
             continue
-        if arr.shape[1] == GRID_NLAT and arr.shape[2] == GRID_NLON:
-            return arr, var_name
-        if arr.shape[0] == GRID_NLAT and arr.shape[1] == GRID_NLON:
-            return np.transpose(arr, (2, 0, 1)), var_name
-        if arr.shape[0] == GRID_NLON and arr.shape[1] == GRID_NLAT:
-            return np.transpose(arr, (2, 1, 0)), var_name
+        s0, s1, s2 = arr.shape
+        # Standard AIITools layout: (N_members, n_lat, n_lon)
+        if (s1, s2) in MAT_GRID_PROFILES:
+            return arr, var_name, MAT_GRID_PROFILES[(s1, s2)]
+        # Transposed (N_members, n_lon, n_lat)
+        if (s2, s1) in MAT_GRID_PROFILES:
+            return np.transpose(arr, (0, 2, 1)), var_name, MAT_GRID_PROFILES[(s2, s1)]
+        # Transposed (n_lat, n_lon, N_members)
+        if (s0, s1) in MAT_GRID_PROFILES:
+            return np.transpose(arr, (2, 0, 1)), var_name, MAT_GRID_PROFILES[(s0, s1)]
+        # Transposed (n_lon, n_lat, N_members)
+        if (s1, s0) in MAT_GRID_PROFILES:
+            return np.transpose(arr, (2, 1, 0)), var_name, MAT_GRID_PROFILES[(s1, s0)]
 
+    supported = ", ".join(f"(N, {k[0]}, {k[1]})" for k in MAT_GRID_PROFILES)
     raise ValueError(
-        f"Variabel ensemble 3D berukuran (N, {GRID_NLAT}, {GRID_NLON}) seperti 'tpOriGrid' "
+        f"Variabel ensemble 3D berukuran resmi AIITools [{supported}] seperti 'tpOriGrid' / 'tpGrid' "
         f"tidak ditemukan di dalam berkas .mat."
     )
 
 
-def load_mat_ensemble_grid(content_bytes: bytes) -> Tuple[np.ndarray, Dict[str, Any]]:
+def load_mat_ensemble_grid(
+    content_bytes: bytes,
+    apply_default_sea_mask: Optional[bool] = None,
+) -> Tuple[np.ndarray, Dict[str, Any]]:
     """
-    Loads a MATLAB `.mat` ensemble rainfall matrix, applies integer scaling (/100.0 when int & max > 1000),
-    and returns `(rain_mm, grid_info)` with `rain_mm` of shape `(N_members, 62, 176)` in mm (float64).
+    Loads a MATLAB `.mat` ensemble rainfall matrix for any of the 4 official AIITools v1.5
+    grid profiles (`62x176`, `64x176`, `101x281`, `336x920`), applies integer scaling
+    (`/100.0` when integer dtype & max > 1000), handles `-999`/`NaN` sea masking on 5 km
+    blending grids, and returns `(rain_mm, grid_info)` of shape `(N_members, n_lat, n_lon)`.
     """
     if not content_bytes:
         raise ValueError("Berkas .mat kosong (0 byte).")
 
     raw_arr: Optional[np.ndarray] = None
     var_name = ""
+    profile: Optional[Dict[str, Any]] = None
 
     try:
         mat_data = loadmat(io.BytesIO(content_bytes))
-        raw_arr, var_name = _extract_3d_grid_from_dict(mat_data)
+        raw_arr, var_name, profile = _extract_3d_grid_from_dict(mat_data)
     except NotImplementedError:
         # MATLAB v7.3 (HDF5) fallback
         try:
@@ -330,7 +471,7 @@ def load_mat_ensemble_grid(content_bytes: bytes) -> Tuple[np.ndarray, Dict[str, 
                     obj = hf[key]
                     if hasattr(obj, "shape") and len(obj.shape) == 3:
                         h5_dict[key] = np.array(obj)
-                raw_arr, var_name = _extract_3d_grid_from_dict(h5_dict)
+                raw_arr, var_name, profile = _extract_3d_grid_from_dict(h5_dict)
         except ValueError:
             raise
         except Exception as exc:
@@ -340,74 +481,123 @@ def load_mat_ensemble_grid(content_bytes: bytes) -> Tuple[np.ndarray, Dict[str, 
     except Exception as exc:
         raise ValueError(f"Berkas .mat tidak dapat dibaca atau rusak: {exc}") from exc
 
-    if raw_arr is None or raw_arr.shape[0] < 1:
+    if raw_arr is None or profile is None or raw_arr.shape[0] < 1:
         raise ValueError("Jumlah anggota ensemble pada berkas .mat tidak valid (0 anggota).")
 
     orig_dtype = str(raw_arr.dtype)
-    max_raw = float(np.nanmax(raw_arr)) if raw_arr.size else 0.0
+    raw_f64 = raw_arr.astype(np.float64)
+
+    # Mask explicit -999 / -99900 sea/missing sentinels to NaN BEFORE scaling & clamping
+    sentinel_mask = np.isfinite(raw_f64) & (raw_f64 <= -900.0)
+    if np.any(sentinel_mask):
+        raw_f64 = np.where(sentinel_mask, np.nan, raw_f64)
+
+    finite_vals = raw_f64[np.isfinite(raw_f64)]
+    max_raw = float(np.max(finite_vals)) if finite_vals.size else 0.0
     if np.issubdtype(raw_arr.dtype, np.integer) and max_raw > 1000.0:
-        rain_mm = raw_arr.astype(np.float64) / 100.0
+        rain_mm = raw_f64 / 100.0
         scale_applied = 0.01
     else:
-        rain_mm = raw_arr.astype(np.float64)
+        rain_mm = raw_f64
         scale_applied = 1.0
 
-    # Clamp tiny floating artifacts below 0 to 0 while keeping NaN intact
+    # Also guard post-scale negative sentinels (e.g. -9.99 from scaled -999)
+    post_sentinel = np.isfinite(rain_mm) & (rain_mm <= -9.0)
+    if np.any(post_sentinel):
+        rain_mm = np.where(post_sentinel, np.nan, rain_mm)
+
+    # Clamp tiny floating artifacts in (-9.0, 0.0) to 0.0 while keeping NaN intact
     rain_mm = np.where(np.isfinite(rain_mm) & (rain_mm < 0.0), 0.0, rain_mm)
+
+    # 5 km Blending / InaMME sea-masking (`fullpchbox == -999` -> NaN)
+    has_explicit_sea_mask = bool(np.any(~np.isfinite(rain_mm)))
+    sea_mask_applied = has_explicit_sea_mask
+    if profile["uses_sea_mask"]:
+        should_apply_default = (
+            apply_default_sea_mask
+            if apply_default_sea_mask is not None
+            else (not has_explicit_sea_mask)
+        )
+        if should_apply_default:
+            land_mask_5km = load_blending_5km_land_mask()
+            if land_mask_5km is not None and land_mask_5km.shape == (profile["nlat"], profile["nlon"]):
+                rain_mm[:, ~land_mask_5km] = np.nan
+                sea_mask_applied = True
 
     return rain_mm, {
         "variable_name": var_name,
         "ensemble_members": int(rain_mm.shape[0]),
         "nlat": int(rain_mm.shape[1]),
         "nlon": int(rain_mm.shape[2]),
+        "grid_profile": profile["profile_id"],
+        "grid_label": profile["label"],
+        "resolution_deg": profile["resolution_deg"],
+        "lat_orientation": profile["lat_orientation"],
+        "orientation": profile["orientation_label"],
+        "sea_mask_applied": sea_mask_applied,
         "original_dtype": orig_dtype,
         "scale_applied": scale_applied,
-        "orientation": "N->S (10.0..-14.4)",
-        "station_extraction_method": STATION_EXTRACTION_METHOD,
-        "kecamatan_extraction_method": KECAMATAN_EXTRACTION_METHOD,
+        "station_extraction_method": f"Nearest Neighbor ({profile['resolution_deg']}° {profile['profile_id']}, {profile['lat_orientation']})",
+        "kecamatan_extraction_method": f"IDW 0.005° ({profile['lat_orientation']})",
     }
 
 
-def compute_ensemble_fields(rain_mm: np.ndarray) -> Tuple[Dict[str, np.ndarray], np.ndarray]:
+def compute_ensemble_fields(
+    rain_mm: np.ndarray,
+    grid_profile: Optional[Dict[str, Any]] = None,
+) -> Tuple[Dict[str, np.ndarray], np.ndarray]:
     """
     Computes deterministic `ens_mean` (mm) and all Dasarian & Bulanan exceedance/non-exceedance
-    probability fields (%) from `(N_members, 62, 176)` rainfall array.
-    Also returns the boolean valid-node mask excluding zero-padded border nodes (e.g. col 0 at 90.0°E).
+    probability fields (%) from `(N_members, n_lat, n_lon)` rainfall array across any of the
+    4 official AIITools v1.5 grid profiles.
+    Returns `(fields, valid_mask)` where `valid_mask` excludes NaN/sea pixels and zero-padded
+    border columns (e.g. col 0 at 90.0°E on SEAS5 0.4° grids).
     """
-    finite_mask = np.all(np.isfinite(rain_mm), axis=0)
-    nonzero_mask = np.any(rain_mm > 0.0, axis=0)
-    valid_mask = finite_mask & nonzero_mask
+    if rain_mm.ndim != 3:
+        raise ValueError(f"Array ensemble harus 3D (N, n_lat, n_lon), ditemukan shape {rain_mm.shape}.")
 
-    # Guard against degenerate all-zero synthetic test grids in Kepri buffer:
-    # if valid_mask leaves < k nodes inside Kepri buffer, fall back to masking only identically-zero columns
-    lon_grid, lat_grid = np.meshgrid(GRID_LONS, GRID_LATS)
+    profile = grid_profile or get_grid_profile((rain_mm.shape[1], rain_mm.shape[2]))
+    lats, lons = build_grid_axes(profile)
+    nlat, nlon = profile["nlat"], profile["nlon"]
+
+    finite_mask = np.all(np.isfinite(rain_mm), axis=0)
+    lon_grid, lat_grid = np.meshgrid(lons, lats)
     in_kepri = (
         (lon_grid >= KEPRI_LON_MIN) & (lon_grid <= KEPRI_LON_MAX)
         & (lat_grid >= KEPRI_LAT_MIN) & (lat_grid <= KEPRI_LAT_MAX)
     )
-    if int(np.sum(valid_mask & in_kepri)) < IDW_K_NEIGHBORS:
-        zero_cols = np.all(rain_mm == 0.0, axis=(0, 1))  # shape (176,)
-        col_mask = np.broadcast_to(~zero_cols[np.newaxis, :], (GRID_NLAT, GRID_NLON))
-        valid_mask = finite_mask & col_mask
-        if int(np.sum(valid_mask & in_kepri)) < IDW_K_NEIGHBORS:
-            valid_mask = finite_mask
 
-    fields: Dict[str, np.ndarray] = {
-        "ens_mean": np.mean(rain_mm, axis=0),
-        "pb20": (rain_mm < 20.0).mean(axis=0) * 100.0,
-        "pb50": (rain_mm < 50.0).mean(axis=0) * 100.0,
-        "pb100": (rain_mm < 100.0).mean(axis=0) * 100.0,
-        "pb150": (rain_mm < 150.0).mean(axis=0) * 100.0,
-        "pb200": (rain_mm < 200.0).mean(axis=0) * 100.0,
-        "pa50": (rain_mm >= 50.0).mean(axis=0) * 100.0,
-        "pa100": (rain_mm >= 100.0).mean(axis=0) * 100.0,
-        "pa150": (rain_mm >= 150.0).mean(axis=0) * 100.0,
-        "pa200": (rain_mm >= 200.0).mean(axis=0) * 100.0,
-        "pa250": (rain_mm >= 250.0).mean(axis=0) * 100.0,
-        "pa300": (rain_mm >= 300.0).mean(axis=0) * 100.0,
-        "pa400": (rain_mm >= 400.0).mean(axis=0) * 100.0,
-        "pa500": (rain_mm >= 500.0).mean(axis=0) * 100.0,
-    }
+    if profile["zero_pad_col0"]:
+        nonzero_mask = np.any(rain_mm > 0.0, axis=0)
+        valid_mask = finite_mask & nonzero_mask
+        # Guard against degenerate all-zero synthetic test grids in Kepri buffer:
+        if int(np.sum(valid_mask & in_kepri)) < IDW_K_NEIGHBORS:
+            zero_cols = np.all(rain_mm == 0.0, axis=(0, 1))
+            col_mask = np.broadcast_to(~zero_cols[np.newaxis, :], (nlat, nlon))
+            valid_mask = finite_mask & col_mask
+            if int(np.sum(valid_mask & in_kepri)) < IDW_K_NEIGHBORS:
+                valid_mask = finite_mask
+    else:
+        valid_mask = finite_mask
+
+    with np.errstate(invalid="ignore"):
+        ens_mean = np.where(finite_mask, np.mean(rain_mm, axis=0), np.nan)
+        fields: Dict[str, np.ndarray] = {
+            "ens_mean": ens_mean,
+            "pb20": np.where(finite_mask, (rain_mm < 20.0).mean(axis=0) * 100.0, np.nan),
+            "pb50": np.where(finite_mask, (rain_mm < 50.0).mean(axis=0) * 100.0, np.nan),
+            "pb100": np.where(finite_mask, (rain_mm < 100.0).mean(axis=0) * 100.0, np.nan),
+            "pb150": np.where(finite_mask, (rain_mm < 150.0).mean(axis=0) * 100.0, np.nan),
+            "pb200": np.where(finite_mask, (rain_mm < 200.0).mean(axis=0) * 100.0, np.nan),
+            "pa50": np.where(finite_mask, (rain_mm >= 50.0).mean(axis=0) * 100.0, np.nan),
+            "pa100": np.where(finite_mask, (rain_mm >= 100.0).mean(axis=0) * 100.0, np.nan),
+            "pa150": np.where(finite_mask, (rain_mm >= 150.0).mean(axis=0) * 100.0, np.nan),
+            "pa200": np.where(finite_mask, (rain_mm >= 200.0).mean(axis=0) * 100.0, np.nan),
+            "pa250": np.where(finite_mask, (rain_mm >= 250.0).mean(axis=0) * 100.0, np.nan),
+            "pa300": np.where(finite_mask, (rain_mm >= 300.0).mean(axis=0) * 100.0, np.nan),
+            "pa400": np.where(finite_mask, (rain_mm >= 400.0).mean(axis=0) * 100.0, np.nan),
+            "pa500": np.where(finite_mask, (rain_mm >= 500.0).mean(axis=0) * 100.0, np.nan),
+        }
     return fields, valid_mask
 
 
@@ -665,9 +855,11 @@ def extract_mat_to_stations_and_kecamatan(
         model_source=model_source,
     )
     rain_mm, grid_info = load_mat_ensemble_grid(content_bytes)
-    fields, valid_mask = compute_ensemble_fields(rain_mm)
+    profile = get_grid_profile((grid_info["nlat"], grid_info["nlon"]))
+    lats, lons = build_grid_axes(profile)
+    fields, valid_mask = compute_ensemble_fields(rain_mm, grid_profile=profile)
 
-    lon_grid, lat_grid = np.meshgrid(GRID_LONS, GRID_LATS)
+    lon_grid, lat_grid = np.meshgrid(lons, lats)
     kepri_mask = (
         valid_mask
         & (lon_grid >= KEPRI_LON_MIN) & (lon_grid <= KEPRI_LON_MAX)
@@ -677,13 +869,13 @@ def extract_mat_to_stations_and_kecamatan(
     if len(src_r) < 1:
         raise ValueError("Tidak ada titik grid valid dalam cakupan wilayah Kepulauan Riau pada berkas .mat.")
 
-    src_coords = np.column_stack([GRID_LONS[src_c], GRID_LATS[src_r]]).astype(np.float64)
+    src_coords = np.column_stack([lons[src_c], lats[src_r]]).astype(np.float64)
     # Stack all 14 fields into matrix (N_src, N_fields) for a single vectorized pass
     src_field_matrix = np.column_stack([
         fields[k][src_r, src_c] for k in ALL_FIELD_KEYS
     ]).astype(np.float64)
 
-    # --- LEVEL A: 57 MASTER STATIONS (AIITools MATLAB-Exact Nearest Neighbor, 0.4° N->S Grid) ---
+    # --- LEVEL A: 57 MASTER STATIONS (AIITools v1.5 Multi-Grid Nearest Neighbor + Coastal Sea Fallback) ---
     stations = stations_override if stations_override is not None else load_master_stations_with_coords()
     prob_thresholds_lt: Tuple[Tuple[str, float], ...] = (
         ("pb20", 20.0),
@@ -703,14 +895,47 @@ def extract_mat_to_stations_and_kecamatan(
         ("pa500", 500.0),
     )
 
+    nlat, nlon = profile["nlat"], profile["nlon"]
+    lat_start, lat_step = profile["lat_start"], profile["lat_step"]
+    lon_start, lon_step = profile["lon_start"], profile["lon_step"]
+    c_min = 1 if profile["zero_pad_col0"] else 0
+
+    valid_kepri_tree: Optional[cKDTree] = None
+    coastal_fallback_count = 0
+
     station_records: List[Dict[str, Any]] = []
     for stn in stations:
         lat = float(stn["latitude"])
         lon = float(stn["longitude"])
-        # Exact N->S nearest grid cell (guard col 0 padded-zero border at 90.0°E via clip >= 1)
-        r = int(np.clip(np.rint((10.0 - lat) / 0.4), 0, GRID_NLAT - 1))
-        c = int(np.clip(np.rint((lon - 90.0) / 0.4), 1, GRID_NLON - 1))
+        r = int(np.clip(np.rint((lat - lat_start) / lat_step), 0, nlat - 1))
+        c = int(np.clip(np.rint((lon - lon_start) / lon_step), c_min, nlon - 1))
+
+        sea_fallback = False
+        sea_fallback_dist_deg = 0.0
         members = rain_mm[:, r, c]
+
+        # Graceful nearest-valid-land fallback when a coastal station lands on a NaN/sea pixel (e.g. 5 km blending)
+        if (not bool(valid_mask[r, c])) or (not bool(np.all(np.isfinite(members)))):
+            if valid_kepri_tree is None:
+                valid_kepri_tree = cKDTree(src_coords)
+            dist_deg, nearest_idx = valid_kepri_tree.query([lon, lat], k=1)
+            fb_r = int(src_r[int(nearest_idx)])
+            fb_c = int(src_c[int(nearest_idx)])
+            sea_fallback = True
+            sea_fallback_dist_deg = round(float(dist_deg), 5)
+            coastal_fallback_count += 1
+            if sea_fallback_dist_deg > COASTAL_FALLBACK_MAX_DEG:
+                logger.warning(
+                    "Coastal sea-mask fallback for %s (%s) exceeded %.2f deg (used nearest valid land %.4f deg away at cell (%d,%d))",
+                    stn["station_id"],
+                    stn["station_name"],
+                    COASTAL_FALLBACK_MAX_DEG,
+                    sea_fallback_dist_deg,
+                    fb_r,
+                    fb_c,
+                )
+            r, c = fb_r, fb_c
+            members = rain_mm[:, r, c]
 
         rec: Dict[str, Any] = {
             "station_id": stn["station_id"],
@@ -720,8 +945,10 @@ def extract_mat_to_stations_and_kecamatan(
             "longitude": lon,
             "grid_row": r,
             "grid_col": c,
-            "grid_lat": round(float(GRID_LATS[r]), 2),
-            "grid_lon": round(float(GRID_LONS[c]), 2),
+            "grid_lat": round(float(lats[r]), 4),
+            "grid_lon": round(float(lons[c]), 4),
+            "sea_fallback": sea_fallback,
+            "sea_fallback_dist_deg": sea_fallback_dist_deg,
             "ens_mean": round(max(0.0, float(np.mean(members))), 4),
         }
         for f_name, thresh in prob_thresholds_lt:
@@ -730,9 +957,19 @@ def extract_mat_to_stations_and_kecamatan(
             rec[f_name] = round(min(100.0, max(0.0, float(np.mean(members >= thresh) * 100.0))), 2)
         station_records.append(rec)
 
+    if coastal_fallback_count > 0:
+        logger.info(
+            "ECMWF .mat [%s] applied nearest-valid-land coastal fallback for %d/%d stations",
+            profile["profile_id"],
+            coastal_fallback_count,
+            len(station_records),
+        )
+
     # --- LEVEL B: 80 KECAMATAN (0.005° ZONAL IDW) ---
     mesh = get_kecamatan_sampling_mesh()
-    mask_hash = hashlib.md5(kepri_mask.tobytes()).hexdigest()
+    mask_hash = hashlib.md5(
+        f"{profile['profile_id']}:".encode("ascii") + kepri_mask.tobytes()
+    ).hexdigest()
     kec_idxs, kec_weights = _get_cached_kecamatan_idw_weights(
         mask_hash,
         src_coords.tobytes(),
@@ -766,6 +1003,10 @@ def extract_mat_to_stations_and_kecamatan(
     # Preview summary statistics
     ens_means = [r["ens_mean"] for r in kecamatan_records] or [0.0]
     preview_stats = {
+        "grid_profile": profile["profile_id"],
+        "grid_label": profile["label"],
+        "resolution_deg": profile["resolution_deg"],
+        "lat_orientation": profile["lat_orientation"],
         "ens_mean_min_mm": round(min(ens_means), 2),
         "ens_mean_max_mm": round(max(ens_means), 2),
         "max_pb20_pct": round(max((r["pb20"] for r in kecamatan_records), default=0.0), 2),
@@ -774,11 +1015,14 @@ def extract_mat_to_stations_and_kecamatan(
         "max_pa150_pct": round(max((r["pa150"] for r in kecamatan_records), default=0.0), 2),
         "max_pa200_pct": round(max((r["pa200"] for r in kecamatan_records), default=0.0), 2),
         "max_pa300_pct": round(max((r["pa300"] for r in kecamatan_records), default=0.0), 2),
+        "max_pa400_pct": round(max((r["pa400"] for r in kecamatan_records), default=0.0), 2),
+        "max_pa500_pct": round(max((r["pa500"] for r in kecamatan_records), default=0.0), 2),
         "kecamatan_pb20_gt70": sum(1 for r in kecamatan_records if r["pb20"] > 70.0),
         "kecamatan_pa150_gt50": sum(1 for r in kecamatan_records if r["pa150"] > 50.0),
         "kecamatan_pa200_gt50": sum(1 for r in kecamatan_records if r["pa200"] > 50.0),
         "kecamatan_pa300_gt50": sum(1 for r in kecamatan_records if r["pa300"] > 50.0),
         "kepri_valid_grid_nodes": int(src_coords.shape[0]),
+        "coastal_sea_fallback_count": coastal_fallback_count,
     }
 
     return {
@@ -1052,10 +1296,13 @@ def ingest_ecmwf_mat_files(
                         json.dumps({
                             "release_group_id": release_group_id,
                             "model_source": src_model,
+                            "grid_profile": extracted["grid_info"]["grid_profile"],
+                            "resolution_deg": extracted["grid_info"]["resolution_deg"],
+                            "lat_orientation": extracted["grid_info"]["lat_orientation"],
                             "ensemble_members": extracted["grid_info"]["ensemble_members"],
                             "orientation": extracted["grid_info"]["orientation"],
-                            "station_extraction_method": STATION_EXTRACTION_METHOD,
-                            "kecamatan_extraction_method": KECAMATAN_EXTRACTION_METHOD,
+                            "station_extraction_method": extracted["grid_info"]["station_extraction_method"],
+                            "kecamatan_extraction_method": extracted["grid_info"]["kecamatan_extraction_method"],
                             "preview_stats": extracted["preview_stats"],
                         }, ensure_ascii=False),
                     ),
@@ -1067,6 +1314,10 @@ def ingest_ecmwf_mat_files(
                     "target_period": tp,
                     "vintage_date": v_date,
                     "model_source": src_model,
+                    "grid_profile": extracted["grid_info"]["grid_profile"],
+                    "grid_label": extracted["grid_info"]["grid_label"],
+                    "resolution_deg": extracted["grid_info"]["resolution_deg"],
+                    "lat_orientation": extracted["grid_info"]["lat_orientation"],
                     "ensemble_members": extracted["grid_info"]["ensemble_members"],
                     "orientation": extracted["grid_info"]["orientation"],
                     "station_extraction_method": STATION_EXTRACTION_METHOD,
