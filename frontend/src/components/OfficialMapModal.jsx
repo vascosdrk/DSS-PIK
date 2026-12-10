@@ -205,19 +205,44 @@ export default function OfficialMapModal({
     }
   }, []);
 
-  // Helper: direct browser GeoJSON download from memory (strictly compact/minified to stay < 2 MB)
-  const triggerJsonObjectDownload = useCallback((geojsonObj, filename) => {
-    const compactJson = JSON.stringify(geojsonObj);
-    const blob = new Blob([compactJson], { type: 'application/geo+json;charset=utf-8' });
+  // Helper: direct browser JSON download from memory (SIH3 v1.0.0 ~207 KB pretty JSON by default; compact mode for GIS GeoJSON)
+  const triggerJsonObjectDownload = useCallback((jsonObj, filename, { pretty = true } = {}) => {
+    const serialized = pretty ? JSON.stringify(jsonObj, null, 2) : JSON.stringify(jsonObj);
+    const blob = new Blob([serialized], {
+      type: pretty ? 'application/json;charset=utf-8' : 'application/geo+json;charset=utf-8',
+    });
     const objUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = objUrl;
-    a.download = filename || 'output_dss_pik.json';
+    a.download = filename || 'PERINGATAN_DINI_KEPRI.json';
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
   }, []);
+
+  // Subtle secondary GIS export (compact < 0.7 MB polygon-fill-only GeoJSON for QGIS/WebGIS)
+  const handleDownloadGisGeojson = useCallback(async () => {
+    if (!periodId) return;
+    const hz = activeHazardTab === 'PDCHT' ? 'PDCHT' : (activeHazardTab === 'AMAN' ? 'AMAN' : 'PDKM');
+    try {
+      const url = API_ENDPOINTS.SIH3_WEBGIS_GEOJSON(periodId, hz);
+      const res = await authFetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rawText = await res.text();
+      const blob = new Blob([rawText], { type: 'application/geo+json;charset=utf-8' });
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = `Output_GIS_${hz}_${periodId}.geojson`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+    } catch (err) {
+      alert(`Gagal mengunduh GeoJSON GIS: ${err.message}`);
+    }
+  }, [periodId, activeHazardTab]);
 
   const buildDecisionsForMode = useCallback((recData, mode = 'PDKM') => {
     const init = {};
@@ -724,14 +749,19 @@ export default function OfficialMapModal({
 
   // ACTION 3: Context-Aware Generate JSON (follows live Peringatan Dini activeHazardTab + pdchtResolution; NO dropdown!)
   const handleGenerateJson = async () => {
-    const contextHazard = activeHazardTab === 'PDCHT' ? 'PDCHT' : 'PDKM';
+    const contextHazard =
+      activeHazardTab === 'AMAN'
+        ? 'AMAN'
+        : activeHazardTab === 'PDCHT'
+          ? 'PDCHT'
+          : 'PDKM';
     const contextPdchtResolution = contextHazard === 'PDCHT' ? (pdchtResolution || 'DASARIAN') : 'DASARIAN';
 
     setGeneratingJson(true);
     setJsonError(null);
     try {
       // Only pass explicitly edited kecamatan overrides so backend evaluates the exact live context
-      // (PDKM, PDCHT Dasarian, PDCHT Bulanan, or PDCHT Dasarian+Bulanan) without stale state overwrite
+      // (PDKM, PDCHT Dasarian, PDCHT Bulanan, PDCHT Dasarian+Bulanan, or AMAN) without stale overwrite
       const { kecamatanDecisionsMap } = buildKecamatanDecisionsPayload();
       const manualOverridesOnly = {};
       manualEditedIds.forEach((kid) => {
@@ -753,21 +783,22 @@ export default function OfficialMapModal({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.detail || `Gagal menghasilkan JSON ${contextHazard} (HTTP ${res.status})`);
+        throw new Error(data.detail || `Gagal menghasilkan JSON SIH3 ${contextHazard} (HTTP ${res.status})`);
       }
       setJsonResult(data);
       setJsonPreviewOpen(true);
     } catch (err) {
       console.error('Generate JSON error:', err);
-      setJsonError(err.message || `Gagal menghasilkan JSON ${contextHazard}.`);
+      setJsonError(err.message || `Gagal menghasilkan JSON SIH3 ${contextHazard}.`);
     } finally {
       setGeneratingJson(false);
     }
   };
 
   const handleCopyJson = () => {
-    if (!jsonResult?.geojson) return;
-    navigator.clipboard.writeText(JSON.stringify(jsonResult.geojson));
+    const sih3Doc = jsonResult?.sih3_json || jsonResult?.payload;
+    if (!sih3Doc) return;
+    navigator.clipboard.writeText(JSON.stringify(sih3Doc, null, 2));
     setCopiedJson(true);
     setTimeout(() => setCopiedJson(false), 2000);
   };
@@ -1508,8 +1539,8 @@ export default function OfficialMapModal({
           </div>
         )}
 
-        {/* Separate JSON Preview & Download Dialog */}
-        {jsonPreviewOpen && jsonResult?.geojson && (
+        {/* Separate SIH3 v1.0.0 JSON Preview & Download Dialog */}
+        {jsonPreviewOpen && (jsonResult?.sih3_json || jsonResult?.payload) && (
           <div className="json-preview-overlay" onClick={() => setJsonPreviewOpen(false)}>
             <div className="json-preview-modal" onClick={(e) => e.stopPropagation()}>
               <div className="json-preview-header">
@@ -1517,11 +1548,11 @@ export default function OfficialMapModal({
                   <FileCode size={18} className="text-forest" />
                   <div>
                     <h4 className="json-preview-title">
-                      Output JSON {jsonResult.hazard_type} ({jsonResult.total_kecamatan || 80} Kecamatan)
+                      Output JSON Publikasi SIH3 v{jsonResult.schema_version || '1.0.0'} ({jsonResult.total_kecamatan || 80} Kecamatan, {jsonResult.total_regions || 7} Kab/Kota)
                     </h4>
                     <span className="json-preview-subtitle">
                       Periode: <strong>{jsonResult.period_label}</strong> ({jsonResult.period_id})
-                      {jsonResult.pdcht_resolution_mode ? ` • Resolusi: ${jsonResult.pdcht_resolution_mode}` : ''}
+                      {jsonResult.file_size_bytes ? ` • Ukuran: ${(jsonResult.file_size_bytes / 1024).toFixed(1)} KB` : ''}
                       {' • Sumber: '}
                       <strong>
                         {jsonResult.is_final
@@ -1541,22 +1572,31 @@ export default function OfficialMapModal({
               </div>
               <div className="json-code-viewport">
                 <pre className="json-code-block font-mono text-xs">
-                  {JSON.stringify(jsonResult.geojson)}
+                  {JSON.stringify(jsonResult.sih3_json || jsonResult.payload, null, 2)}
                 </pre>
               </div>
               <div className="json-preview-footer">
-                <div className="flex-align gap-2">
+                <div className="flex-align gap-2 flex-wrap">
                   <button type="button" className="btn-json-action" onClick={handleCopyJson}>
                     {copiedJson ? <Check size={13} className="text-emerald" /> : <Copy size={13} />}
                     <span>{copiedJson ? 'Disalin' : 'Salin JSON'}</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => triggerJsonObjectDownload(jsonResult.geojson, jsonResult.filename)}
+                    onClick={() => triggerJsonObjectDownload(jsonResult.sih3_json || jsonResult.payload, jsonResult.filename, { pretty: true })}
                     className="btn-json-action"
                   >
                     <Download size={13} />
-                    <span>Unduh JSON ({jsonResult.filename})</span>
+                    <span>Unduh JSON SIH3 ({jsonResult.filename})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadGisGeojson}
+                    className="btn-secondary-compact inline-flex items-center gap-1"
+                    title="Unduh file GeoJSON poligon ringkas (< 1 MB) untuk keperluan QGIS/GIS"
+                  >
+                    <Download size={12} />
+                    <span>Unduh GeoJSON (QGIS)</span>
                   </button>
                 </div>
                 <button type="button" className="btn-secondary-compact" onClick={() => setJsonPreviewOpen(false)}>

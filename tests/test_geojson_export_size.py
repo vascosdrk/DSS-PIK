@@ -26,11 +26,7 @@ from backend.forecaster_persistence_service import (
     serialize_compact_geojson,
     _round_geojson_coordinates,
 )
-from backend.main import (
-    GeneratorJsonRequest,
-    generate_json_only_endpoint,
-    get_sih3_webgis_geojson_endpoint,
-)
+from backend.main import get_sih3_webgis_geojson_endpoint
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -127,8 +123,8 @@ def test_coordinate_rounding_trims_floating_point_noise():
     assert cleaned == [[[104.52889, 0.9227], [104.52889, 0.9227]]]
 
 
-def test_sih3_webgis_and_generator_json_endpoints_return_compact_under_2mb():
-    # 1. GET /api/v1/publications/sih3/geojson
+def test_sih3_webgis_geojson_endpoint_returns_compact_under_2mb():
+    # GET /api/v1/publications/sih3/geojson (used by Leaflet map preview & QGIS GIS download)
     resp = get_sih3_webgis_geojson_endpoint(period_id="2026-12-das1", hazard_type="PDCHT")
     assert "geo+json" in str(resp.media_type).lower()
     raw_bytes = resp.body
@@ -138,29 +134,10 @@ def test_sih3_webgis_and_generator_json_endpoints_return_compact_under_2mb():
     assert parsed["type"] == "FeatureCollection"
     assert len(parsed["features"]) == 80
 
-    # 2. POST /api/v1/generator-output/generate-json
-    req = GeneratorJsonRequest(
-        period_id="2026-12-das1",
-        hazard_type="PDCHT",
-        pdcht_resolution="DASARIAN",
-        kecamatan_decisions={},
-    )
-    gen_resp = generate_json_only_endpoint(
-        payload=req,
-        current_user={"authenticated": True, "username": "forecaster"},
-    )
-    assert "application/json" in str(gen_resp.media_type).lower()
-    assert len(gen_resp.body) < 1_800_000
-    assert b"\n  " not in gen_resp.body
-    gen_data = json.loads(gen_resp.body.decode("utf-8"))
-    assert gen_data["success"] is True
-    assert gen_data["total_kecamatan"] == 80
-    assert gen_data["compact_size_bytes"] < 1_800_000
 
-
-def test_frontend_official_map_modal_downloads_compact_geojson_no_pretty_print():
+def test_frontend_official_map_modal_downloads_compact_gis_geojson_directly():
     src = OFFICIAL_MAP_MODAL.read_text(encoding="utf-8")
-    # Must NOT use JSON.stringify(..., null, 2) for GeoJSON download/copy
+    # Secondary GIS GeoJSON download streams the compact backend response directly without pretty-printing
+    assert "handleDownloadGisGeojson" in src
+    assert "application/geo+json;charset=utf-8" in src
     assert not re.search(r"JSON\.stringify\s*\(\s*geojsonObj\s*,\s*null\s*,\s*2\s*\)", src)
-    assert not re.search(r"JSON\.stringify\s*\(\s*jsonResult\.geojson\s*,\s*null\s*,\s*2\s*\)", src)
-    assert "JSON.stringify(geojsonObj)" in src

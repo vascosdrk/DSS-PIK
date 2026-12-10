@@ -4363,26 +4363,27 @@ def download_staged_jpg_endpoint(
 @app.post(
     "/api/v1/generator-output/generate-json",
     tags=["Generator Output"],
-    summary="Generate WebGIS 80-kecamatan polygon-fill-only JSON only for PDKM or PDCHT (does NOT produce JPG or save to DB)",
+    summary="Generate official SIH3 Publication JSON (schema_version 1.0.0 — 80 kecamatan & 7 regions, PERINGATAN_DINI_KEPRI_*.json)",
 )
 def generate_json_only_endpoint(
     payload: GeneratorJsonRequest,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
 ):
-    _require_authenticated_forecaster(current_user)
+    operator_name = _require_authenticated_forecaster(current_user)
     import json as _json
     from fastapi.responses import Response
-    from backend.forecaster_persistence_service import generate_webgis_json_output
+    from backend.regional_warning_service import generate_official_sih3_json_output
     try:
-        res = generate_webgis_json_output(
+        res = generate_official_sih3_json_output(
             period_id=payload.period_id,
             hazard_type=payload.hazard_type,
             period_title=payload.period_title,
             kecamatan_decisions=payload.kecamatan_decisions,
             pdcht_resolution=payload.pdcht_resolution or "DASARIAN",
+            operator_name=operator_name,
         )
         return Response(
-            content=_json.dumps(res, ensure_ascii=False, separators=(",", ":")),
+            content=_json.dumps(res, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
             media_type="application/json",
         )
     except ValueError as ve:
@@ -4390,7 +4391,7 @@ def generate_json_only_endpoint(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Gagal menghasilkan JSON WebGIS: {e}",
+            detail=f"Gagal menghasilkan JSON Publikasi SIH3: {e}",
         )
 
 

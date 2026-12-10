@@ -2400,6 +2400,8 @@ def _build_standardized_decision_payload(
             "final_decision": k_synth["final_decision"],
         })
 
+    standard_kecamatan.sort(key=lambda item: str(item.get("kecamatan_id") or ""))
+
     # 3. Assemble exact 10-field canonical top-level document
     payload = {
         "schema_version": "1.0.0",
@@ -2420,7 +2422,7 @@ def _build_standardized_decision_payload(
         "source": {
             "period_id": pid,
             "evaluation_period": rec_bundle["evaluation_period"],
-            "observation_cutoff_date": rec_bundle.get("observation_cutoff_date", valid_from),
+            "observation_cutoff_date": rec_bundle.get("observation_cutoff_date") or valid_from,
             "forecast_issue_date": rec_bundle.get("forecast_issue_date", None),
             "spi_reference_date": rec_bundle.get("spi_reference_date", None),
             "institution": INSTITUTION_NAME,
@@ -2517,6 +2519,341 @@ def build_sih3_publication_json(
         valid_until=v_until,
         generated_at_iso=now_iso,
     )
+
+
+def serialize_sih3_publication_json(payload: Dict[str, Any], max_pretty_bytes: int = 1_500_000) -> str:
+    """
+    Serializes a validated SIH3 Publication JSON (schema_version 1.0.0) using clean
+    indent=2 UTF-8 formatting matching the official SIH3 reference (~207 KB for 80 kecamatan
+    + 7 regions). Automatically falls back to compact JSON only if size ever >= 1.5 MB.
+    """
+    pretty_str = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
+    if len(pretty_str.encode("utf-8")) < max_pretty_bytes:
+        return pretty_str
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def _extract_saved_kec_levels_from_snapshot_row(row: Optional[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Extracts normalized {kecamatan_id -> {level, override_reason}} from a FINAL forecaster snapshot row."""
+    if not row:
+        return {}
+    raw_iv = row.get("forecaster_interventions_json")
+    try:
+        iv_obj = json.loads(raw_iv) if isinstance(raw_iv, str) else (raw_iv or {})
+    except Exception:
+        iv_obj = {}
+    if isinstance(iv_obj, dict) and isinstance(iv_obj.get("kecamatan_decisions"), dict):
+        src_map = iv_obj["kecamatan_decisions"]
+    elif isinstance(iv_obj, dict):
+        src_map = iv_obj
+    else:
+        src_map = {}
+
+    out: Dict[str, Dict[str, Any]] = {}
+    for k_id, val in src_map.items():
+        kid = str(k_id).strip().upper()
+        if isinstance(val, dict):
+            lvl = _normalize_warning_level(val.get("classification") or val.get("level") or "AMAN")
+            reason = str(val.get("override_reason") or "").strip() or None
+            out[kid] = {"level": lvl, "override_reason": reason}
+        elif isinstance(val, str):
+            out[kid] = {"level": _normalize_warning_level(val), "override_reason": None}
+    return out
+
+
+def generate_official_sih3_json_output(
+    period_id: str,
+    hazard_type: str = "PDCHT",
+    pdcht_resolution: str = "DASARIAN",
+    period_title: Optional[str] = None,
+    kecamatan_decisions: Optional[Dict[str, Any]] = None,
+    operator_name: Optional[str] = "Petugas Operasional",
+    snap_override: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Pure read-only official SIH3 Publication JSON (schema_version 1.0.0) generator for
+    `/api/v1/generator-output/generate-json` and `OfficialMapModal.jsx`.
+
+    - Always produces the exact 10-key SIH3 schema (`schema_version`, `system`, `institution`,
+      `publication`, `source`, `generated_at`, `period`, `province`, `kecamatan` [80], `regions` [7])
+      with NO polygon geometry/coordinates.
+    - Respects saved FINAL forecaster snapshots (`cews_forecaster_warning_snapshots` for PDKM/PDCHT/AMAN)
+      as well as any live per-kecamatan edits (`kecamatan_decisions`) and explicit `AMAN` mode.
+    - Re-aggregates the 7 `regions` cleanly from constituent kecamatan final decisions whenever
+      forecaster FINAL snapshots, manual overrides, or `AMAN` mode are active.
+    - Suggests canonical filename `PERINGATAN_DINI_KEPRI_<period_id>_<YYYYMMDD_HHMMSS>.json`.
+    """
+    pid_raw = str(period_id or "").strip()
+    if not pid_raw:
+        raise ValueError("period_id wajib diisi.")
+
+    hz = str(hazard_type or "PDCHT").strip().upper()
+    if hz not in ("PDKM", "PDCHT", "AMAN"):
+        hz = "PDCHT"
+
+    eff_pdcht_mode = normalize_pdcht_resolution_mode(pdcht_resolution) if hz == "PDCHT" else "DASARIAN"
+    op_name = str(operator_name or "Petugas Operasional").strip() or "Petugas Operasional"
+
+    rec_bundle = compute_regional_recommendations(
+        period_id=pid_raw,
+        snap_override=snap_override,
+        pdcht_resolution=eff_pdcht_mode,
+    )
+    kec_bundle = compute_kecamatan_recommendations(
+        period_id=rec_bundle["period_id"],
+        snap_override=snap_override,
+        pdcht_resolution=eff_pdcht_mode,
+    )
+    resolved_pid = rec_bundle["period_id"]
+    resolved_label = str(period_title or rec_bundle.get("evaluation_period") or resolved_pid).strip()
+    now_wib = get_current_server_time_wib()
+    timestamp_iso = now_wib.isoformat(timespec="seconds")
+    timestamp_export = now_wib.strftime("%Y%m%d_%H%M%S")
+
+    latest_pub = rec_bundle.get("latest_publication")
+    v_from = ((latest_pub["valid_from"] if latest_pub else None) or rec_bundle["default_valid_from"]).strip()
+    v_until = ((latest_pub["valid_until"] if latest_pub else None) or rec_bundle["default_valid_until"]).strip()
+
+    # Load any active FINAL forecaster snapshots for this period (PDKM, PDCHT, AMAN)
+    saved_snaps: Dict[str, Dict[str, Any]] = {}
+    try:
+        from backend.forecaster_persistence_service import ensure_forecaster_archive_table
+
+        ensure_forecaster_archive_table()
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT *
+                    FROM cews_forecaster_warning_snapshots
+                    WHERE period_id = %s
+                      AND snapshot_status = 'FINAL'
+                      AND is_active_version = 1
+                    ORDER BY version_number DESC
+                    """,
+                    (resolved_pid,),
+                )
+                for row in cur.fetchall() or []:
+                    r_hz = str(row.get("hazard_type") or "").strip().upper()
+                    if r_hz and r_hz not in saved_snaps:
+                        saved_snaps[r_hz] = row
+    except Exception as exc:
+        logger.warning("Could not read saved forecaster snapshots for SIH3 JSON (%s): %s", resolved_pid, exc)
+
+    has_manual_override = bool(isinstance(kecamatan_decisions, dict) and len(kecamatan_decisions) > 0)
+    saved_pdkm_map = _extract_saved_kec_levels_from_snapshot_row(saved_snaps.get("PDKM"))
+    saved_pdcht_map = _extract_saved_kec_levels_from_snapshot_row(saved_snaps.get("PDCHT"))
+    has_saved_aman = "AMAN" in saved_snaps
+
+    # Determine final-status provenance
+    is_final = False
+    decision_source = "ACTIVE_EVALUATION_PREVIEW"
+    if not has_manual_override:
+        if hz in saved_snaps:
+            ver = int(saved_snaps[hz]["version_number"])
+            is_final = True
+            decision_source = f"FORECASTER_FINAL_v{ver}"
+        elif has_saved_aman and not saved_pdkm_map and not saved_pdcht_map:
+            ver = int(saved_snaps["AMAN"]["version_number"])
+            is_final = True
+            decision_source = f"FORECASTER_FINAL_v{ver}"
+
+    # Build per-kecamatan dual-hazard final decisions (80 kecamatan)
+    kec_decisions_in = kecamatan_decisions if isinstance(kecamatan_decisions, dict) else {}
+    kecamatan_overrides_map: Dict[str, Dict[str, Any]] = {}
+    kec_levels_by_poly: Dict[str, Dict[str, List[str]]] = {}
+
+    for k_item in kec_bundle["kecamatan"]:
+        kid = str(k_item["kecamatan_id"]).strip().upper()
+        poly = str(k_item["parent_polygon_key"]).strip().upper()
+        rec_p = _normalize_warning_level(k_item["pdkm"]["recommended_level"])
+        rec_c = _normalize_warning_level(k_item["pdcht"]["recommended_level"])
+
+        k_fin_p = rec_p
+        k_fin_c = rec_c
+        k_ov_p: Optional[str] = None
+        k_ov_c: Optional[str] = None
+        k_op = op_name
+        k_dec_at = timestamp_iso
+        use_explicit = False
+
+        if hz == "AMAN" or (has_saved_aman and not has_manual_override and hz not in ("PDKM", "PDCHT")):
+            k_fin_p = "AMAN"
+            k_fin_c = "AMAN"
+            k_ov_p = "Penetapan status AMAN seluruh 80 kecamatan" if rec_p != "AMAN" else None
+            k_ov_c = "Penetapan status AMAN seluruh 80 kecamatan" if rec_c != "AMAN" else None
+            use_explicit = True
+        else:
+            # Apply saved FINAL snapshots per hazard if present
+            if kid in saved_pdkm_map:
+                k_fin_p = saved_pdkm_map[kid]["level"]
+                k_ov_p = saved_pdkm_map[kid]["override_reason"] if k_fin_p != rec_p else None
+                use_explicit = True
+            if kid in saved_pdcht_map and eff_pdcht_mode == "DASARIAN":
+                k_fin_c = saved_pdcht_map[kid]["level"]
+                k_ov_c = saved_pdcht_map[kid]["override_reason"] if k_fin_c != rec_c else None
+                use_explicit = True
+
+            # Apply live per-kecamatan edits from OfficialMapModal on top
+            k_dec = kec_decisions_in.get(kid) or kec_decisions_in.get(k_item["kecamatan_id"])
+            if isinstance(k_dec, dict):
+                raw_w = k_dec.get("warning_type")
+                w_up = str(raw_w).strip().upper() if raw_w else ""
+                k_lvl = _normalize_warning_level(k_dec.get("classification") or k_dec.get("level") or "AMAN")
+                k_reason = str(k_dec.get("override_reason") or "").strip() or None
+                if w_up == "PDKM" and k_lvl in ACTIVE_WARNING_LEVELS:
+                    k_fin_p = k_lvl
+                    k_ov_p = k_reason if k_fin_p != rec_p else None
+                elif w_up == "PDCHT" and k_lvl in ACTIVE_WARNING_LEVELS:
+                    k_fin_c = k_lvl
+                    k_ov_c = k_reason if k_fin_c != rec_c else None
+                elif w_up == "MULTI_HAZARD":
+                    k_fin_p = _normalize_warning_level(k_dec.get("pdkm_level") or rec_p)
+                    k_fin_c = _normalize_warning_level(k_dec.get("pdcht_level") or rec_c)
+                    k_ov_p = k_reason if k_fin_p != rec_p else None
+                    k_ov_c = k_reason if k_fin_c != rec_c else None
+                elif k_lvl == "INSUFFICIENT_DATA":
+                    if hz == "PDKM":
+                        k_fin_p = "INSUFFICIENT_DATA"
+                        k_ov_p = k_reason if k_fin_p != rec_p else None
+                    elif hz == "PDCHT":
+                        k_fin_c = "INSUFFICIENT_DATA"
+                        k_ov_c = k_reason if k_fin_c != rec_c else None
+                    else:
+                        k_fin_p = "INSUFFICIENT_DATA"
+                        k_fin_c = "INSUFFICIENT_DATA"
+                else:
+                    # Explicit AMAN override for active hazard tab
+                    if hz == "PDKM":
+                        k_fin_p = "AMAN"
+                        k_ov_p = k_reason if k_fin_p != rec_p else None
+                    elif hz == "PDCHT":
+                        k_fin_c = "AMAN"
+                        k_ov_c = k_reason if k_fin_c != rec_c else None
+                    else:
+                        k_fin_p = "AMAN"
+                        k_fin_c = "AMAN"
+                use_explicit = True
+            elif k_item.get("stations_count", 0) == 0 and (
+                rec_p != "INSUFFICIENT_DATA" or rec_c != "INSUFFICIENT_DATA"
+            ):
+                # Honor 0-Pos kecamatan's .mat grid evaluation directly (do not overwrite with parent)
+                use_explicit = True
+
+        if use_explicit:
+            kecamatan_overrides_map[kid] = {
+                "fin_p": k_fin_p,
+                "fin_c": k_fin_c,
+                "ov_reason_p": k_ov_p,
+                "ov_reason_c": k_ov_c,
+                "operator": k_op,
+                "decided_at": k_dec_at,
+            }
+
+        bucket = kec_levels_by_poly.setdefault(poly, {"PDKM": [], "PDCHT": []})
+        bucket["PDKM"].append(k_fin_p)
+        bucket["PDCHT"].append(k_fin_c)
+
+    # Re-aggregate the 7 regions cleanly whenever AMAN, saved FINAL snapshots, or manual overrides apply
+    regency_overrides_map: Optional[Dict[str, Dict[str, Any]]] = None
+    if hz == "AMAN" or has_manual_override or bool(saved_snaps):
+        regency_overrides_map = {}
+
+        _level_rank = {"WASPADA": 1, "SIAGA": 2, "AWAS": 3}
+
+        def _agg_levels(levels: List[str]) -> str:
+            active = [lv for lv in levels if lv in ACTIVE_WARNING_LEVELS]
+            if active:
+                return max(active, key=lambda x: _level_rank.get(x, 0))
+            if any(lv == "AMAN" for lv in levels):
+                return "AMAN"
+            return "INSUFFICIENT_DATA"
+
+        for r in rec_bundle["regions"]:
+            poly = r["sih3_polygon_key"]
+            rec_p = _normalize_warning_level(r["pdkm"]["recommended_level"])
+            rec_c = _normalize_warning_level(r["pdcht"]["recommended_level"])
+            bkt = kec_levels_by_poly.get(poly) or {"PDKM": [rec_p], "PDCHT": [rec_c]}
+            fin_p = "AMAN" if hz == "AMAN" else _agg_levels(bkt["PDKM"])
+            fin_c = "AMAN" if hz == "AMAN" else _agg_levels(bkt["PDCHT"])
+            regency_overrides_map[poly] = {
+                "fin_p": fin_p,
+                "fin_c": fin_c,
+                "ov_reason_p": "Agregasi keputusan forecaster tingkat kecamatan" if fin_p != rec_p else None,
+                "ov_reason_c": "Agregasi keputusan forecaster tingkat kecamatan" if fin_c != rec_c else None,
+                "operator": op_name,
+                "decided_at": timestamp_iso,
+            }
+
+    if latest_pub:
+        lp_status = latest_pub.get("status") or "Aktif"
+        publication_meta = {
+            "publication_id": latest_pub["publication_id"],
+            "revision": int(latest_pub["revision"]),
+            "status": lp_status,
+            "published_at": _to_wib_iso(latest_pub.get("published_at")) if lp_status == "PUBLISHED" else None,
+            "approved_by": latest_pub.get("approved_by") if lp_status in ("APPROVED", "PUBLISHED") else None,
+            "published_by": latest_pub.get("published_by") if lp_status == "PUBLISHED" else None,
+            "revision_reason": latest_pub.get("revision_reason"),
+        }
+    else:
+        publication_meta = {
+            "publication_id": _generate_publication_id(resolved_pid, v_from),
+            "revision": 1,
+            "status": "Aktif",
+            "published_at": None,
+            "approved_by": None,
+            "published_by": None,
+            "revision_reason": None,
+        }
+
+    sih3_payload = _build_standardized_decision_payload(
+        rec_bundle=rec_bundle,
+        kec_bundle=kec_bundle,
+        publication_meta=publication_meta,
+        valid_from=v_from,
+        valid_until=v_until,
+        generated_at_iso=timestamp_iso,
+        regency_overrides=regency_overrides_map,
+        kecamatan_overrides=kecamatan_overrides_map,
+        default_operator=op_name,
+    )
+
+    val_res = validate_sih3_json_payload(sih3_payload)
+    if not val_res["valid"]:
+        err_msg = "Validasi Quality Control JSON SIH3 v1.0.0 gagal: " + "; ".join(val_res["errors"])
+        logger.error(err_msg)
+        raise ValueError(err_msg)
+
+    serialized_str = serialize_sih3_publication_json(sih3_payload)
+    safe_pid = re.sub(r"[^A-Za-z0-9_.-]+", "_", resolved_pid).strip("_") or "PERIODE"
+    filename = f"PERINGATAN_DINI_KEPRI_{safe_pid}_{timestamp_export}.json"
+
+    return {
+        "success": True,
+        "saved": False,
+        "is_final": is_final,
+        "recalculated": not is_final,
+        "decision_source": decision_source,
+        "period_id": resolved_pid,
+        "period_label": resolved_label,
+        "observation_cutoff": sih3_payload["source"]["observation_cutoff_date"],
+        "hazard_type": hz,
+        "pdcht_resolution_mode": eff_pdcht_mode if hz == "PDCHT" else None,
+        "format": "SIH3_PUBLICATION_V1",
+        "schema_version": sih3_payload["schema_version"],
+        "filename": filename,
+        "total_kecamatan": len(sih3_payload["kecamatan"]),
+        "total_regions": len(sih3_payload["regions"]),
+        "file_size_bytes": len(serialized_str.encode("utf-8")),
+        "validation": val_res,
+        "sih3_json": sih3_payload,
+        "payload": sih3_payload,
+        "message": (
+            f"JSON Publikasi SIH3 v1.0.0 ({len(sih3_payload['kecamatan'])} kecamatan, "
+            f"{len(sih3_payload['regions'])} kab/kota) berhasil dibuat dan tervalidasi."
+        ),
+    }
 
 
 def validate_sih3_json_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -3528,7 +3865,7 @@ def build_map_modal_sih3_json(
     target_path_maps = out_maps_dir / export_filename
     target_path_sih3 = out_sih3_dir / export_filename
 
-    payload_json_str = json.dumps(standard_export_payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    payload_json_str = serialize_sih3_publication_json(standard_export_payload)
     with open(target_path_maps, "w", encoding="utf-8") as f:
         f.write(payload_json_str)
     with open(target_path_sih3, "w", encoding="utf-8") as f:
