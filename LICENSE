@@ -1,0 +1,36 @@
+PROPRIETARY SOFTWARE LICENSE & COPYRIGHT NOTICE
+
+Decision Support System Peringatan Iklim (DSS-PIK) Kepulauan Riau
+Copyright (c) 2026 BMKG Stasiun Meteorologi Kelas II Raja Haji Fisabilillah
+Tanjungpinang & Contributors. All Rights Reserved.
+
+1. PROPRIETARY OWNERSHIP
+   This software, including its source code, architecture, decision engine,
+   operational workflows, geospatial processing pipelines, user interface,
+   and accompanying documentation ("Software"), is proprietary intellectual
+   property prepared for official operational use and intellectual property
+   (Hak Cipta Program Komputer / HKI) registration in the Republic of Indonesia.
+
+   Unauthorized copying, redistribution, modification, sublicensing, commercial
+   exploitation, or public disclosure of this Software, in whole or in part,
+   via any medium without prior written permission from the copyright holders
+   is strictly prohibited.
+
+2. THIRD-PARTY OPEN-SOURCE COMPONENTS
+   This repository integrates or depends on third-party open-source software
+   packages and libraries, each of which remains the property of its respective
+   copyright holders and is governed by its own open-source license, including
+   but not limited to:
+   - SPEI (SPEI/LICENSE) — MIT License (Copyright (c) 2022 Martin Vonk)
+   - FastAPI, Uvicorn, Pydantic — MIT / BSD Licenses
+   - React, Vite, Leaflet, Tailwind CSS — MIT / BSD Licenses
+   - NumPy, SciPy, Pandas, GeoPandas, PyArrow, Matplotlib — BSD / Apache-2.0 Licenses
+   - MariaDB, Nginx — GPLv2 / BSD-2-Clause Licenses
+
+   Nothing in this notice restricts rights granted to third-party open-source
+   components under their respective licenses.
+
+3. OPERATIONAL DATA EXCLUSION
+   Operational meteorological observations, forecast datasets, database dumps,
+   and production environment credentials are excluded from this source
+   repository and remain subject to official BMKG data governance policies.

@@ -40,8 +40,7 @@ $RECYCLE.BIN/
 # Temporary outputs & scratch files
 outputs/temp/
 outputs/tmp/
-scratch/*
-!scratch/.gitkeep
+scratch/
 .vite/
 frontend/.vite/
 logs/runtime/*.log
@@ -85,3 +84,8 @@ id_ed25519*
 *.sqlite
 *.sqlite3
 *.db
+
+# Pre-HKI Hardening — Local AI agent workspace, external toolkits & personal control wrapper
+.agents/
+AIITOOLS/
+DSS-PIK-CONTROL.bat

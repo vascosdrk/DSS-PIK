@@ -71,7 +71,7 @@ node .agents/skills/hallmark/scripts/sloplint.mjs frontend/src/ --genre editoria
 ### 6. Aturan Khusus Pengembangan Frontend DSS-PIK
 Setiap pekerjaan visual pada frontend DSS-PIK wajib membaca:
 1. `.agents/skills/hallmark/SKILL.md`
-2. `design.md`
+2. `docs/design/design.md`
 3. `docs/knowledge/HALLMARK_DSSPIK.md`
 4. Dilarang mengubah logika `decision_engine.py`, `period_service.py`, skema database MariaDB, atau Parquet.
 

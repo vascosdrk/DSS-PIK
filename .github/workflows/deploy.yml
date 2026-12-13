@@ -37,7 +37,7 @@ jobs:
       - name: Install locked dependencies
         run: pip install -r requirements-lock.txt
       - name: Run unit & security tests
-        run: pytest test_phase4_decision_engine.py test_phase42_consistency.py test_phase822_docker_local_security.py test_phase84_split_proxy_security.py -v
+        run: pytest tests/legacy/test_phase4_decision_engine.py tests/legacy/test_phase42_consistency.py tests/legacy/test_phase822_docker_local_security.py tests/legacy/test_phase84_split_proxy_security.py -v
 
   build-and-push:
     name: Build & Publish Frontend + Backend Images (GHCR)

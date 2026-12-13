@@ -388,7 +388,7 @@ class DSSLauncher:
             candidate_bins = [
                 (Path(r"C:\Program Files\MariaDB 13.0\bin\mariadbd.exe"), Path(r"C:\Program Files\MariaDB 13.0\data")),
                 (Path(r"C:\Program Files\MariaDB 11.4\bin\mariadbd.exe"), Path(r"C:\Program Files\MariaDB 11.4\data")),
-                (Path(r"C:\Users\vasco\mariadb-11.4\bin\mariadbd.exe"), Path(r"C:\Users\vasco\mariadb-11.4\data")),
+                (Path.home() / "mariadb-11.4" / "bin" / "mariadbd.exe", Path.home() / "mariadb-11.4" / "data"),
             ]
             mariadb_bin, mariadb_data = None, None
             for b_path, d_path in candidate_bins:

@@ -1,7 +1,7 @@
 # IMPLEMENTASI DEPLOY OTOMATIS COOLIFY — DSS-PIK
 
 **Repository**: https://github.com/vascosdrk/DSS-PIK (`main`)  
-**Production URL**: https://dss-pik.stamet-rhf.com/  
+**Production URL**: https://<production-domain>/  
 **Acuan**: Runbook Resmi Admin Server (`DSS-PIK: Deploy otomatis setiap push ke main` — @Hilmi)  
 **Tanggal**: 2026-11-24
 
@@ -54,7 +54,7 @@
 - **Langkah Setelah Bang Hilmi Mengirimkan Payload URL & Secret**:
   1. Buka `https://github.com/vascosdrk/DSS-PIK/settings/hooks` -> **Add webhook**.
   2. Isi **Payload URL** & **Secret** dari Bang Hilmi, Content type `application/json`, **Enable SSL verification**, Event **Just the push event**, **Active** dicentang.
-  3. Setelah deploy pertama dikonfirmasi admin, lakukan push uji kecil ke `main` dan pastikan delivery `200` + `https://dss-pik.stamet-rhf.com/health` mengembalikan `"database":"connected"`.
+  3. Setelah deploy pertama dikonfirmasi admin, lakukan push uji kecil ke `main` dan pastikan delivery `200` + `https://<production-domain>/health` mengembalikan `"database":"connected"`.
 - **Konfirmasi yang Masih Dibutuhkan dari Bang Hilmi**:
   1. Konfirmasi nama volume MariaDB produksi aktual & isi tabel (`stations=57`, `cews_rainfall_daily=287,189`).
   2. Pengisian dataset operasional (`302` file, `34` Parquet, `kepri_kabkot.geojson`) ke named volume `dss_pik_data` (dengan ownership `1000:1000`).
