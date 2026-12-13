@@ -17,7 +17,7 @@
 
 ## Stage 2 — Local Docker Desktop Activation (PENDING PREREQUISITE)
 - [ ] Install **Docker Desktop for Windows** (WSL2 backend is already enabled: `Default Version: 2`).
-- [ ] Copy `.env.docker.example` -> `.env.docker` and populate local test credentials.
+- [ ] Copy `deploy/env/.env.docker.example` -> `.env.docker` and populate local test credentials.
 - [ ] Build versioned image: `docker compose --env-file .env.docker build`.
 - [ ] Start isolated stack: `docker compose --env-file .env.docker up -d`.
 - [ ] Seed `cews_db_migration_test` into the isolated Docker MariaDB volume from `backup_20261122_131441`.

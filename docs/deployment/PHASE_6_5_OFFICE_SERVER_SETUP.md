@@ -8,7 +8,7 @@
 
 ## Langkah Setup
 1. Salin seluruh repository ke direktori target (misal `C:\DSS-PIK\`).
-2. Salin `.env.production.example` menjadi `.env` dan isi credential production.
+2. Salin `deploy/env/.env.production.example` menjadi `.env` dan isi credential production.
 3. Build frontend production:
    ```cmd
    npm --prefix frontend run build

@@ -40,8 +40,8 @@
 ---
 
 ## 4. Hasil Validasi Lokal (Tahap 5)
-- `docker compose -f compose.yaml --env-file .env.example config --quiet` -> **PASS (`0` error)**
-- `docker compose -f compose.coolify.yaml --env-file .env.example config --quiet` -> **PASS (`0` error)**
+- `docker compose -f compose.yaml --env-file deploy/env/.env.example config --quiet` -> **PASS (`0` error)**
+- `docker compose -f compose.coolify.yaml --env-file deploy/env/.env.example config --quiet` -> **PASS (`0` error)**
 - `backend/Dockerfile` build test (`docker build -f backend/Dockerfile .`) -> **PASS** (tanpa `COPY database/`)
 - `frontend/Dockerfile` build test -> **PASS** (cached, tidak berubah)
 - Targeted auth tests (`test_auth_env_config.py`) -> **6/6 PASSED**

@@ -116,9 +116,9 @@ Pastikan perintah `npm run build` selesai dengan status sukses (`Exit Code: 0`).
 
 ## 6. PENYESUAIAN KONFIGURASI ENVIRONMENT
 
-1. Salin berkas `.env.example` menjadi `.env`:
+1. Salin berkas `deploy\env\.env.example` menjadi `.env`:
    ```cmd
-   copy .env.example .env
+   copy deploy\env\.env.example .env
    ```
 2. Buka `.env` dan sesuaikan parameter kredensial lokal komputer kantor:
    ```ini

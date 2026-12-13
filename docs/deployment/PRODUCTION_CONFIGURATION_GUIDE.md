@@ -16,7 +16,7 @@
 
 Never reuse development passwords. On the Ubuntu Server:
 ```bash
-cp .env.production.example .env.production
+cp deploy/env/.env.production.example .env.production
 chmod 600 .env.production
 
 # Generate 64-char session secret:

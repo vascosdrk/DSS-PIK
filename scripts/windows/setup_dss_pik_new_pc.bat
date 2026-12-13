@@ -43,9 +43,9 @@ if "%~1"=="--create-venv" (
 :: 3. Cek .env
 echo [3/6] Memeriksa berkas konfigurasi .env...
 if not exist ".env" (
-    if exist ".env.production.example" (
-        copy /y ".env.production.example" ".env" >nul
-        echo [PERHATIAN] Berkas .env baru dibuat dari .env.production.example.
+    if exist "deploy\env\.env.production.example" (
+        copy /y "deploy\env\.env.production.example" ".env" >nul
+        echo [PERHATIAN] Berkas .env baru dibuat dari deploy\env\.env.production.example.
         echo Harap sesuaikan CEWS_DB_PASSWORD dan DSS_PIK_PASSWORD_HASH di .env.
     )
 )

@@ -8,13 +8,14 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
-# Environment configs with secrets (keep .env.example tracked)
+# Environment configs with secrets (keep deploy/env/.env*.example & frontend/.env.example tracked)
 .env
 .env.docker
 .venv/
-env/
-venv/
-ENV/
+/env/
+/venv/
+/ENV/
+!deploy/env/
 
 # Microsoft Office transient lock files
 ~$*.xlsx

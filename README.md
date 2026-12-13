@@ -37,9 +37,9 @@ Client Browser
 ```text
 DSS-PIK/
 ├── compose.yaml                  # Konfigurasi Docker Compose utama (3 service: frontend, backend, mariadb)
-├── .env.example                  # Template environment standar untuk split Compose
-├── .env.production.example       # Template environment produksi Ubuntu Server
+├── compose.coolify.yaml          # Konfigurasi Docker Compose untuk Coolify auto-deployment
 ├── .gitignore / .dockerignore    # Pengecualian secret, database dump, Parquet, cache
+├── LICENSE                       # Pemberitahuan hak cipta & lisensi proprietary (pra-HKI)
 ├── frontend/
 │   ├── Dockerfile                # Multi-stage Node 22 build -> Nginx 1.27 runtime
 │   ├── nginx.conf                # Konfigurasi SPA fallback & reverse proxy (/api/, /health)
@@ -50,9 +50,9 @@ DSS-PIK/
 ├── SPEI/                         # Modul perhitungan SPI/SPEI
 ├── config/                       # Konfigurasi path, aturan CEWS, & template LAN policy
 ├── pipeline/ & scripts/          # Utilitas pemrosesan data, backup & restore
-├── deploy/                       # Template deployment & konfigurasi legacy (`deploy/legacy/`)
+├── deploy/                       # Template environment (`deploy/env/.env*.example`) & arsip legacy (`deploy/legacy/`)
 ├── docs/                         # Dokumentasi arsitektur, handover, & deployment
-├── tests/                        # Suite pengujian integrasi & regresi
+├── tests/                        # Suite pengujian unit, integrasi, regresi & legacy
 └── .github/workflows/deploy.yml  # Workflow CI/CD manual (`workflow_dispatch`)
 ```
 
@@ -71,7 +71,7 @@ DSS-PIK/
 > **PENTING KEAMANAN**: Jangan pernah menyimpan password, session secret, bcrypt hash produksi, atau SSH key ke GitHub. Buat seluruh credential unik langsung di server target!
 
 ```bash
-cp .env.production.example .env.production
+cp deploy/env/.env.production.example .env.production
 chmod 600 .env.production
 
 # Generate session secret (64 hex):

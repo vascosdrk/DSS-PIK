@@ -21,7 +21,7 @@ Pastikan komputer baru menggunakan **Windows 10 / 11 / Windows Server (64-bit)**
 Salin folder `DSS-PIK_PORTABLE_RELEASE_2026` ke komputer baru, lalu tempatkan subfolder aplikasinya di lokasi target (misal `D:\DSS-PIK\` atau `C:\DSS-PIK\`).
 
 ## Langkah 5 — Pembuatan Berkas `.env`
-Di dalam folder `DSS-PIK\`, salin `.env.production.example` menjadi `.env`, lalu sesuaikan:
+Di dalam folder `DSS-PIK\`, salin `deploy\env\.env.production.example` menjadi `.env`, lalu sesuaikan:
 - `CEWS_DB_HOST=127.0.0.1`
 - `CEWS_DB_PORT=3306`
 - `CEWS_DB_NAME=cews_db`

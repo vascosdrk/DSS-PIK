@@ -5,14 +5,15 @@
 # Secrets & local environment files
 .env
 .env.*
-!.env.example
-!.env.docker.example
+!deploy/env/.env.example
+!deploy/env/.env.docker.example
+!deploy/env/.env.production.example
 *.bak_*
 
 # Python virtual environments & caches
 .venv/
-venv/
-env/
+/venv/
+/env/
 __pycache__/
 *.py[cod]
 .pytest_cache/
