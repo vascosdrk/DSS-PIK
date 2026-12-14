@@ -5313,6 +5313,156 @@ def verification_export_endpoint(
 
 
 # ==============================================================================
+# SECTION 18: SPRINT 2 — PURE-PYTHON AUTOMATED CARTOGRAPHY & 8-BIT GEOTIFF GIS
+# ==============================================================================
+from pydantic import BaseModel as _GisBaseModel
+
+
+class GisMapGenerateRequest(_GisBaseModel):
+    map_family: str
+    output_format: str = "JPG"
+    layout: str = "KEPRI"
+    layer: str = "CH"
+    mode: str = "ANALISIS"
+    year: Optional[int] = None
+    month: Optional[int] = None
+    dasarian: Optional[int] = None
+    date: Optional[str] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    vintage_date: Optional[str] = None
+    spi_scale: str = "SPI-1"
+    force_extreme: bool = False
+
+
+def _execute_gis_map_response(
+    *,
+    map_family: str,
+    output_format: str,
+    layout: str,
+    layer: str,
+    mode: str,
+    year: Optional[int],
+    month: Optional[int],
+    dasarian: Optional[int],
+    date_str: Optional[str],
+    start_date: Optional[str],
+    end_date: Optional[str],
+    vintage_date: Optional[str],
+    spi_scale: str,
+    force_extreme: bool,
+) -> Response:
+    from backend.gis_mapping_service import generate_gis_map_artifact
+
+    try:
+        content, media_type, filename, meta = generate_gis_map_artifact(
+            map_family=map_family,
+            output_format=output_format,
+            layout=layout,
+            layer=layer,
+            mode=mode,
+            year=year,
+            month=month,
+            dasarian=dasarian,
+            date_str=date_str,
+            start_date=start_date,
+            end_date=end_date,
+            vintage_date=vintage_date,
+            spi_scale=spi_scale,
+            force_extreme=force_extreme,
+        )
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-GIS-Map-Family": str(meta.get("map_family", map_family)),
+                "X-GIS-Is-Extreme": "true" if meta.get("is_extreme") else "false",
+                "X-GIS-Stations-Used": str(meta.get("n_stations_used", "")),
+                "Access-Control-Expose-Headers": "Content-Disposition, X-GIS-Map-Family, X-GIS-Is-Extreme, X-GIS-Stations-Used",
+            },
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal menghasilkan peta GIS otomatis: {e}")
+
+
+@app.get(
+    "/api/v1/gis-maps/catalog",
+    tags=["Automated Cartography (GIS)"],
+    summary="List supported pure-Python BMKG Kepri GIS map products, layouts, and formats",
+)
+def gis_maps_catalog_endpoint():
+    from backend.gis_mapping_service import get_gis_map_catalog
+
+    return get_gis_map_catalog()
+
+
+@app.get(
+    "/api/v1/gis-maps/generate",
+    tags=["Automated Cartography (GIS)"],
+    summary="Generate 150 DPI JPG, 8-bit DEFLATE GeoTIFF, or bundled ZIP map artifact (GET)",
+)
+def gis_maps_generate_get_endpoint(
+    map_family: str = Query(..., description="HARIAN_BINTAN | KUMULATIF_BINTAN | DASARIAN_CH_SH | HTH_DASARIAN | BULANAN"),
+    output_format: str = Query("JPG", description="JPG | TIF | ZIP"),
+    layout: str = Query("KEPRI", description="KEPRI | PULAU | BINTAN"),
+    layer: str = Query("CH", description="CH | SH | HTH | HH | SPI"),
+    mode: str = Query("ANALISIS", description="ANALISIS | PREDIKSI"),
+    year: Optional[int] = Query(None, ge=1981, le=2100),
+    month: Optional[int] = Query(None, ge=1, le=12),
+    dasarian: Optional[int] = Query(None, ge=1, le=3),
+    date: Optional[str] = Query(None, description="YYYY-MM-DD (for HARIAN_BINTAN)"),
+    start_date: Optional[str] = Query(None, description="YYYY-MM-DD (for KUMULATIF_BINTAN)"),
+    end_date: Optional[str] = Query(None, description="YYYY-MM-DD (for KUMULATIF_BINTAN)"),
+    vintage_date: Optional[str] = Query(None, description="Optional ECMWF vintage date YYYY-MM-DD"),
+    spi_scale: str = Query("SPI-1", description="SPI-1 or SPI-3 (for BULANAN SPI)"),
+    force_extreme: bool = Query(False, description="Force _EKSTREM filename suffix for Bintan daily/cumulative"),
+):
+    return _execute_gis_map_response(
+        map_family=map_family,
+        output_format=output_format,
+        layout=layout,
+        layer=layer,
+        mode=mode,
+        year=year,
+        month=month,
+        dasarian=dasarian,
+        date_str=date,
+        start_date=start_date,
+        end_date=end_date,
+        vintage_date=vintage_date,
+        spi_scale=spi_scale,
+        force_extreme=force_extreme,
+    )
+
+
+@app.post(
+    "/api/v1/gis-maps/generate",
+    tags=["Automated Cartography (GIS)"],
+    summary="Generate 150 DPI JPG, 8-bit DEFLATE GeoTIFF, or bundled ZIP map artifact (POST)",
+)
+def gis_maps_generate_post_endpoint(req: GisMapGenerateRequest):
+    return _execute_gis_map_response(
+        map_family=req.map_family,
+        output_format=req.output_format,
+        layout=req.layout,
+        layer=req.layer,
+        mode=req.mode,
+        year=req.year,
+        month=req.month,
+        dasarian=req.dasarian,
+        date_str=req.date,
+        start_date=req.start_date,
+        end_date=req.end_date,
+        vintage_date=req.vintage_date,
+        spi_scale=req.spi_scale,
+        force_extreme=req.force_extreme,
+    )
+
+
+# ==============================================================================
 # PRODUCTION SPA STATIC SERVING (Served only when CEWS_SERVE_FRONTEND=true)
 # ==============================================================================
 if SERVE_FRONTEND:

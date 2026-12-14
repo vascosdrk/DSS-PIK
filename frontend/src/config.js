@@ -474,5 +474,15 @@ export const API_ENDPOINTS = {
     });
     return `${API_BASE_URL}/api/v1/verification/export?${q.toString()}`;
   },
+
+  // Sprint 2: Pure-Python Automated Cartography & 8-Bit GeoTIFF Mapping
+  GIS_MAPS_CATALOG: `${API_BASE_URL}/api/v1/gis-maps/catalog`,
+  GIS_MAPS_GENERATE: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, v);
+    });
+    return `${API_BASE_URL}/api/v1/gis-maps/generate?${q.toString()}`;
+  },
 };
 

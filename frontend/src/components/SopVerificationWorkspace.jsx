@@ -10,10 +10,12 @@ import {
   Download,
   FileSpreadsheet,
   Mail,
+  Map as MapIcon,
   MessageSquare,
   RefreshCw,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
+import GisMapGeneratorPanel from './GisMapGeneratorPanel';
 
 const MONTHS_ID = [
   { value: 1, label: 'Januari' },
@@ -66,8 +68,9 @@ function fmtNum(val, digits = 2) {
 export default function SopVerificationWorkspace({ activePeriodId }) {
   const initial = useMemo(() => parsePeriodDefaults(activePeriodId), [activePeriodId]);
 
-  // Sub-tab: 'operasional' | 'sifat-hujan' | 'verifikasi'
+  // Sub-tab: 'operasional' | 'sifat-hujan' | 'verifikasi' | 'pemetaan'
   const [subTab, setSubTab] = useState('operasional');
+  const [gisPreset, setGisPreset] = useState(null);
 
   // Shared period controls
   const [year, setYear] = useState(initial.year);
@@ -329,6 +332,16 @@ export default function SopVerificationWorkspace({ activePeriodId }) {
             <BarChart3 size={15} />
             <span>Verifikasi Prakiraan (CH &amp; SH)</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'pemetaan'}
+            className={`sop-subtab-btn ${subTab === 'pemetaan' ? 'active' : ''}`}
+            onClick={() => setSubTab('pemetaan')}
+          >
+            <MapIcon size={15} />
+            <span>Pemetaan Otomatis (GIS)</span>
+          </button>
         </div>
       </div>
 
@@ -393,7 +406,7 @@ export default function SopVerificationWorkspace({ activePeriodId }) {
                   }`}
                 >
                   {dailyData.extreme_alert ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
-                  <div>
+                  <div style={{ flex: 1 }}>
                     <strong>
                       {dailyData.extreme_alert
                         ? 'PERINGATAN HUJAN EKSTREM HARIAN (> 150 mm) — SOP H3 AKTIF'
@@ -410,6 +423,24 @@ export default function SopVerificationWorkspace({ activePeriodId }) {
                       </span>
                     </div>
                   </div>
+                  {dailyData.extreme_alert && (
+                    <button
+                      type="button"
+                      className="sop-btn-danger"
+                      onClick={() => {
+                        setGisPreset({
+                          mapFamily: 'HARIAN_BINTAN',
+                          date: dailyDate,
+                          forceExtreme: true,
+                          nonce: Date.now(),
+                        });
+                        setSubTab('pemetaan');
+                      }}
+                    >
+                      <MapIcon size={14} />
+                      <span>Buat Peta Ekstrem Sekarang</span>
+                    </button>
+                  )}
                 </div>
 
                 {dailyData.extreme_alert && dailyData.extreme_stations?.length > 0 && (
@@ -1295,6 +1326,18 @@ export default function SopVerificationWorkspace({ activePeriodId }) {
             </>
           )}
         </section>
+      )}
+      {/* ===================================================================== */}
+      {/* SUB-VIEW 4: PEMETAAN OTOMATIS (GIS) — 150 DPI JPG & 8-BIT GEOTIFF     */}
+      {/* ===================================================================== */}
+      {subTab === 'pemetaan' && (
+        <GisMapGeneratorPanel
+          defaultYear={year}
+          defaultMonth={month}
+          defaultDasarian={dasarian}
+          defaultDate={dailyDate}
+          presetTrigger={gisPreset}
+        />
       )}
     </div>
   );
