@@ -10,6 +10,7 @@ import HthTable from './components/HthTable';
 import StationDetailDrawer from './components/StationDetailDrawer';
 import DailyRainfallTable from './components/DailyRainfallTable';
 import DataCenter from './components/DataCenter';
+import SopVerificationWorkspace from './components/SopVerificationWorkspace';
 import KamusPage from './components/KamusPage';
 import LoginPage from './components/LoginPage';
 import OfficialMapModal from './components/OfficialMapModal';
@@ -1008,7 +1009,16 @@ export default function App() {
         </main>
       )}
 
-      {/* Tab 3: Kamus (Istilah, Indikator, dan Ketentuan DSS-PIK) */}
+      {/* Tab 3: Operasional SOP & Verifikasi (Sprint 1: SOP Harian/Dasarian, ASH/PSH, Verifikasi CH/SH) */}
+      {activeTab === 'sop' && (
+        <main className="main-content sop-tab-main">
+          <ErrorBoundary name="Operasional SOP & Verifikasi">
+            <SopVerificationWorkspace activePeriodId={selectedPeriodId} />
+          </ErrorBoundary>
+        </main>
+      )}
+
+      {/* Tab 4: Kamus (Istilah, Indikator, dan Ketentuan DSS-PIK) */}
       {activeTab === 'kamus' && (
         <main className="main-content kamus-tab-main">
           <ErrorBoundary name="Kamus Istilah & Regulasi">

@@ -5063,6 +5063,256 @@ def rainfall_v2_recover_void_batch(batch_id: str, request: Request, payload: Dic
 
 
 # ==============================================================================
+# 17. SOP HARIAN & DASARIAN OPERATIONAL SUITE, SIFAT HUJAN & VERIFIKASI (SPRINT 1)
+# ==============================================================================
+@app.get(
+    "/api/v1/sop/daily-summary",
+    tags=["SOP & Verification"],
+    summary="Daily Bintan 18-station rainfall recap and province-wide >150 mm extreme alert (SOP H2 & H3)",
+)
+def sop_daily_summary_endpoint(
+    date_str: Optional[str] = Query(None, alias="date", description="Target date YYYY-MM-DD (default today WIB)"),
+):
+    from backend.sop_export_service import get_daily_summary
+    try:
+        return get_daily_summary(target_date_str=date_str)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal memuat ringkasan hujan harian SOP: {e}")
+
+
+@app.get(
+    "/api/v1/sop/dasarian-completeness",
+    tags=["SOP & Verification"],
+    summary="6-region / 57-station dasarian completeness tracker & WA Grup reminder generator (SOP D1 & D2)",
+)
+def sop_dasarian_completeness_endpoint(
+    year: int = Query(..., ge=1981, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    dasarian: int = Query(..., ge=1, le=3),
+):
+    from backend.sop_export_service import get_dasarian_completeness
+    try:
+        return get_dasarian_completeness(year=year, month=month, dasarian=dasarian)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal memuat kelengkapan dasarian: {e}")
+
+
+@app.get(
+    "/api/v1/sop/export/pos-hujan-bintan",
+    tags=["SOP & Verification"],
+    summary="1-click Excel export Pos Hujan Tanjungpinang [Bulan] [Dasarian] [Tahun].xlsx (SOP D1)",
+)
+def sop_export_pos_hujan_bintan_endpoint(
+    year: int = Query(..., ge=1981, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    dasarian: Optional[int] = Query(None, ge=1, le=3),
+):
+    from backend.sop_export_service import export_pos_hujan_bintan_excel
+    try:
+        content, filename = export_pos_hujan_bintan_excel(year=year, month=month, dasarian=dasarian)
+        return Response(
+            content=content,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal mengekspor Excel Pos Hujan Bintan: {e}")
+
+
+@app.get(
+    "/api/v1/sop/export/hth-pusat",
+    tags=["SOP & Verification"],
+    summary="1-click Excel export 00. Kepulauan Riau HTH KEPRI.xlsx for BMKG Pusat (SOP D4)",
+)
+def sop_export_hth_pusat_endpoint(
+    year: int = Query(..., ge=1981, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    dasarian: int = Query(..., ge=1, le=3),
+):
+    from backend.sop_export_service import export_hth_pusat_excel
+    try:
+        content, filename, email_meta = export_hth_pusat_excel(year=year, month=month, dasarian=dasarian)
+        return Response(
+            content=content,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-HTH-Email-To": email_meta["to"],
+                "X-HTH-Email-Subject": email_meta["subject"],
+                "Access-Control-Expose-Headers": "Content-Disposition, X-HTH-Email-To, X-HTH-Email-Subject",
+            },
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal mengekspor Excel HTH Pusat: {e}")
+
+
+@app.get(
+    "/api/v1/sop/sifat-hujan",
+    tags=["SOP & Verification"],
+    summary="Analisis (ASH) & Prakiraan (PSH) Sifat Hujan for 52 manual stations (Dasarian / Bulanan)",
+)
+def sop_sifat_hujan_endpoint(
+    year: int = Query(..., ge=1981, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    dasarian: Optional[int] = Query(None, ge=1, le=3),
+    resolution: str = Query("DASARIAN", description="DASARIAN or BULANAN"),
+    source: str = Query("ANALYSIS", description="ANALYSIS, FORECAST, or BOTH"),
+    vintage_date: Optional[str] = Query(None, description="Optional ECMWF vintage YYYY-MM-DD"),
+):
+    from backend.climate_normals_service import get_sifat_hujan_table
+    try:
+        return get_sifat_hujan_table(
+            year=year,
+            month=month,
+            dasarian=dasarian,
+            resolution=resolution,
+            source=source,
+            vintage_date=vintage_date,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal menghitung Sifat Hujan: {e}")
+
+
+@app.get(
+    "/api/v1/sop/export/sifat-hujan",
+    tags=["SOP & Verification"],
+    summary="1-click Excel export for ASH / PSH Sifat Hujan (52 manual stations)",
+)
+def sop_export_sifat_hujan_endpoint(
+    year: int = Query(..., ge=1981, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    dasarian: Optional[int] = Query(None, ge=1, le=3),
+    resolution: str = Query("DASARIAN", description="DASARIAN or BULANAN"),
+    source: str = Query("ANALYSIS", description="ANALYSIS or FORECAST"),
+    vintage_date: Optional[str] = Query(None),
+):
+    from backend.climate_normals_service import export_sifat_hujan_excel
+    try:
+        content, filename = export_sifat_hujan_excel(
+            year=year,
+            month=month,
+            dasarian=dasarian,
+            resolution=resolution,
+            source=source,
+            vintage_date=vintage_date,
+        )
+        return Response(
+            content=content,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal mengekspor Excel Sifat Hujan: {e}")
+
+
+@app.get(
+    "/api/v1/verification/summary",
+    tags=["SOP & Verification"],
+    summary="Automated CH (9x9) & SH (3x3) forecast verification summary for a period and vintage",
+)
+def verification_summary_endpoint(
+    year: int = Query(..., ge=1981, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    dasarian: Optional[int] = Query(None, ge=1, le=3),
+    resolution: str = Query("DASARIAN", description="DASARIAN or BULANAN"),
+    vintage_date: Optional[str] = Query(None),
+    require_complete_obs: bool = Query(True),
+):
+    from backend.verification_service import get_verification_summary
+    try:
+        return get_verification_summary(
+            year=year,
+            month=month,
+            dasarian=dasarian,
+            resolution=resolution,
+            vintage_date=vintage_date,
+            require_complete_obs=require_complete_obs,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal menjalankan verifikasi prakiraan: {e}")
+
+
+@app.get(
+    "/api/v1/verification/annual",
+    tags=["SOP & Verification"],
+    summary="Annual CH & SH verification trend across 36 dasarians or 12 months",
+)
+def verification_annual_endpoint(
+    year: int = Query(..., ge=1981, le=2100),
+    resolution: str = Query("DASARIAN", description="DASARIAN or BULANAN"),
+    require_complete_obs: bool = Query(True),
+):
+    from backend.verification_service import get_annual_verification_summary
+    try:
+        return get_annual_verification_summary(
+            year=year,
+            resolution=resolution,
+            require_complete_obs=require_complete_obs,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal memuat rekap verifikasi tahunan: {e}")
+
+
+@app.get(
+    "/api/v1/verification/export",
+    tags=["SOP & Verification"],
+    summary="1-click SKP-ready Excel export for CH (9x9), SH (3x3), and Annual Verification Recap",
+)
+def verification_export_endpoint(
+    year: int = Query(..., ge=1981, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    dasarian: Optional[int] = Query(None, ge=1, le=3),
+    resolution: str = Query("DASARIAN", description="DASARIAN or BULANAN"),
+    metric: str = Query("BOTH", description="CH, SH, or BOTH"),
+    vintage_date: Optional[str] = Query(None),
+):
+    from backend.verification_service import export_verification_excel
+    try:
+        content, filename = export_verification_excel(
+            year=year,
+            month=month,
+            dasarian=dasarian,
+            resolution=resolution,
+            metric=metric,
+            vintage_date=vintage_date,
+        )
+        return Response(
+            content=content,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal mengekspor Excel Verifikasi: {e}")
+
+
+# ==============================================================================
 # PRODUCTION SPA STATIC SERVING (Served only when CEWS_SERVE_FRONTEND=true)
 # ==============================================================================
 if SERVE_FRONTEND:

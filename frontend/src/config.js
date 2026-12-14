@@ -426,5 +426,53 @@ export const API_ENDPOINTS = {
   RAINFALL_V2_RECORDS_VOID_SELECTED: `${API_BASE_URL}/api/v1/rainfall/v2/records/void-selected`,
   RAINFALL_V2_VOID_BATCH_RECOVER: (batchId) =>
     `${API_BASE_URL}/api/v1/rainfall/v2/void-batches/${encodeURIComponent(batchId)}/recover`,
+
+  // Sprint 1: SOP Harian/Dasarian, Sifat Hujan (ASH/PSH) & Verifikasi Prakiraan (CH/SH)
+  SOP_DAILY_SUMMARY: (dateStr) =>
+    `${API_BASE_URL}/api/v1/sop/daily-summary${dateStr ? `?date=${encodeURIComponent(dateStr)}` : ''}`,
+  SOP_DASARIAN_COMPLETENESS: (year, month, dasarian) =>
+    `${API_BASE_URL}/api/v1/sop/dasarian-completeness?year=${encodeURIComponent(year)}&month=${encodeURIComponent(month)}&dasarian=${encodeURIComponent(dasarian)}`,
+  SOP_EXPORT_POS_HUJAN_BINTAN: (year, month, dasarian) => {
+    const q = new URLSearchParams({ year, month });
+    if (dasarian) q.append('dasarian', dasarian);
+    return `${API_BASE_URL}/api/v1/sop/export/pos-hujan-bintan?${q.toString()}`;
+  },
+  SOP_EXPORT_HTH_PUSAT: (year, month, dasarian) =>
+    `${API_BASE_URL}/api/v1/sop/export/hth-pusat?year=${encodeURIComponent(year)}&month=${encodeURIComponent(month)}&dasarian=${encodeURIComponent(dasarian)}`,
+  SOP_SIFAT_HUJAN: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, v);
+    });
+    return `${API_BASE_URL}/api/v1/sop/sifat-hujan?${q.toString()}`;
+  },
+  SOP_EXPORT_SIFAT_HUJAN: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, v);
+    });
+    return `${API_BASE_URL}/api/v1/sop/export/sifat-hujan?${q.toString()}`;
+  },
+  VERIFICATION_SUMMARY: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, v);
+    });
+    return `${API_BASE_URL}/api/v1/verification/summary?${q.toString()}`;
+  },
+  VERIFICATION_ANNUAL: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, v);
+    });
+    return `${API_BASE_URL}/api/v1/verification/annual?${q.toString()}`;
+  },
+  VERIFICATION_EXPORT: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, v);
+    });
+    return `${API_BASE_URL}/api/v1/verification/export?${q.toString()}`;
+  },
 };
 
