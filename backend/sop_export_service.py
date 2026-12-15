@@ -31,6 +31,7 @@ from backend.climate_normals_service import (
 )
 from backend.config import ARG_STATION_IDS, INSTITUTION_NAME, PROVINCE_NAME, SYSTEM_NAME
 from backend.database import get_db
+from backend.station_order import get_canonical_rank, order_station_columns
 
 WIB = timezone(timedelta(hours=7))
 
@@ -57,6 +58,7 @@ BINTAN_18_STATION_IDS: List[str] = [
     "21720401A",  # Dompak
     "21010702A",  # Ria Bintan Lagoi
 ]
+BINTAN_18_STATION_IDS = order_station_columns(BINTAN_18_STATION_IDS)
 
 REGION_GROUPS: List[Tuple[str, str, Tuple[str, ...]]] = [
     ("BINTAN_TPI", "Bintan & Tanjungpinang", ("Kab. Bintan", "Kota Tanjung Pinang")),
@@ -294,8 +296,8 @@ def get_daily_summary(target_date_str: Optional[str] = None) -> Dict[str, Any]:
     bintan_rows: List[Dict[str, Any]] = []
     bintan_set = set(BINTAN_18_STATION_IDS)
 
-    # First build all 57 canonical stations for province-wide extreme check
-    for sid, st in sorted(stations_map.items(), key=lambda kv: (kv[1].get("kabupaten") or "", kv[0])):
+    # First build all 57 canonical stations in exact canonical CH order for province-wide extreme check
+    for sid, st in sorted(stations_map.items(), key=lambda kv: (get_canonical_rank(kv[0]), kv[0])):
         r = raw_by_sid.get(sid)
         mm_val = (
             normalize_daily_rainfall_for_accumulation(
@@ -404,12 +406,8 @@ def get_dasarian_completeness(year: int, month: int, dasarian: int) -> Dict[str,
             sid for sid, st in stations_map.items()
             if st.get("kabupaten") in kab_tuple
         ]
-        # Order Bintan & TPI canonically, others by manual first then station_id
-        if reg_code == "BINTAN_TPI":
-            order_idx = {sid: idx for idx, sid in enumerate(BINTAN_18_STATION_IDS)}
-            reg_sids.sort(key=lambda sid: (1 if sid in ARG_STATION_IDS else 0, order_idx.get(sid, 999), sid))
-        else:
-            reg_sids.sort(key=lambda sid: (1 if sid in ARG_STATION_IDS else 0, sid))
+        # Order stations strictly by canonical 57-station CH order (manual first, 5 ARG last)
+        reg_sids.sort(key=lambda sid: (get_canonical_rank(sid), sid))
 
         st_items: List[Dict[str, Any]] = []
         missing_stations: List[Dict[str, Any]] = []
@@ -469,6 +467,8 @@ def get_dasarian_completeness(year: int, month: int, dasarian: int) -> Dict[str,
         regions_out.append(reg_dict)
         if missing_stations:
             incomplete_regions_for_wa.append(reg_dict)
+
+    arg_stations_out.sort(key=lambda s: (get_canonical_rank(s["station_id"]), s["station_id"]))
 
     # Build ready-to-copy WA Grup reminder text
     if not incomplete_regions_for_wa:
@@ -696,11 +696,7 @@ def export_hth_pusat_excel(
     stations_map = _load_canonical_stations_map()
     ordered_stations = sorted(
         stations_map.values(),
-        key=lambda s: (
-            s.get("kabupaten") or "",
-            1 if s["station_id"] in ARG_STATION_IDS else 0,
-            s["station_id"],
-        ),
+        key=lambda s: (get_canonical_rank(s["station_id"]), s["station_id"]),
     )
 
     disp_by_sid_date: Dict[str, Dict[date, Any]] = {s["station_id"]: {} for s in ordered_stations}

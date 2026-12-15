@@ -224,12 +224,8 @@ export default function ProbabilityDataTable({
       return true;
     });
 
-    // Enforce canonical 57 station ordering matching DailyRainfallTable & SpiDataTable
-    return [...list].sort((a, b) => {
-      const kabA = (a.kabupaten || '').localeCompare(b.kabupaten || '');
-      if (kabA !== 0) return kabA;
-      return (a.station_name || '').localeCompare(b.station_name || '');
-    });
+    // Preserve canonical 57-station CH order returned by backend (Stamet RHF -> ... -> 5 ARG)
+    return list;
   }, [probRows, kabupatenFilter, searchQuery]);
 
   const resolution = meta?.resolution || resolutionMode;

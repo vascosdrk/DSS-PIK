@@ -425,7 +425,11 @@ def test_verification_and_sifat_hujan_live_exports_and_frontend_contracts():
     ash = get_sifat_hujan_table(2026, 9, 2, resolution="DASARIAN", source="ANALYSIS")
     assert ash["manual_stations_count"] == 52
     assert ash["arg_excluded_count"] == 5
-    assert len(ash["items"]) == 52
+    assert ash["total_stations"] == 57
+    assert len(ash["items"]) == 57
+    assert sum(1 for x in ash["items"] if not x["is_arg"]) == 52
+    assert sum(1 for x in ash["items"] if x["is_arg"]) == 5
+    assert all(x["is_arg"] for x in ash["items"][-5:])
 
     sh_xlsx, sh_fname = export_sifat_hujan_excel(2026, 9, 2, resolution="DASARIAN", source="ANALYSIS")
     assert sh_fname.endswith(".xlsx")

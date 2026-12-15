@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Droplets,
   Activity,
+  Compass,
 } from 'lucide-react';
 
 export default function KamusPage() {
@@ -40,9 +41,9 @@ export default function KamusPage() {
       id: 'data-center',
       group: 'UMUM',
       groupLabel: 'Istilah Umum',
-      term: 'Data Center (Pusat Data DSS-PIK)',
-      shortDesc: 'Ruang kerja terpadu untuk melihat, memperbarui, mengelola, dan mengekspor dataset operasional DSS-PIK.',
-      content: 'Data Center menghimpun empat modul utama: Data Curah Hujan (MariaDB), Data SPI (Parquet), Data Probabilitas & Deterministik ECMWF (MariaDB), serta Manajemen Data Operasional (Kelola Data, Riwayat Batch, dan Kelola Vintage). Seluruh ekspor berkas resmi dilayani melalui Pusat Unduh Data.'
+      term: 'Pusat Data (DSS-PIK)',
+      shortDesc: 'Ruang kerja terpadu untuk input, generate, pengelolaan, dan unduhan seluruh dataset operasional DSS-PIK.',
+      content: 'Pusat Data menghimpun empat modul utama: Input & Tabel Data Curah Hujan (MariaDB), Generator & Tabel Data SPI (Parquet), Input & Tabel Data Probabilitas & Deterministik ECMWF (MariaDB), serta Manajemen Data Operasional (Kelola Data, Riwayat Batch, dan Kelola Vintage). Seluruh ekspor berkas resmi dilayani dalam urutan kanonis 57 pos Kepri.'
     },
     {
       id: 'pos-pengamatan',
@@ -472,6 +473,70 @@ export default function KamusPage() {
     [filteredItems]
   );
 
+  const panduanItems = useMemo(
+    () => [
+      {
+        id: 'panduan-peringatan-dini',
+        group: 'PANDUAN',
+        groupLabel: 'Panduan DSS-PIK',
+        term: '1. Halaman Peringatan Dini (PDCHT & PDKM)',
+        shortDesc: 'Pemantauan status peringatan dini iklim, evaluasi pos/kecamatan, dan Generate Output resmi.',
+        content:
+          'Langkah penggunaan:\n' +
+          '• Pilih periode target (Dasarian) pada bilah atas dan pilih jenis bahaya PDKM (Kekeringan Meteorologis) atau PDCHT (Curah Hujan Tinggi — default Dasarian, bisa tambah Bulanan).\n' +
+          '• Tinjau peta sebaran 57 pos hujan atau Peta Final tersimpan, klik pos untuk melihat detail HTH, SPI, dan bukti probabilitas ECMWF.\n' +
+          '• Klik "Generate Output" untuk meninjau rekomendasi 80 kecamatan. Jika periode sudah pernah disimpan sebelumnya, gunakan tombol "Muat Hasil Simpanan" agar revisi tidak mengulang dari awal, lalu klik "Generate JPG", "Generate JSON (SIH3)", atau "Generate Tabel (.docx)", dan akhiri dengan "Simpan Hasil".',
+      },
+      {
+        id: 'panduan-pusat-data',
+        group: 'PANDUAN',
+        groupLabel: 'Panduan DSS-PIK',
+        term: '2. Halaman Pusat Data (Input, Generate & Unduhan Data)',
+        shortDesc: 'Seluruh aktivitas pemasukan data observasi, unggah prakiraan ECMWF, generate SPI, dan unduhan tabel.',
+        content:
+          'Langkah penggunaan:\n' +
+          '• Tab Curah Hujan: Unggah rekap harian (manual 52 pos & 5 ARG) atau input manual harian; seluruh 57 pos ditampilkan dalam urutan kanonis Kepri (Stamet RHF s.d. Anambas, lalu 5 ARG di akhir).\n' +
+          '• Tab SPI: Klik "Generate SPI" untuk memperbarui SPI Harian/Dasarian/Bulanan (termasuk mode Forecast-Augmented SPI menggunakan prakiraan ECMWF).\n' +
+          '• Tab Probabilitas & Deterministik: Unggah berkas ECMWF (.mat atau Excel) untuk resolusi Dasarian/Bulanan dan tinjau berdasarkan penerbitan (vintage).\n' +
+          '• Gunakan "Unduh Data" untuk mengekspor Excel/CSV seluruh dataset dalam urutan kanonis 57 pos, atau tab "Manajemen Data" untuk koreksi/pembatalan batch.',
+      },
+      {
+        id: 'panduan-operasional',
+        group: 'PANDUAN',
+        groupLabel: 'Panduan DSS-PIK',
+        term: '3. Halaman Operasional (Tugas Harian, Dasarian & Pemetaan GIS)',
+        shortDesc: 'Pelaksanaan tugas rutin harian/dasarian: alert >150 mm, kelengkapan 6 wilayah, Sifat Hujan, Verifikasi, dan Peta GIS.',
+        content:
+          'Langkah penggunaan:\n' +
+          '• Sub-tab Operasional Harian & Dasarian: Pantau rekap harian 18 pos Bintan & peringatan otomatis hujan ekstrem (>150 mm), cek kelengkapan 6 wilayah/57 pos, salin teks pengingat WA Grup, dan unduh 1-klik Excel Pos Hujan Bintan (D1) serta Excel HTH Pusat 00. Kepulauan Riau HTH KEPRI.xlsx (D4).\n' +
+          '• Sub-tab Sifat Hujan (ASH / PSH): Lihat analisis observasi maupun prakiraan Sifat Hujan (52 pos manual + 5 ARG penanda di akhir) dan unduh Excel.\n' +
+          '• Sub-tab Verifikasi Prakiraan (CH & SH): Evaluasi matriks kontingensi CH 9×9, SH 3×3, dan rekap tahunan SKP beserta unduhan Excel.\n' +
+          '• Sub-tab Pemetaan Otomatis (GIS): Render pratinjau 150 DPI JPG, 8-bit DEFLATE GeoTIFF (EPSG:4326), atau paket lengkap ZIP (Kepri, Per Pulau, Pulau Bintan, HTH, Harian/Kumulatif Bintan) tanpa ArcPy/MXD.',
+      },
+      {
+        id: 'panduan-kamus',
+        group: 'PANDUAN',
+        groupLabel: 'Panduan DSS-PIK',
+        term: '4. Halaman Kamus (Istilah Umum & Panduan Sistem)',
+        shortDesc: 'Rujukan definisi istilah iklim/operasional serta petunjuk ringkas penggunaan keempat halaman DSS-PIK.',
+        content:
+          'Gunakan kotak pencarian untuk menemukan arti singkatan (CH, HTH, SPI, PDKM, PDCHT, ASH/PSH, Vintage, Soft-Void) serta aturan ambang batas resmi BMKG. Gunakan filter kategori di atas untuk beralih antara Panduan DSS-PIK, Istilah Umum, dan Istilah Operasional.',
+      },
+    ].filter((item) => {
+      if (activeGroupFilter !== 'ALL' && activeGroupFilter !== 'PANDUAN') return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        return (
+          item.term.toLowerCase().includes(q) ||
+          item.shortDesc.toLowerCase().includes(q) ||
+          item.content.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    }),
+    [activeGroupFilter, searchQuery]
+  );
+
   return (
     <div className="kamus-page-wrapper">
       {/* 1. Header Banner */}
@@ -536,21 +601,29 @@ export default function KamusPage() {
             <Activity size={14} />
             <span>Istilah Operasional</span>
           </button>
+          <button
+            type="button"
+            className={`kamus-cat-pill ${activeGroupFilter === 'PANDUAN' ? 'active' : ''}`}
+            onClick={() => setActiveGroupFilter('PANDUAN')}
+          >
+            <Compass size={14} />
+            <span>Cara Menjalankan DSS-PIK</span>
+          </button>
         </div>
       </div>
 
-      {/* 3. Glossary Items Displayed in Two Sections */}
+      {/* 3. Glossary Items Displayed in Sections */}
       <div className="kamus-items-container">
         <div className="kamus-results-meta">
           <span>
-            Menampilkan <strong>{filteredItems.length}</strong> istilah terdaftar
+            Menampilkan <strong>{filteredItems.length + panduanItems.length}</strong> entri terdaftar
           </span>
           {searchQuery && (
             <span className="search-filter-tag">Pencarian: &quot;{searchQuery}&quot;</span>
           )}
         </div>
 
-        {filteredItems.length === 0 ? (
+        {filteredItems.length + panduanItems.length === 0 ? (
           <div className="kamus-empty-state">
             <HelpCircle size={32} className="text-muted" />
             <p className="empty-title">Tidak ada istilah yang cocok</p>
@@ -558,6 +631,56 @@ export default function KamusPage() {
           </div>
         ) : (
           <div className="kamus-two-groups-wrapper">
+            {/* GROUP 0: PANDUAN CARA MENJALANKAN DSS-PIK */}
+            {(activeGroupFilter === 'ALL' || activeGroupFilter === 'PANDUAN') && panduanItems.length > 0 && (
+              <section className="kamus-section-group" aria-labelledby="section-panduan-dsspik">
+                <div className="kamus-group-header">
+                  <div className="kamus-group-header-left">
+                    <Compass size={18} className="text-blue" />
+                    <h3 id="section-panduan-dsspik" className="kamus-group-title">
+                      Cara Menjalankan DSS-PIK (4 Halaman Utama)
+                    </h3>
+                  </div>
+                  <span className="badge-count-pill">{panduanItems.length} Halaman</span>
+                </div>
+
+                <div className="kamus-accordion-list">
+                  {panduanItems.map((item) => {
+                    const isExpanded = expandedItems[item.id] !== false;
+                    return (
+                      <div key={item.id} className="kamus-card-item">
+                        <div
+                          className="kamus-card-header"
+                          onClick={() => toggleExpand(item.id)}
+                          role="button"
+                          tabIndex={0}
+                        >
+                          <div className="kamus-card-title-group">
+                            <span className="kamus-group-badge badge-umum">Panduan</span>
+                            <h4 className="kamus-term-title">{item.term}</h4>
+                          </div>
+
+                          <div className="flex-align gap-2">
+                            <span className="kamus-short-desc text-muted">{item.shortDesc}</span>
+                            <button type="button" className="btn-toggle-kamus">
+                              {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                            </button>
+                          </div>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="kamus-card-body">
+                            <p className="kamus-full-content" style={{ whiteSpace: 'pre-line' }}>
+                              {item.content}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
             {/* GROUP 1: ISTILAH UMUM */}
             {(activeGroupFilter === 'ALL' || activeGroupFilter === 'UMUM') && umumItems.length > 0 && (
               <section className="kamus-section-group" aria-labelledby="section-istilah-umum">

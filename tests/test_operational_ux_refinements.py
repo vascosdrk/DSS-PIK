@@ -384,7 +384,7 @@ def test_collapsible_navigation_sidebar_and_leaflet_resize_observer_contract():
     sidebar_src = sidebar_path.read_text(encoding="utf-8")
     assert "export const NAV_ITEMS" in sidebar_src
     assert "'dashboard'" in sidebar_src and "Peringatan Dini" in sidebar_src
-    assert "'data'" in sidebar_src and "Data Center" in sidebar_src
+    assert "'data'" in sidebar_src and "Pusat Data" in sidebar_src
     assert "'kamus'" in sidebar_src and "Kamus" in sidebar_src
     # Pure icon-only vertical rail: NO visible text labels or footer text inside sidebar
     assert "sidebar-icon-rail" in sidebar_src

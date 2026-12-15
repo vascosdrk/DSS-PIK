@@ -370,6 +370,56 @@ def get_verification_summary(
     ch_res = compute_ch_verification_from_pairs(pairs, resolution=res)
     sh_res = compute_sh_verification_from_pairs(pairs)
 
+    # Append 5 ARG display rows at the end in canonical order (strictly excluded from scoring/matrices/KPIs)
+    from backend.climate_normals_service import get_all_canonical_stations
+    from backend.config import ARG_STATION_IDS as _ARG_IDS
+
+    arg_stations = [
+        s for s in get_all_canonical_stations()
+        if s.get("is_arg", False) or s.get("station_id") in _ARG_IDS
+    ]
+    for st in arg_stations:
+        ch_res["rows"].append(
+            {
+                "station_id": st["station_id"],
+                "station_name": st["station_name"],
+                "kabupaten": st["kabupaten"],
+                "is_arg": True,
+                "excluded_from_score": True,
+                "forecast_mm": None,
+                "forecast_class": None,
+                "forecast_label": None,
+                "obs_mm": None,
+                "obs_class": None,
+                "obs_label": None,
+                "pair_code": "-",
+                "dev": None,
+                "signed_dev": None,
+                "verdict": "ARG (Dikecualikan dari Skor)",
+            }
+        )
+        sh_res["rows"].append(
+            {
+                "station_id": st["station_id"],
+                "station_name": st["station_name"],
+                "kabupaten": st["kabupaten"],
+                "is_arg": True,
+                "excluded_from_score": True,
+                "normal_mm": None,
+                "forecast_mm": None,
+                "forecast_sh_pct": None,
+                "forecast_sh_category": None,
+                "forecast_sh_code": None,
+                "obs_mm": None,
+                "obs_sh_pct": None,
+                "obs_sh_category": None,
+                "obs_sh_code": None,
+                "pair_code": "-",
+                "dev": None,
+                "verdict": "ARG (Dikecualikan dari Skor)",
+            }
+        )
+
     return {
         "system": SYSTEM_NAME,
         "institution": INSTITUTION_NAME,
@@ -714,7 +764,8 @@ def export_verification_excel(
                     c.alignment = Alignment(horizontal="center")
                 elif ci in (5, 8):
                     c.alignment = Alignment(horizontal="right")
-                    c.number_format = "0.00"
+                    if isinstance(val, (int, float)):
+                        c.number_format = "0.00"
 
         for ci, w in enumerate([16, 13, 28, 20, 14, 11, 13, 14, 11, 13, 11, 10, 16], 1):
             ws.column_dimensions[get_column_letter(ci)].width = w
@@ -812,7 +863,8 @@ def export_verification_excel(
                     c.alignment = Alignment(horizontal="center")
                 elif ci in (5, 6, 7, 9, 10):
                     c.alignment = Alignment(horizontal="right")
-                    c.number_format = "0.00"
+                    if isinstance(val, (int, float)):
+                        c.number_format = "0.00"
 
         for ci, w in enumerate([16, 13, 28, 20, 12, 12, 12, 10, 12, 12, 10, 11, 15], 1):
             ws.column_dimensions[get_column_letter(ci)].width = w

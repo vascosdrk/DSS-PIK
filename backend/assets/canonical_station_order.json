@@ -1,0 +1,522 @@
+{
+  "schema_version": "1.0.0",
+  "source": "Timeseries_Kepri.xls HARIAN canonical 57-station order",
+  "total_stations": 57,
+  "manual_count": 52,
+  "arg_count": 5,
+  "stations": [
+    {
+      "rank": 0,
+      "col_idx": 4,
+      "station_id": "21720201A",
+      "canonical_name": "Stamet Raja Haji Fisabilillah",
+      "harian_name": "Stamet RHF Tanjungpinang",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 1,
+      "col_idx": 5,
+      "station_id": "21010701A",
+      "canonical_name": "Bintan Utara",
+      "harian_name": "Bintan Utara (ex-lancang kuning)",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 2,
+      "col_idx": 6,
+      "station_id": "21011001A",
+      "canonical_name": "Ekang Anculai",
+      "harian_name": "Teluk Sebong (Ekang Anculai)",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 3,
+      "col_idx": 7,
+      "station_id": "21011002A",
+      "canonical_name": "Poyotomo",
+      "harian_name": "Sri Bintan (Poyotomo)",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 4,
+      "col_idx": 8,
+      "station_id": "21010801A",
+      "canonical_name": "Bintan Buyu",
+      "harian_name": "Bintan Buyu",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 5,
+      "col_idx": 9,
+      "station_id": "21010601A",
+      "canonical_name": "Batu 18 Kijang",
+      "harian_name": "Kijang (Batu 18 Kijang)",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 6,
+      "col_idx": 10,
+      "station_id": "21010602A",
+      "canonical_name": "Sungai Enam",
+      "harian_name": "Sungai Enam",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 7,
+      "col_idx": 11,
+      "station_id": "21011201A",
+      "canonical_name": "Toapaya Asri",
+      "harian_name": "Toapaya Asri",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 8,
+      "col_idx": 12,
+      "station_id": "21010401A",
+      "canonical_name": "Kawal",
+      "harian_name": "Kawal",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 9,
+      "col_idx": 13,
+      "station_id": "21010402A",
+      "canonical_name": "Malang Rapat",
+      "harian_name": "Malang Rapat",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 10,
+      "col_idx": 14,
+      "station_id": "21011003A",
+      "canonical_name": "Berakit",
+      "harian_name": "Berakit",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 11,
+      "col_idx": 15,
+      "station_id": "21011501A",
+      "canonical_name": "Teluk Sasa",
+      "harian_name": "Teluk Sasa",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 12,
+      "col_idx": 16,
+      "station_id": "21011004A",
+      "canonical_name": "Sebung Pereh",
+      "harian_name": "Sebung Pereh",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 13,
+      "col_idx": 17,
+      "station_id": "21720301A",
+      "canonical_name": "Senggarang",
+      "harian_name": "Senggarang",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 14,
+      "col_idx": 18,
+      "station_id": "21720302A",
+      "canonical_name": "Bukit Bestari",
+      "harian_name": "Tanjungpinang Kota",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 15,
+      "col_idx": 19,
+      "station_id": "21010403A",
+      "canonical_name": "Galang Batang",
+      "harian_name": "Galang Batang",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 16,
+      "col_idx": 20,
+      "station_id": "21720401A",
+      "canonical_name": "Dompak",
+      "harian_name": "Dompak",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 17,
+      "col_idx": 21,
+      "station_id": "21010702A",
+      "canonical_name": "Ria Bintan Lagoi",
+      "harian_name": "Ria Bintan Lagoi",
+      "region": "PULAU BINTAN",
+      "is_arg": false
+    },
+    {
+      "rank": 18,
+      "col_idx": 22,
+      "station_id": "21020302A",
+      "canonical_name": "Stamet Raja Haji Abdullah",
+      "harian_name": "Stamet Raja Haji Abdullah TBK",
+      "region": "PULAU KARIMUN",
+      "is_arg": false
+    },
+    {
+      "rank": 19,
+      "col_idx": 23,
+      "station_id": "21020301A",
+      "canonical_name": "Kantor Lurah Kapling Tebing",
+      "harian_name": "Klinik Hewan/Kapling Tebing",
+      "region": "PULAU KARIMUN",
+      "is_arg": false
+    },
+    {
+      "rank": 20,
+      "col_idx": 24,
+      "station_id": "21020401A",
+      "canonical_name": "BPP Sememal",
+      "harian_name": "BPP Sememal/Pasir Panjang",
+      "region": "PULAU KARIMUN",
+      "is_arg": false
+    },
+    {
+      "rank": 21,
+      "col_idx": 25,
+      "station_id": "21020201A",
+      "canonical_name": "UPTD BBI Tanjung Batu",
+      "harian_name": "UPTD BBI Tanjung Batu",
+      "region": "PULAU KARIMUN",
+      "is_arg": false
+    },
+    {
+      "rank": 22,
+      "col_idx": 26,
+      "station_id": "21020701A",
+      "canonical_name": "Kantor Camat Kundur Utara",
+      "harian_name": "Kundur Utara/Urung",
+      "region": "PULAU KARIMUN",
+      "is_arg": false
+    },
+    {
+      "rank": 23,
+      "col_idx": 27,
+      "station_id": "21020601A",
+      "canonical_name": "Kantor BPP Kecamatan Buru",
+      "harian_name": "Kantor BPP Kecamatan Buru",
+      "region": "PULAU KARIMUN",
+      "is_arg": false
+    },
+    {
+      "rank": 24,
+      "col_idx": 28,
+      "station_id": "21020101A",
+      "canonical_name": "Kantor Camat Moro",
+      "harian_name": "Kantor Camat Moro",
+      "region": "PULAU KARIMUN",
+      "is_arg": false
+    },
+    {
+      "rank": 25,
+      "col_idx": 29,
+      "station_id": "21040101A",
+      "canonical_name": "Stamet Dabo Singkep",
+      "harian_name": "Stamet Dabo Singkep",
+      "region": "PULAU LINGGA-SINGKEP",
+      "is_arg": false
+    },
+    {
+      "rank": 26,
+      "col_idx": 30,
+      "station_id": "21040203A",
+      "canonical_name": "Dinas Pertanian Kab. Lingga",
+      "harian_name": "Dinas Pertanian Lingga/Daik Lingga",
+      "region": "PULAU LINGGA-SINGKEP",
+      "is_arg": false
+    },
+    {
+      "rank": 27,
+      "col_idx": 31,
+      "station_id": "21040201A",
+      "canonical_name": "Bukit Langkap",
+      "harian_name": "Bukit Langkap",
+      "region": "PULAU LINGGA-SINGKEP",
+      "is_arg": false
+    },
+    {
+      "rank": 28,
+      "col_idx": 32,
+      "station_id": "21040202A",
+      "canonical_name": "Resun",
+      "harian_name": "Resun",
+      "region": "PULAU LINGGA-SINGKEP",
+      "is_arg": false
+    },
+    {
+      "rank": 29,
+      "col_idx": 33,
+      "station_id": "21040501A",
+      "canonical_name": "Duara",
+      "harian_name": "Duara",
+      "region": "PULAU LINGGA-SINGKEP",
+      "is_arg": false
+    },
+    {
+      "rank": 30,
+      "col_idx": 34,
+      "station_id": "21040402A",
+      "canonical_name": "Bukit Belah Raya",
+      "harian_name": "Bukit Belah Raya",
+      "region": "PULAU LINGGA-SINGKEP",
+      "is_arg": false
+    },
+    {
+      "rank": 31,
+      "col_idx": 35,
+      "station_id": "21040401A",
+      "canonical_name": "Sungai Buluh",
+      "harian_name": "Sungai Buluh",
+      "region": "PULAU LINGGA-SINGKEP",
+      "is_arg": false
+    },
+    {
+      "rank": 32,
+      "col_idx": 36,
+      "station_id": "21030701A",
+      "canonical_name": "Stamet Ranai Natuna",
+      "harian_name": "Stamet Ranai Natuna",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 33,
+      "col_idx": 37,
+      "station_id": "21031801A",
+      "canonical_name": "Padang Meliso",
+      "harian_name": "Cemaga/Padang Meliso",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 34,
+      "col_idx": 38,
+      "station_id": "21031501A",
+      "canonical_name": "Tanjung",
+      "harian_name": "Bunguran Timur Laut/Tanjung",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 35,
+      "col_idx": 39,
+      "station_id": "21030801A",
+      "canonical_name": "Bunguran Utara Kelarik",
+      "harian_name": "Bunguran Utara Kelarik",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 36,
+      "col_idx": 40,
+      "station_id": "21031601A",
+      "canonical_name": "Bunguran Tengah Harapan Jaya",
+      "harian_name": "Bunguran Tengah Harapan Jaya",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 37,
+      "col_idx": 41,
+      "station_id": "21031101A",
+      "canonical_name": "Sabang Mawang",
+      "harian_name": "Pulau Tiga/Sabang Mawang",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 38,
+      "col_idx": 42,
+      "station_id": "21030601A",
+      "canonical_name": "Hilir",
+      "harian_name": "Serasan/Hilir",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 39,
+      "col_idx": 43,
+      "station_id": "21030901A",
+      "canonical_name": "Melia",
+      "harian_name": "Subi/Melia",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 40,
+      "col_idx": 44,
+      "station_id": "21030401A",
+      "canonical_name": "Sabang Barat",
+      "harian_name": "Midai/Sabang Barat",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 41,
+      "col_idx": 45,
+      "station_id": "21031001A",
+      "canonical_name": "Air Payang",
+      "harian_name": "Pulau Laut/Air Payang",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 42,
+      "col_idx": 46,
+      "station_id": "21030501A",
+      "canonical_name": "Sedanau Kp Balau",
+      "harian_name": "Sedanau/ Kp Balau",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 43,
+      "col_idx": 47,
+      "station_id": "21032001A",
+      "canonical_name": "Batubi",
+      "harian_name": "Batubi",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 44,
+      "col_idx": 48,
+      "station_id": "21030502A",
+      "canonical_name": "Mekar Jaya",
+      "harian_name": "Mekar Jaya",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 45,
+      "col_idx": 49,
+      "station_id": "21031802A",
+      "canonical_name": "Selemut",
+      "harian_name": "Selemut Cemaga",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 46,
+      "col_idx": 50,
+      "station_id": "21030802A",
+      "canonical_name": "Teluk Buton",
+      "harian_name": "Teluk Buton",
+      "region": "PULAU NATUNA",
+      "is_arg": false
+    },
+    {
+      "rank": 47,
+      "col_idx": 51,
+      "station_id": "21710401A",
+      "canonical_name": "Stamet Hang Nadim Batam",
+      "harian_name": "Stamet Hang Nadim Batam",
+      "region": "PULAU BATAM",
+      "is_arg": false
+    },
+    {
+      "rank": 48,
+      "col_idx": 53,
+      "station_id": "21710301A",
+      "canonical_name": "BP Sei Temiang",
+      "harian_name": "BP Sei Temiang",
+      "region": "PULAU BATAM",
+      "is_arg": false
+    },
+    {
+      "rank": 49,
+      "col_idx": 54,
+      "station_id": "21050101A",
+      "canonical_name": "Stamet Tarempa",
+      "harian_name": "Stamet Tarempa",
+      "region": "PULAU ANAMBAS",
+      "is_arg": false
+    },
+    {
+      "rank": 50,
+      "col_idx": 55,
+      "station_id": "21050201A",
+      "canonical_name": "Langir",
+      "harian_name": "Langir",
+      "region": "PULAU ANAMBAS",
+      "is_arg": false
+    },
+    {
+      "rank": 51,
+      "col_idx": 56,
+      "station_id": "21050501A",
+      "canonical_name": "Bukit Padi",
+      "harian_name": "UPT Benih Pertanian",
+      "region": "PULAU ANAMBAS",
+      "is_arg": false
+    },
+    {
+      "rank": 52,
+      "col_idx": 57,
+      "station_id": "21010603B",
+      "canonical_name": "ARG Bintan Timur",
+      "harian_name": "ARG Bintan Timur",
+      "region": "ARG KEPRI",
+      "is_arg": true
+    },
+    {
+      "rank": 53,
+      "col_idx": 58,
+      "station_id": "21010802B",
+      "canonical_name": "ARG Tembeling",
+      "harian_name": "ARG Tembeling",
+      "region": "ARG KEPRI",
+      "is_arg": true
+    },
+    {
+      "rank": 54,
+      "col_idx": 59,
+      "station_id": "21710501B",
+      "canonical_name": "ARG Pulau Setokok",
+      "harian_name": "ARG Pulau Setokok",
+      "region": "ARG KEPRI",
+      "is_arg": true
+    },
+    {
+      "rank": 55,
+      "col_idx": 60,
+      "station_id": "21020402B",
+      "canonical_name": "ARG Tanjung Balai Karimun",
+      "harian_name": "ARG Tanjung Balai Karimun",
+      "region": "ARG KEPRI",
+      "is_arg": true
+    },
+    {
+      "rank": 56,
+      "col_idx": 61,
+      "station_id": "21040101B",
+      "canonical_name": "ARG Singkep",
+      "harian_name": "ARG Singkep",
+      "region": "ARG KEPRI",
+      "is_arg": true
+    }
+  ]
+}

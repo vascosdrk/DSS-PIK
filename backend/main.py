@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 
 from backend.database import get_db, check_db_health
+from backend.station_order import sort_records_by_canonical_order
 from backend.decision_engine import normalize_pdcht_resolution_mode
 from backend.auth import (
     authenticate_user,
@@ -1038,6 +1039,8 @@ def get_current_warning_map(
             spi_validation_status_90d=it.get("spi_validation_status_90d"),
         ))
 
+    items = sort_records_by_canonical_order(items, key="station_id")
+
     meta = CurrentWarningMeta(
         total=len(items),
         period_id=snap["period_id"],
@@ -1506,7 +1509,7 @@ def get_hth_table(
             trigger_reason=reason_text,
         ))
 
-    items.sort(key=lambda x: (x.hth_days_current if x.hth_days_current is not None else -1, x.station_name), reverse=True)
+    items = sort_records_by_canonical_order(items, key="station_id")
 
     return HthTableResponse(
         meta=HthTableMeta(
@@ -2001,8 +2004,8 @@ def get_master_stations_from_parquet() -> List[Dict[str, Any]]:
             "nozom_prov": nozom,
         })
 
-    # Sort deterministically: Region -> Kabupaten -> Station Name
-    stns.sort(key=lambda s: (s["region"] or "", s["kabupaten"] or "", s["station_name"]))
+    # Sort deterministically by canonical 57-station CH order (Stamet RHF -> ... -> 5 ARG)
+    stns = sort_records_by_canonical_order(stns, key="station_id")
     _PARQUET_MASTER_STATIONS_CACHE = stns
     return _PARQUET_MASTER_STATIONS_CACHE
 

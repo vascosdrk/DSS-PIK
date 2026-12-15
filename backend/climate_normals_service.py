@@ -30,6 +30,7 @@ from openpyxl.utils import get_column_letter
 
 from backend.config import ARG_STATION_IDS, INSTITUTION_NAME, SYSTEM_NAME
 from backend.database import get_db
+from backend.station_order import get_canonical_rank
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 NORMALS_ASSET_PATH = PROJECT_ROOT / "backend" / "assets" / "climate_normals_kepri.json"
@@ -98,22 +99,22 @@ def load_climate_normals_asset() -> Dict[str, Any]:
 
 
 def get_manual_stations_with_normals() -> List[Dict[str, Any]]:
-    """Return ordered list of all 52 manual stations that have climate normals."""
+    """Return canonical-ordered list of all 52 manual stations that have climate normals."""
     asset = load_climate_normals_asset()
     stations = asset.get("stations", {})
     manual = [
         st for st in stations.values()
         if not st.get("is_arg", False) and st.get("has_normal", False)
     ]
-    manual.sort(key=lambda s: (str(s.get("excel_code") or "ZZZ"), str(s.get("station_id") or "")))
+    manual.sort(key=lambda s: (get_canonical_rank(s.get("station_id")), str(s.get("station_id") or "")))
     return manual
 
 
 def get_all_canonical_stations() -> List[Dict[str, Any]]:
-    """Return all 57 canonical stations (52 manual + 5 ARG) from asset, enriched with DB if available."""
+    """Return all 57 canonical stations (52 manual + 5 ARG) in canonical CH order."""
     asset = load_climate_normals_asset()
     stations = list(asset.get("stations", {}).values())
-    stations.sort(key=lambda s: (s.get("kabupaten") or "", s.get("station_id") or ""))
+    stations.sort(key=lambda s: (get_canonical_rank(s.get("station_id")), str(s.get("station_id") or "")))
     return stations
 
 
@@ -615,6 +616,42 @@ def get_sifat_hujan_table(
             row_obj["forecast_sh_category"] = fc_sh["sh_category"]
         items.append(row_obj)
 
+    # Append the 5 ARG stations at the end in canonical order (excluded from summary aggregates)
+    all_canonical = get_all_canonical_stations()
+    arg_stations = [s for s in all_canonical if s.get("is_arg", False) or s.get("station_id") in ARG_STATION_IDS]
+    for st in arg_stations:
+        sid = st["station_id"]
+        row_obj_arg: Dict[str, Any] = {
+            "station_id": sid,
+            "excel_code": st.get("excel_code"),
+            "station_name": st["station_name"],
+            "kabupaten": st["kabupaten"],
+            "latitude": st.get("latitude"),
+            "longitude": st.get("longitude"),
+            "is_arg": True,
+            "has_normal": False,
+            "normal_mm": None,
+            "normal_source": None,
+            "metadata_period": None,
+            "ch_mm": None,
+            "ch_class_9": None,
+            "ch_label_9": None,
+            "sh_pct": None,
+            "sh_category": None,
+            "sh_class_7": None,
+            "sh_label_7": None,
+            "sh_note": "ARG (Tanpa Normal)",
+            "reported_days": 0,
+            "expected_days": expected_days,
+            "is_complete": False,
+            "forecast_adjustment": None,
+        }
+        if src == "BOTH":
+            row_obj_arg["forecast_ch_mm"] = None
+            row_obj_arg["forecast_sh_pct"] = None
+            row_obj_arg["forecast_sh_category"] = None
+        items.append(row_obj_arg)
+
     return {
         "system": SYSTEM_NAME,
         "institution": INSTITUTION_NAME,
@@ -629,6 +666,7 @@ def get_sifat_hujan_table(
         "expected_days": expected_days,
         "selected_vintage": fc_meta.get("selected_vintage"),
         "available_vintages": fc_meta.get("available_vintages", []),
+        "total_stations": len(items),
         "manual_stations_count": len(manual_stations),
         "arg_excluded_count": len(ARG_STATION_IDS),
         "summary": counts,
@@ -677,7 +715,7 @@ def export_sifat_hujan_excel(
     ws["A1"].font = title_font
     ws["A2"] = (
         f"{INSTITUTION_NAME} | Periode: {data['period_label']} | "
-        f"52 Pos Hujan Manual (5 Pos ARG dikecualikan)"
+        f"57 Pos Kanonis (52 Pos Manual dihitung + 5 Pos ARG di akhir dikecualikan dari normal)"
         + (f" | Vintage: {data['selected_vintage']}" if data.get("selected_vintage") else "")
     )
     ws["A2"].font = sub_font

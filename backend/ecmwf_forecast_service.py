@@ -1990,7 +1990,8 @@ def get_deterministic_forecast_data(
             "reactivation_count": det["reactivation_count"] if det else 0,
         })
 
-    all_rows.sort(key=lambda r: (r["kabupaten"], r["station_name"]))
+    from backend.station_order import sort_records_by_canonical_order
+    all_rows = sort_records_by_canonical_order(all_rows, key="station_id")
     total_records = len(all_rows)
     page_size = max(5, min(page_size, 100))
     total_pages = max(1, (total_records + page_size - 1) // page_size) if total_records > 0 else 1

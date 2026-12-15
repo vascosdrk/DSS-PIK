@@ -10,12 +10,12 @@ export const NAV_ITEMS = [
   },
   {
     id: 'data',
-    label: 'Data Center',
+    label: 'Pusat Data',
     icon: Database,
   },
   {
     id: 'sop',
-    label: 'Operasional SOP & Verifikasi',
+    label: 'Operasional',
     icon: ClipboardCheck,
   },
   {

@@ -20,7 +20,9 @@ import {
   CheckSquare,
   Save,
   Table2,
-  FileText
+  FileText,
+  History,
+  RotateCcw,
 } from 'lucide-react';
 import { API_BASE_URL, API_ENDPOINTS, INSTITUTION_NAME, authFetch } from '../config';
 
@@ -62,6 +64,11 @@ export default function OfficialMapModal({
   // Dynamic 80 official kecamatan recommendations (PDCHT strictly DASARIAN for JPG)
   const [kecamatanRecs, setKecamatanRecs] = useState(null);
   const [loadingRecs, setLoadingRecs] = useState(false);
+
+  // Saved historical snapshot for this period (allows loading previous saved decisions for fast revision)
+  const [savedHistoricalData, setSavedHistoricalData] = useState(null);
+  const [loadingSavedMaps, setLoadingSavedMaps] = useState(false);
+  const [savedLoadedNotice, setSavedLoadedNotice] = useState('');
 
   // Per-kecamatan forecaster decisions (all 80 official kecamatan)
   const [decisions, setDecisions] = useState({});
@@ -285,6 +292,26 @@ export default function OfficialMapModal({
     }
   }, [periodId, buildDecisionsForMode]);
 
+  // Fetch previously saved FINAL snapshot for this period (PDKM / PDCHT / AMAN)
+  const fetchSavedSnapshotForPeriod = useCallback(async () => {
+    if (!periodId) return;
+    setLoadingSavedMaps(true);
+    try {
+      const res = await authFetch(API_ENDPOINTS.GENERATOR_OUTPUT_HISTORICAL_MAP(periodId));
+      if (res.ok) {
+        const data = await res.json();
+        setSavedHistoricalData(data);
+      } else {
+        setSavedHistoricalData(null);
+      }
+    } catch (err) {
+      console.warn('Gagal memuat hasil simpanan sebelumnya:', err);
+      setSavedHistoricalData(null);
+    } finally {
+      setLoadingSavedMaps(false);
+    }
+  }, [periodId]);
+
   useEffect(() => {
     if (isOpen) {
       const inheritedHazard = activeHazardTab === 'PDCHT' ? 'PDCHT' : 'PDKM';
@@ -294,6 +321,7 @@ export default function OfficialMapModal({
       setGenerateError(null);
       setSaveError(null);
       setSavedConfirmation(null);
+      setSavedLoadedNotice('');
       setJsonResult(null);
       setJsonError(null);
       setTableResult(null);
@@ -304,8 +332,9 @@ export default function OfficialMapModal({
       setFinalNarrative('');
       setChangeNotes('');
       fetchRecommendations(inheritedHazard);
+      fetchSavedSnapshotForPeriod();
     }
-  }, [isOpen, periodId, activeHazardTab, fetchRecommendations]);
+  }, [isOpen, periodId, activeHazardTab, fetchRecommendations, fetchSavedSnapshotForPeriod]);
 
   // Single kecamatan setter
   const handleQuickStatusSet = (kecId, unifiedValue) => {
@@ -373,6 +402,7 @@ export default function OfficialMapModal({
     setActiveRecPreset(mode);
     setAmanDirectMode(false);
     setSavedConfirmation(null);
+    setSavedLoadedNotice('');
     setSaveError(null);
     if (kecamatanRecs) {
       setDecisions(buildDecisionsForMode(kecamatanRecs, mode));
@@ -385,6 +415,99 @@ export default function OfficialMapModal({
     }
     setManualEditedIds(new Set());
     setConfirmedKabkot({});
+  };
+
+  // Resolve the saved snapshot bundle matching the active hazard preset (or fallback to latest saved hazard)
+  const activeSavedBundle = useMemo(() => {
+    const maps = savedHistoricalData?.maps || {};
+    const targetHz = activeRecPreset === 'PDCHT' ? 'PDCHT' : 'PDKM';
+    if (maps[targetHz]) return { hazardKey: targetHz, ...maps[targetHz] };
+    if (maps.AMAN) return { hazardKey: 'AMAN', ...maps.AMAN };
+    const latestHz = savedHistoricalData?.latest_hazard;
+    if (latestHz && maps[latestHz]) return { hazardKey: latestHz, ...maps[latestHz] };
+    return null;
+  }, [savedHistoricalData, activeRecPreset]);
+
+  // Map kecamatan_id -> saved status + whether it differs from the DSS recommendation
+  const savedStatusMap = useMemo(() => {
+    const out = {};
+    if (!activeSavedBundle || !Array.isArray(activeSavedBundle.kecamatan_statuses)) return out;
+    const savedHz = String(activeSavedBundle.hazardKey || 'PDKM').toUpperCase();
+    const recKey = savedHz === 'PDCHT' ? 'pdcht' : 'pdkm';
+    activeSavedBundle.kecamatan_statuses.forEach((st) => {
+      const kid = st.kecamatan_id;
+      if (!kid) return;
+      const lvl = String(st.warning_level || 'AMAN').toUpperCase();
+      const recObj = kecamatanRecMap[kid];
+      const recLvl = String(recObj?.[recKey]?.recommended_level || 'INSUFFICIENT_DATA').toUpperCase();
+      const normalizedRec = ['WASPADA', 'SIAGA', 'AWAS'].includes(recLvl)
+        ? recLvl
+        : (recLvl === 'INSUFFICIENT_DATA' ? 'INSUFFICIENT_DATA' : 'AMAN');
+      const differsFromRec = Boolean(recObj) && lvl !== normalizedRec;
+      out[kid] = {
+        warningLevel: lvl,
+        hazardType: ['WASPADA', 'SIAGA', 'AWAS'].includes(lvl) && (savedHz === 'PDKM' || savedHz === 'PDCHT')
+          ? savedHz
+          : 'NONE',
+        displayLabel:
+          ['WASPADA', 'SIAGA', 'AWAS'].includes(lvl) && (savedHz === 'PDKM' || savedHz === 'PDCHT')
+            ? `${savedHz} ${lvl}`
+            : lvl,
+        overrideReason: st.override_reason || '',
+        differsFromRec,
+      };
+    });
+    return out;
+  }, [activeSavedBundle, kecamatanRecMap]);
+
+  const savedDiffCount = useMemo(
+    () => Object.values(savedStatusMap).filter((v) => v.differsFromRec).length,
+    [savedStatusMap]
+  );
+
+  // Load previously saved 80-kecamatan decisions + narrative into editor for fast revision
+  const handleLoadSavedDecisions = () => {
+    if (!activeSavedBundle) return;
+    const savedHz = String(activeSavedBundle.hazardKey || 'PDKM').toUpperCase();
+    if (savedHz === 'PDKM' || savedHz === 'PDCHT') {
+      setActiveRecPreset(savedHz);
+    }
+    const nextDecisions = {};
+    const nextEdited = new Set();
+    kecamatanList.forEach((item) => {
+      const saved = savedStatusMap[item.id];
+      if (saved) {
+        nextDecisions[item.id] = {
+          warningType: saved.hazardType,
+          classification: saved.warningLevel,
+          overrideReason: saved.overrideReason || '',
+        };
+        if (saved.differsFromRec) {
+          nextEdited.add(item.id);
+        }
+      } else {
+        nextDecisions[item.id] = decisions[item.id] || {
+          warningType: 'NONE',
+          classification: 'AMAN',
+          overrideReason: '',
+        };
+      }
+    });
+    setDecisions(nextDecisions);
+    setManualEditedIds(nextEdited);
+    setAmanDirectMode(savedHz === 'AMAN');
+    setSavedConfirmation(null);
+    setSaveError(null);
+    if (activeSavedBundle.snapshot?.final_narrative) {
+      setFinalNarrative(activeSavedBundle.snapshot.final_narrative);
+    }
+    if (activeSavedBundle.snapshot?.change_notes) {
+      setChangeNotes(activeSavedBundle.snapshot.change_notes);
+    }
+    const verNum = activeSavedBundle.snapshot?.version_number || 1;
+    setSavedLoadedNotice(
+      `Hasil simpanan ${savedHz} v${verNum} telah dimuat (${savedDiffCount} kecamatan berbeda dari rekomendasi DSS). Silakan revisi yang diperlukan lalu klik Generate & Simpan Hasil.`
+    );
   };
 
   const handleToggleConfirmKabkot = (kabId) => {
@@ -418,6 +541,9 @@ export default function OfficialMapModal({
       if (q && !item.name.toLowerCase().includes(q) && !item.kabkot.toLowerCase().includes(q)) return false;
       if (filterStatus !== 'ALL') {
         const dec = decisions[item.id] || { warningType: 'NONE', classification: 'AMAN' };
+        if (filterStatus === 'DIFF_FROM_REC') {
+          return checkKecamatanOverride(item.id) || Boolean(savedStatusMap[item.id]?.differsFromRec);
+        }
         if (filterStatus === 'INSUFFICIENT_DATA') {
           return dec.classification === 'INSUFFICIENT_DATA';
         }
@@ -428,7 +554,7 @@ export default function OfficialMapModal({
       }
       return true;
     });
-  }, [kecamatanList, activeKabkotTab, searchTerm, filterStatus, decisions]);
+  }, [kecamatanList, activeKabkotTab, searchTerm, filterStatus, decisions, checkKecamatanOverride, savedStatusMap]);
 
   const statusCounts = useMemo(() => {
     let waspada = 0;
@@ -436,6 +562,7 @@ export default function OfficialMapModal({
     let awas = 0;
     let aman = 0;
     let insufficient = 0;
+    let diffFromRec = 0;
 
     const targetList = activeKabkotTab === 'ALL'
       ? kecamatanList
@@ -454,10 +581,13 @@ export default function OfficialMapModal({
       } else if (dec.classification === 'AWAS') {
         awas++;
       }
+      if (checkKecamatanOverride(item.id) || Boolean(savedStatusMap[item.id]?.differsFromRec)) {
+        diffFromRec++;
+      }
     });
 
-    return { waspada, siaga, awas, aman, insufficient, total: targetList.length };
-  }, [kecamatanList, decisions, activeKabkotTab]);
+    return { waspada, siaga, awas, aman, insufficient, diffFromRec, total: targetList.length };
+  }, [kecamatanList, decisions, activeKabkotTab, checkKecamatanOverride, savedStatusMap]);
 
   // Build 80-kecamatan payload
   const buildKecamatanDecisionsPayload = useCallback(() => {
@@ -932,6 +1062,56 @@ export default function OfficialMapModal({
             </div>
           )}
 
+          {/* Saved Snapshot Banner (Load Previous Saved Decisions for Fast Revision) */}
+          <div className={`saved-revision-banner ${activeSavedBundle ? 'has-saved' : 'no-saved'}`}>
+            <div className="saved-revision-left">
+              <History size={15} className="shrink-0" />
+              {loadingSavedMaps ? (
+                <span>Memeriksa hasil simpanan sebelumnya untuk periode {periodId}...</span>
+              ) : activeSavedBundle ? (
+                <span>
+                  Simpanan terakhir (<strong>{activeSavedBundle.hazardKey} v{activeSavedBundle.snapshot?.version_number || 1}</strong>
+                  {activeSavedBundle.snapshot?.saved_at ? ` • ${String(activeSavedBundle.snapshot.saved_at).replace('T', ' ').slice(0, 16)}` : ''}
+                  {activeSavedBundle.snapshot?.saved_by ? ` • ${activeSavedBundle.snapshot.saved_by}` : ''}
+                  ): <strong>{savedDiffCount}</strong> kecamatan berbeda dari rekomendasi DSS.
+                </span>
+              ) : (
+                <span>Belum ada hasil simpanan sebelumnya untuk periode {periodId}.</span>
+              )}
+            </div>
+            {activeSavedBundle && (
+              <div className="saved-revision-actions">
+                <button
+                  type="button"
+                  className="btn-load-saved-snapshot"
+                  onClick={handleLoadSavedDecisions}
+                  disabled={loadingRecs}
+                  title="Muat status 80 kecamatan dari hasil simpanan terakhir untuk revisi cepat"
+                >
+                  <History size={13} />
+                  <span>Muat Hasil Simpanan</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-reset-to-rec"
+                  onClick={() => handleApplyRecommendationPreset(activeRecPreset)}
+                  disabled={loadingRecs}
+                  title="Kembalikan status 80 kecamatan ke rekomendasi asli DSS-PIK"
+                >
+                  <RotateCcw size={13} />
+                  <span>Reset ke Rekomendasi</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {savedLoadedNotice && (
+            <div className="saved-loaded-toast">
+              <CheckCircle2 size={14} className="shrink-0" />
+              <span>{savedLoadedNotice}</span>
+            </div>
+          )}
+
           {/* Unified Filter, Search, and Bulk Set Bar */}
           <div className="unified-filter-action-bar">
             <div className="filter-pills-cluster">
@@ -941,6 +1121,14 @@ export default function OfficialMapModal({
                 onClick={() => setFilterStatus('ALL')}
               >
                 Semua ({statusCounts.total})
+              </button>
+              <button
+                type="button"
+                className={`compact-pill-btn pill-diff-rec ${filterStatus === 'DIFF_FROM_REC' ? 'active' : ''}`}
+                onClick={() => setFilterStatus('DIFF_FROM_REC')}
+                title="Tampilkan hanya kecamatan yang statusnya berbeda dari rekomendasi sistem (intervensi / simpanan sebelumnya)"
+              >
+                Berbeda dari Rekomendasi ({statusCounts.diffFromRec})
               </button>
               <button
                 type="button"
@@ -1054,18 +1242,34 @@ export default function OfficialMapModal({
                     ? (pdchtBasisLabel || pdkmBasisLabel)
                     : (pdkmBasisLabel || pdchtBasisLabel);
                 const isOverride = checkKecamatanOverride(item.id);
+                const savedInfo = savedStatusMap[item.id] || null;
 
                 const currentUnifiedVal = dec.warningType === 'NONE' || !dec.warningType
                   ? (dec.classification === 'INSUFFICIENT_DATA' ? 'INSUFFICIENT_DATA' : 'AMAN')
                   : `${dec.warningType}_${dec.classification}`;
 
                 return (
-                  <div key={item.id} className="streamlined-kecamatan-row">
+                  <div
+                    key={item.id}
+                    className={`streamlined-kecamatan-row ${savedInfo?.differsFromRec ? 'row-saved-diff' : ''}`}
+                  >
                     <div className="streamlined-info-side">
                       <div className="streamlined-name-line">
                         <span className="kecamatan-name-text">{item.name}</span>
                         {activeKabkotTab === 'ALL' && (
                           <span className="kecamatan-kabkot-pill">{item.kabkot}</span>
+                        )}
+                        {savedInfo && (
+                          <span
+                            className={`pill-saved-status ${savedInfo.differsFromRec ? 'saved-diff' : 'saved-match'}`}
+                            title={
+                              savedInfo.differsFromRec
+                                ? 'Status pada simpanan sebelumnya berbeda dari rekomendasi DSS'
+                                : 'Status pada simpanan sebelumnya sesuai rekomendasi DSS'
+                            }
+                          >
+                            Tersimpan: {savedInfo.displayLabel}
+                          </span>
                         )}
                         {isOverride && (
                           <span className="pill-override-indicator" title="Status disesuaikan oleh forecaster">

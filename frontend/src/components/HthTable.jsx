@@ -31,7 +31,7 @@ export default function HthTable({
   prevDasarianLabel = 'CH Dasarian Sebelumnya (mm)',
   periodId = '2026-09-das2',
 }) {
-  const [sortField, setSortField] = useState('warning_priority');
+  const [sortField, setSortField] = useState(null); // null = preserve canonical 57-station CH order
   const [sortOrder, setSortOrder] = useState('desc'); // 'asc' or 'desc'
 
   // Expandable rainfall history state
@@ -88,9 +88,10 @@ export default function HthTable({
     return 0;
   };
 
-  // Sorting (stations are already filtered by global FilterBar at the dashboard level)
+  // Sorting (default preserves canonical 57-station CH order unless user clicks a column header)
   const sortedStations = useMemo(() => {
     const list = Array.isArray(stations) ? [...stations] : [];
+    if (!sortField) return list;
     list.sort((a, b) => {
       let valA, valB;
 

@@ -293,11 +293,11 @@ export default function SopVerificationWorkspace({ activePeriodId }) {
       {/* Workspace Header & Sub-Navigation */}
       <div className="sop-header-bar">
         <div className="sop-header-title">
-          <div className="sop-eyebrow">OPERASIONAL HARIAN, DASARIAN &amp; AKUNTABILITAS SKP</div>
-          <h2>Operasional SOP &amp; Verifikasi Prakiraan</h2>
+          <div className="sop-eyebrow">TUGAS RUTIN HARIAN &amp; DASARIAN BMKG KEPRI</div>
+          <h2>Operasional</h2>
           <p>
-            Rekapitulasi 57 Pos (52 Manual + 5 ARG), Normal Klimatologi &amp; Sifat Hujan (52 Pos Manual),
-            Verifikasi CH 9&times;9 &amp; SH 3&times;3, serta Ekspor Excel 1-Klik.
+            Rekapitulasi Harian &amp; Dasarian 57 Pos Kanonis (52 Manual + 5 ARG), Sifat Hujan (ASH/PSH),
+            Verifikasi CH 9&times;9 &amp; SH 3&times;3, Ekspor Excel 1-Klik, dan Pemetaan Otomatis GIS.
           </p>
         </div>
 
@@ -876,7 +876,9 @@ export default function SopVerificationWorkspace({ activePeriodId }) {
                         </td>
                         <td className="center font-mono">{item.sh_class_7 ?? '-'}</td>
                         <td className="font-mono">
-                          {shSource === 'FORECAST'
+                          {item.is_arg
+                            ? '—'
+                            : shSource === 'FORECAST'
                             ? item.forecast_adjustment || '-'
                             : `${item.reported_days}/${item.expected_days} hr`}
                         </td>
@@ -1132,20 +1134,26 @@ export default function SopVerificationWorkspace({ activePeriodId }) {
                           </tr>
                         ) : (
                           verData.ch.rows.map((r) => (
-                            <tr key={r.station_id}>
+                            <tr key={r.station_id} className={r.is_arg ? 'sop-row-arg' : ''}>
                               <td className="font-mono">{r.station_id}</td>
                               <td>{r.station_name}</td>
                               <td>{r.kabupaten}</td>
-                              <td className="num font-mono">{fmtNum(r.forecast_mm, 1)}</td>
-                              <td className="center font-mono">K{r.forecast_class}</td>
-                              <td className="num font-mono">{fmtNum(r.obs_mm, 1)}</td>
-                              <td className="center font-mono">K{r.obs_class}</td>
-                              <td className="center font-mono">{r.pair_code}</td>
-                              <td className="center font-mono">{r.dev}</td>
+                              <td className="num font-mono">{r.is_arg ? '—' : fmtNum(r.forecast_mm, 1)}</td>
+                              <td className="center font-mono">
+                                {r.forecast_class != null ? `K${r.forecast_class}` : '—'}
+                              </td>
+                              <td className="num font-mono">{r.is_arg ? '—' : fmtNum(r.obs_mm, 1)}</td>
+                              <td className="center font-mono">
+                                {r.obs_class != null ? `K${r.obs_class}` : '—'}
+                              </td>
+                              <td className="center font-mono">{r.pair_code || '—'}</td>
+                              <td className="center font-mono">{r.dev != null ? r.dev : '—'}</td>
                               <td className="center">
                                 <span
                                   className={`sop-badge ${
-                                    r.dev === 0
+                                    r.is_arg
+                                      ? 'sop-badge-muted'
+                                      : r.dev === 0
                                       ? 'sop-badge-ok'
                                       : r.dev === 1
                                       ? 'sop-badge-warn'
@@ -1251,27 +1259,41 @@ export default function SopVerificationWorkspace({ activePeriodId }) {
                           </tr>
                         ) : (
                           verData.sh.rows.map((r) => (
-                            <tr key={r.station_id}>
+                            <tr key={r.station_id} className={r.is_arg ? 'sop-row-arg' : ''}>
                               <td className="font-mono">{r.station_id}</td>
                               <td>{r.station_name}</td>
-                              <td className="num font-mono">{fmtNum(r.normal_mm, 1)}</td>
-                              <td className="num font-mono">{fmtNum(r.forecast_sh_pct, 1)}%</td>
-                              <td className="center">
-                                <span className={`sop-badge sop-sh-${r.forecast_sh_category.toLowerCase()}`}>
-                                  {r.forecast_sh_category}
-                                </span>
+                              <td className="num font-mono">{r.is_arg ? '—' : fmtNum(r.normal_mm, 1)}</td>
+                              <td className="num font-mono">
+                                {r.forecast_sh_pct != null ? `${fmtNum(r.forecast_sh_pct, 1)}%` : '—'}
                               </td>
-                              <td className="num font-mono">{fmtNum(r.obs_sh_pct, 1)}%</td>
                               <td className="center">
-                                <span className={`sop-badge sop-sh-${r.obs_sh_category.toLowerCase()}`}>
-                                  {r.obs_sh_category}
-                                </span>
+                                {r.forecast_sh_category ? (
+                                  <span className={`sop-badge sop-sh-${r.forecast_sh_category.toLowerCase()}`}>
+                                    {r.forecast_sh_category}
+                                  </span>
+                                ) : (
+                                  <span className="font-mono">—</span>
+                                )}
                               </td>
-                              <td className="center font-mono">{r.pair_code}</td>
+                              <td className="num font-mono">
+                                {r.obs_sh_pct != null ? `${fmtNum(r.obs_sh_pct, 1)}%` : '—'}
+                              </td>
+                              <td className="center">
+                                {r.obs_sh_category ? (
+                                  <span className={`sop-badge sop-sh-${r.obs_sh_category.toLowerCase()}`}>
+                                    {r.obs_sh_category}
+                                  </span>
+                                ) : (
+                                  <span className="font-mono">—</span>
+                                )}
+                              </td>
+                              <td className="center font-mono">{r.pair_code || '—'}</td>
                               <td className="center">
                                 <span
                                   className={`sop-badge ${
-                                    r.dev === 0
+                                    r.is_arg
+                                      ? 'sop-badge-muted'
+                                      : r.dev === 0
                                       ? 'sop-badge-ok'
                                       : r.dev === 1
                                       ? 'sop-badge-warn'

@@ -17,6 +17,7 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
 from backend.database import get_db
+from backend.station_order import get_canonical_rank
 from config.paths import PATH_STATION_METADATA
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -32,7 +33,10 @@ def get_station_metadata_df() -> pd.DataFrame:
     global _STATION_META_DF_CACHE
     if _STATION_META_DF_CACHE is None:
         if PATH_STATION_METADATA.exists():
-            _STATION_META_DF_CACHE = pd.read_parquet(PATH_STATION_METADATA)
+            df = pd.read_parquet(PATH_STATION_METADATA).copy()
+            df["_canonical_rank"] = df["station_id"].astype(str).map(get_canonical_rank)
+            df = df.sort_values(by=["_canonical_rank", "station_id"]).drop(columns=["_canonical_rank"]).reset_index(drop=True)
+            _STATION_META_DF_CACHE = df
         else:
             raise FileNotFoundError("station_metadata.parquet not found")
     return _STATION_META_DF_CACHE
@@ -733,9 +737,8 @@ def get_probability_data(
     # Filter station_id if provided
     single_sid = station_id.strip().upper() if (station_id and station_id.strip().upper() != "ALL") else None
 
-    # Canonical order: kabupaten ASC, station_name ASC
-    sort_col = "kabupaten" if "kabupaten" in meta_df.columns else "regency"
-    sorted_meta = meta_df.sort_values(by=[sort_col, "station_name"])
+    # Preserve canonical 57-station CH order already sorted by get_station_metadata_df()
+    sorted_meta = meta_df
     
     for _, row in sorted_meta.iterrows():
         sid = str(row["station_id"]).strip().upper()
@@ -832,13 +835,15 @@ def _resolve_target_stations_for_export(
 ) -> List[Dict[str, str]]:
     """
     Resolves canonical uppercase station metadata rows filtered by optional
-    `station_ids` and/or `kabupaten`, sorted by kabupaten then station_name.
+    `station_ids` and/or `kabupaten`, sorted strictly by canonical 57-station order
+    (Stamet RHF -> ... -> 3 Anambas -> 5 ARG at the end).
     """
     kab_col = "kabupaten" if "kabupaten" in meta_df.columns else "regency"
     df_sorted = meta_df.copy()
     if kab_col not in df_sorted.columns:
         df_sorted[kab_col] = ""
-    df_sorted = df_sorted.sort_values(by=[kab_col, "station_name"])
+    df_sorted["_canonical_rank"] = df_sorted["station_id"].astype(str).map(get_canonical_rank)
+    df_sorted = df_sorted.sort_values(by=["_canonical_rank", "station_id"]).drop(columns=["_canonical_rank"])
 
     sid_set = {str(s).strip().upper() for s in (station_ids or []) if str(s).strip()}
     kab_filter = str(kabupaten or "").strip().lower()

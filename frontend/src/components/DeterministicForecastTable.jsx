@@ -196,11 +196,8 @@ export default function DeterministicForecastTable({
       return true;
     });
 
-    return [...list].sort((a, b) => {
-      const kabA = (a.kabupaten || '').localeCompare(b.kabupaten || '');
-      if (kabA !== 0) return kabA;
-      return (a.station_name || '').localeCompare(b.station_name || '');
-    });
+    // Preserve canonical 57-station CH order returned by backend (Stamet RHF -> ... -> 5 ARG)
+    return list;
   }, [rows, kabupatenFilter, searchQuery]);
 
   const activeIssue = selectedIssueDate || meta?.active_vintage_issue || null;
