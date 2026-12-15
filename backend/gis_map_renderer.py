@@ -1203,10 +1203,10 @@ def render_layout_bintan_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         Rectangle((0.008, 0.012), 0.984, 0.976, fill=False, edgecolor="#000000", linewidth=1.2, transform=fig.transFigure)
     )
 
-    # Left ~65% Map Frame focused on Pulau Bintan & Kota Tanjungpinang
+    # Left ~65% Map Frame focused on Pulau Bintan & Kota Tanjungpinang (exact BINTAN_Day.mxd framing parity)
     ax_map = fig.add_axes([0.038, 0.048, 0.634, 0.922])
-    xlim = (104.19, 104.93)
-    ylim = (0.58, 1.275)
+    xlim = (104.22, 104.92)
+    ylim = (0.58, 1.28)
     ax_map.set_xlim(xlim)
     ax_map.set_ylim(ylim)
 

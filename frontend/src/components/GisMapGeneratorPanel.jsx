@@ -36,13 +36,13 @@ const MAP_PRODUCTS = [
   {
     id: 'HARIAN_BINTAN',
     label: 'CH Harian Bintan',
-    sub: 'Resolusi 0.00015° • Fixed Radius 0.5° • 6 Kelas',
+    sub: 'Resolusi 0.00015° • Variable 12 (18 Pos Manual) • 6 Kelas',
     layouts: ['BINTAN'],
   },
   {
     id: 'KUMULATIF_BINTAN',
     label: 'CH Kumulatif Bintan',
-    sub: 'Resolusi 0.0005° • Fixed Radius 0.15° • Rentang Tanggal',
+    sub: 'Resolusi 0.0005° • Variable 12 (18 Pos Manual) • Rentang Tanggal',
     layouts: ['BINTAN'],
   },
   {

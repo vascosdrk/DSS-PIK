@@ -6,6 +6,7 @@ Pure-Python Automated Cartography & 8-Bit GeoTIFF Mapping Engine
 
 from __future__ import annotations
 
+from datetime import date
 import io
 import os
 import zipfile
@@ -31,15 +32,20 @@ from backend.gis_map_renderer import (
 )
 from backend.gis_mapping_service import generate_gis_map_artifact, get_gis_map_catalog
 from backend.gis_raster_engine import (
+    BINTAN_MANUAL_18_STATION_IDS,
     apply_bintan_post_idw_filter,
     build_bulanan_raster,
     build_dasarian_ch_sh_raster,
     build_harian_bintan_raster,
     build_hth_dasarian_raster,
     build_kumulatif_bintan_raster,
+    format_kumulatif_period_label,
     get_domain_land_mask,
+    get_legacy_bulanan_normal_points,
+    get_legacy_dasarian_normal_points,
     idw_interpolate_on_mask,
     idw_interpolate_points,
+    load_gis_legacy_normals,
     reclassify_ch_bulanan,
     reclassify_ch_dasarian,
     reclassify_harian_bintan_6class,
@@ -371,3 +377,95 @@ def test_gis_maps_fastapi_endpoints_jpg_tif_zip_and_frontend_wiring():
         and len(PALETTE_HH_HEX) == 3
         and len(PALETTE_SPI_HEX) == 7
     )
+
+
+# ==============================================================================
+# 6. SPRINT 2.6: STRICT LEGACY OFFICE GIS PARITY (STATION SCOPE, IDW & NORMALS)
+# ==============================================================================
+
+def test_strict_legacy_gis_normals_station_scope_variable12_and_title_parity():
+    from backend.config import ARG_STATION_IDS
+
+    # 1. Verify tracked gis_legacy_normals.json exact 50 dasarian + 46 monthly stations
+    leg = load_gis_legacy_normals()
+    das_list = leg["dasarian_norm_csv"]
+    bul_list = leg["bulanan_norm_xlsx"]
+    assert len(das_list) == 50
+    assert len(bul_list) == 46
+    das_names_up = {str(r["lokasi"]).upper() for r in das_list}
+    for excluded_name in ("LANGIR", "UPT BENIH PERTANIAN", "TANJUNG RIAU"):
+        assert not any(excluded_name in nm for nm in das_names_up)
+
+    lons_dn, lats_dn, vals_dn = get_legacy_dasarian_normal_points(1, 1)
+    assert len(lons_dn) == len(lats_dn) == len(vals_dn) == 50
+    lons_bn, lats_bn, vals_bn = get_legacy_bulanan_normal_points(1)
+    assert len(lons_bn) == len(lats_bn) == len(vals_bn) == 46
+
+    # 2. Bintan Harian (2026-03-03) & Kumulatif (2026-06-11..16): strictly 18 manual Bintan stations, VARIABLE 12
+    assert len(BINTAN_MANUAL_18_STATION_IDS) == 18
+    assert not any(sid in ARG_STATION_IDS for sid in BINTAN_MANUAL_18_STATION_IDS)
+
+    prod_har_mar3 = build_harian_bintan_raster("2026-03-03")
+    assert prod_har_mar3.n_stations_used <= 18
+    assert all(pt["station_id"] not in ARG_STATION_IDS for pt in (prod_har_mar3.station_points or []))
+
+    prod_kum_jun = build_kumulatif_bintan_raster("2026-06-11", "2026-06-16")
+    assert prod_kum_jun.n_stations_used <= 18
+    assert all(pt["station_id"] not in ARG_STATION_IDS for pt in (prod_kum_jun.station_points or []))
+    assert prod_kum_jun.period_label == "11-16 Juni 2026"
+
+    # Zero gray NoData->0 bug on land mask for 11-16 Juni 2026 + valid Brown (50-100 mm, class 4) on Bintan Pesisir & Pulau Kelong
+    assert int(np.sum(prod_kum_jun.classified[prod_kum_jun.grid.mask] == 1)) == 0
+    g_kum = prod_kum_jun.grid
+    bp_r = int((g_kum.maxy - 1.00) / g_kum.cell_size)
+    bp_c = int((104.83 - g_kum.minx) / g_kum.cell_size)
+    assert int(prod_kum_jun.classified[bp_r, bp_c]) == 4
+    k_lons = [pt["lon"] for pt in prod_kum_jun.station_points]
+    k_lats = [pt["lat"] for pt in prod_kum_jun.station_points]
+    k_vals = [pt["value"] for pt in prod_kum_jun.station_points]
+    interp_check = idw_interpolate_points(
+        np.array([104.83, 104.76]),
+        np.array([1.00, 0.77]),
+        k_lons,
+        k_lats,
+        k_vals,
+        mode="VARIABLE",
+        k=12,
+        max_dist=None,
+        power=2.0,
+    )
+    assert 50.0 < float(interp_check[0]) <= 100.0  # Bintan Pesisir (~79 mm)
+    assert 50.0 < float(interp_check[1]) <= 100.0  # Pulau Kelong (~68.5 mm)
+
+    # 3. Dasarian CH & SH and Bulanan CH/SH/HH strictly exclude 5 ARG stations (52 manual only)
+    prod_das_ch = build_dasarian_ch_sh_raster(2026, 1, 1, layer="CH", mode="ANALISIS")
+    assert prod_das_ch.n_stations_used <= 52
+    assert all(pt["station_id"] not in ARG_STATION_IDS for pt in (prod_das_ch.station_points or []))
+
+    prod_das_sh = build_dasarian_ch_sh_raster(2026, 1, 1, layer="SH", mode="ANALISIS")
+    assert prod_das_sh.n_stations_used <= 52
+    assert all(pt["station_id"] not in ARG_STATION_IDS for pt in (prod_das_sh.station_points or []))
+    # Pulau Jemaja (Anambas ~2.95 N, 105.75 E) must be Green (>115%, class >= 5) matching NORM_DAS.csv
+    g_sh = prod_das_sh.grid
+    jem_r = int((g_sh.maxy - 2.95) / g_sh.cell_size)
+    jem_c = int((105.75 - g_sh.minx) / g_sh.cell_size)
+    assert int(prod_das_sh.classified[jem_r, jem_c]) >= 5
+
+    prod_bul_ch = build_bulanan_raster(2026, 9, layer="CH", mode="ANALISIS")
+    assert prod_bul_ch.n_stations_used <= 52
+    assert all(pt["station_id"] not in ARG_STATION_IDS for pt in (prod_bul_ch.station_points or []))
+
+    prod_bul_sh = build_bulanan_raster(2026, 9, layer="SH", mode="ANALISIS")
+    assert prod_bul_sh.n_stations_used <= 52
+    assert all(pt["station_id"] not in ARG_STATION_IDS for pt in (prod_bul_sh.station_points or []))
+
+    # HTH Dasarian preserves 57-station scope (manual + ARG)
+    prod_hth = build_hth_dasarian_raster(2026, 9, 2)
+    assert prod_hth.n_stations_used <= 57
+    assert any(pt["station_id"] in ARG_STATION_IDS for pt in (prod_hth.station_points or []))
+
+    # 4. Concise Kumulatif date range title formatting
+    assert format_kumulatif_period_label(date(2026, 6, 11), date(2026, 6, 16)) == "11-16 Juni 2026"
+    assert format_kumulatif_period_label(date(2026, 5, 28), date(2026, 6, 3)) == "28 Mei - 03 Juni 2026"
+    assert format_kumulatif_period_label(date(2025, 12, 28), date(2026, 1, 3)) == "28 Desember 2025 - 03 Januari 2026"
+

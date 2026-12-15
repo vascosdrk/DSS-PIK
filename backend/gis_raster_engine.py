@@ -59,11 +59,75 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 GEO_ASSETS_DIR = PROJECT_ROOT / "backend" / "assets" / "geospatial"
 KECAMATAN_GEOJSON_PATH = GEO_ASSETS_DIR / "kepri_kecamatan.geojson"
 KABKOT_GEOJSON_PATH = GEO_ASSETS_DIR / "kepri_kabkot.geojson"
+LEGACY_GIS_NORMALS_PATH = PROJECT_ROOT / "backend" / "assets" / "gis_legacy_normals.json"
 
-# Bintan ARGs included alongside 18 Bintan manual stations for Harian/Kumulatif Bintan
-BINTAN_ALL_STATION_IDS = list(BINTAN_18_STATION_IDS) + ["21010603B", "21010802B"]
+# Strictly 18 manual Pulau Bintan & Tanjungpinang stations (legacy GIS_BINTAN_*.py parity; excludes ARGs & Tambelan)
+BINTAN_MANUAL_18_STATION_IDS = list(BINTAN_18_STATION_IDS)
 
 IDW_CHUNK_SIZE = 250_000
+
+
+@lru_cache(maxsize=1)
+def load_gis_legacy_normals() -> Dict[str, Any]:
+    """Load verbatim legacy GIS normal coordinates & values (NORM_DAS.csv 50 stns + Data_Norm_Kepri.xlsx 46 stns)."""
+    if not LEGACY_GIS_NORMALS_PATH.is_file():
+        raise FileNotFoundError(f"Legacy GIS normals asset not found: {LEGACY_GIS_NORMALS_PATH}")
+    return json.loads(LEGACY_GIS_NORMALS_PATH.read_text(encoding="utf-8"))
+
+
+def get_legacy_dasarian_normal_points(month: int, dasarian: int) -> Tuple[List[float], List[float], List[float]]:
+    """Return (lons, lats, vals) for a dekad strictly from NORM_DAS.csv (50 valid stations; keeps 0.0 like ArcPy)."""
+    data = load_gis_legacy_normals()
+    key = f"{int(month):02d}-{int(dasarian)}"
+    lons, lats, vals = [], [], []
+    for rec in data.get("dasarian_norm_csv", []):
+        v = (rec.get("dekad_normals") or {}).get(key)
+        lon, lat = rec.get("lon"), rec.get("lat")
+        if v is None or lon is None or lat is None:
+            continue
+        fv = float(v)
+        if np.isfinite(fv) and np.isfinite(float(lon)) and np.isfinite(float(lat)):
+            lons.append(float(lon))
+            lats.append(float(lat))
+            vals.append(fv)
+    return lons, lats, vals
+
+
+def get_legacy_bulanan_normal_points(month: int) -> Tuple[List[float], List[float], List[float]]:
+    """Return (lons, lats, vals) for a month strictly from Data_Norm_Kepri.xlsx (46 stations)."""
+    data = load_gis_legacy_normals()
+    key = f"{int(month):02d}"
+    lons, lats, vals = [], [], []
+    for rec in data.get("bulanan_norm_xlsx", []):
+        v = (rec.get("monthly_normals") or {}).get(key)
+        lon, lat = rec.get("lon"), rec.get("lat")
+        if v is None or lon is None or lat is None:
+            continue
+        fv = float(v)
+        if np.isfinite(fv) and np.isfinite(float(lon)) and np.isfinite(float(lat)):
+            lons.append(float(lon))
+            lats.append(float(lat))
+            vals.append(fv)
+    return lons, lats, vals
+
+
+def format_kumulatif_period_label(start_d: date, end_d: date) -> str:
+    """Concise BMKG Bintan Kumulatif date range label matching office template:
+    - Same month & year: '11-16 Juni 2026'
+    - Different month, same year: '28 Mei - 03 Juni 2026'
+    - Different year: '28 Desember 2025 - 03 Januari 2026'
+    """
+    if start_d.year == end_d.year and start_d.month == end_d.month:
+        return f"{start_d.day:02d}-{end_d.day:02d} {MONTH_NAMES_ID[start_d.month]} {start_d.year}"
+    if start_d.year == end_d.year:
+        return (
+            f"{start_d.day:02d} {MONTH_NAMES_ID[start_d.month]} - "
+            f"{end_d.day:02d} {MONTH_NAMES_ID[end_d.month]} {start_d.year}"
+        )
+    return (
+        f"{start_d.day:02d} {MONTH_NAMES_ID[start_d.month]} {start_d.year} - "
+        f"{end_d.day:02d} {MONTH_NAMES_ID[end_d.month]} {end_d.year}"
+    )
 
 
 @dataclass(frozen=True)
@@ -217,7 +281,7 @@ def idw_interpolate_points(
     *,
     mode: str = "VARIABLE",
     k: int = 30,
-    max_dist: float = 3.0,
+    max_dist: Optional[float] = 3.0,
     radius: float = 0.5,
     power: float = 2.0,
     chunk_size: int = IDW_CHUNK_SIZE,
@@ -260,10 +324,11 @@ def idw_interpolate_points(
     if mode_u == "VARIABLE":
         tree = cKDTree(st_coords)
         k_eff = min(int(k), n_st)
+        dist_ub = np.inf if max_dist is None else float(max_dist)
         for s in range(0, n_targets, chunk_size):
             e = min(s + chunk_size, n_targets)
             q_pts = np.column_stack((target_lons[s:e], target_lats[s:e]))
-            dists, idxs = tree.query(q_pts, k=k_eff, distance_upper_bound=float(max_dist))
+            dists, idxs = tree.query(q_pts, k=k_eff, distance_upper_bound=dist_ub)
             if k_eff == 1:
                 dists = dists[:, None]
                 idxs = idxs[:, None]
@@ -342,7 +407,7 @@ def idw_interpolate_on_mask(
     *,
     mode: str = "VARIABLE",
     k: int = 30,
-    max_dist: float = 3.0,
+    max_dist: Optional[float] = 3.0,
     radius: float = 0.5,
     power: float = 2.0,
 ) -> np.ndarray:
@@ -601,7 +666,8 @@ def build_dasarian_ch_sh_raster(
         val_by_sid = {sid: info["ch_mm"] for sid, info in obs_map.items() if info.get("ch_mm") is not None}
 
     if lyr == "CH":
-        lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid)
+        # Strict legacy GIS_KEPRI_DASARIAN_output_tif.py parity: 52 active manual stations ONLY (exclude 5 ARGs)
+        lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=manual_ids)
         if not vals:
             raise ValueError(f"Tidak ada data CH {md} tersedia untuk {period_label}.")
         interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
@@ -610,23 +676,20 @@ def build_dasarian_ch_sh_raster(
         layer_tag = "CURAH_HUJAN"
         title_str = f"PETA {md} CURAH HUJAN DASARIAN"
     else:
-        # SH strictly uses 52 manual stations and ArcPy raster ratio IDW(CH_52) / IDW(Normal_52) * 100
+        # Strict legacy GIS_KEPRI_DASARIAN_output_tif.py parity:
+        # IDW(CH_52_manual) / IDW(NORM_DAS.csv 50 valid stations, keeping 0.0 cells) * 100
         lons_c, lats_c, vals_c, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=manual_ids)
         if not vals_c:
             raise ValueError(f"Tidak ada data CH manual ({md}) tersedia untuk Sifat Hujan {period_label}.")
 
-        norm_by_sid: Dict[str, float] = {}
-        for sid in manual_ids:
-            nval, _ = get_station_normal(sid, m, d, resolution="DASARIAN")
-            # Exclude zero-normal stations (e.g. Teluk Buton Apr II = 0) from normal IDW layer
-            if nval is not None and nval > 0.0:
-                norm_by_sid[sid] = nval
-        lons_n, lats_n, vals_n, _ = _extract_valid_xyv(stations_map, norm_by_sid, allowed_sids=manual_ids)
+        lons_n, lats_n, vals_n = get_legacy_dasarian_normal_points(m, d)
+        if not vals_n:
+            raise ValueError(f"Tidak ada data normal GIS legacy (NORM_DAS.csv) untuk {period_label}.")
 
         ch_idw = idw_interpolate_on_mask(grid, lons_c, lats_c, vals_c, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
         norm_idw = idw_interpolate_on_mask(grid, lons_n, lats_n, vals_n, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
         with np.errstate(divide="ignore", invalid="ignore"):
-            sh_pct = np.where(norm_idw > 0.0, (ch_idw / norm_idw) * 100.0, np.nan)
+            sh_pct = np.where(norm_idw > 1e-12, (ch_idw / norm_idw) * 100.0, np.nan)
         land_cls = reclassify_sh_7class(sh_pct)
         raster = scatter_land_classes_to_raster(grid, land_cls)
         layer_tag = "SIFAT_HUJAN"
@@ -733,13 +796,13 @@ def build_harian_bintan_raster(
     target_date_str: str,
     force_extreme: bool = False,
 ) -> RasterProduct:
-    """Family C: Harian Pulau Bintan @ 0.00015 deg, Fixed Radius 0.5 deg, 6-class."""
+    """Family C: Harian Pulau Bintan @ 0.00015 deg, VARIABLE 12 (p=2, unlimited dist), 18 manual Bintan stations only."""
     target_d = date.fromisoformat(str(target_date_str).strip()[:10])
     m_name = MONTH_NAMES_ID[target_d.month]
     period_label = f"{target_d.day:02d} {m_name} {target_d.year}"
     stations_map = _stations_by_id()
 
-    placeholders = ",".join(["%s"] * len(BINTAN_ALL_STATION_IDS))
+    placeholders = ",".join(["%s"] * len(BINTAN_MANUAL_18_STATION_IDS))
     val_by_sid: Dict[str, float] = {}
     with get_db() as conn:
         with conn.cursor() as cur:
@@ -752,7 +815,7 @@ def build_harian_bintan_raster(
                   AND COALESCE(UPPER(obs_status), '') != 'VOID'
                   AND UPPER(station_id) IN ({placeholders})
                 """,
-                [target_d.isoformat()] + BINTAN_ALL_STATION_IDS,
+                [target_d.isoformat()] + BINTAN_MANUAL_18_STATION_IDS,
             )
             for row in cur.fetchall():
                 val = normalize_daily_rainfall_for_accumulation(
@@ -764,13 +827,14 @@ def build_harian_bintan_raster(
                 if val is not None:
                     val_by_sid[row["station_id"]] = val
 
-    lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=BINTAN_ALL_STATION_IDS)
+    lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=BINTAN_MANUAL_18_STATION_IDS)
     if not vals:
         raise ValueError(f"Tidak ada data curah hujan Pulau Bintan pada tanggal {target_d.isoformat()}.")
 
     is_extreme = bool(force_extreme) or any(v > EXTREME_DAILY_THRESHOLD_MM for v in vals)
     grid = get_domain_land_mask("BINTAN", 0.00015)
-    interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="FIXED_RADIUS", radius=0.5, power=2.0)
+    # Exact ArcGIS Spatial Analyst runtime parity for Idw(..., "RADIUS 0.5 1") -> VARIABLE 12 unlimited
+    interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="VARIABLE", k=12, max_dist=None, power=2.0)
     land_cls = reclassify_harian_bintan_6class(interp)
     raster = scatter_land_classes_to_raster(grid, land_cls)
 
@@ -804,18 +868,15 @@ def build_kumulatif_bintan_raster(
     end_date_str: str,
     force_extreme: bool = False,
 ) -> RasterProduct:
-    """Family D: Kumulatif Pulau Bintan @ 0.0005 deg, Fixed Radius 0.15 deg, 6-class."""
+    """Family D: Kumulatif Pulau Bintan @ 0.0005 deg, VARIABLE 12 (p=2, unlimited dist), 18 manual Bintan stations only."""
     start_d = date.fromisoformat(str(start_date_str).strip()[:10])
     end_d = date.fromisoformat(str(end_date_str).strip()[:10])
     if end_d < start_d:
         raise ValueError("end_date harus >= start_date.")
 
-    period_label = (
-        f"{start_d.day:02d} {MONTH_NAMES_ID[start_d.month]} {start_d.year} "
-        f"s.d. {end_d.day:02d} {MONTH_NAMES_ID[end_d.month]} {end_d.year}"
-    )
+    period_label = format_kumulatif_period_label(start_d, end_d)
     stations_map = _stations_by_id()
-    placeholders = ",".join(["%s"] * len(BINTAN_ALL_STATION_IDS))
+    placeholders = ",".join(["%s"] * len(BINTAN_MANUAL_18_STATION_IDS))
 
     totals: Dict[str, float] = {}
     with get_db() as conn:
@@ -829,7 +890,7 @@ def build_kumulatif_bintan_raster(
                   AND COALESCE(UPPER(obs_status), '') != 'VOID'
                   AND UPPER(station_id) IN ({placeholders})
                 """,
-                [start_d.isoformat(), end_d.isoformat()] + BINTAN_ALL_STATION_IDS,
+                [start_d.isoformat(), end_d.isoformat()] + BINTAN_MANUAL_18_STATION_IDS,
             )
             for row in cur.fetchall():
                 val = normalize_daily_rainfall_for_accumulation(
@@ -842,13 +903,14 @@ def build_kumulatif_bintan_raster(
                     sid = row["station_id"]
                     totals[sid] = totals.get(sid, 0.0) + val
 
-    lons, lats, vals, pts = _extract_valid_xyv(stations_map, totals, allowed_sids=BINTAN_ALL_STATION_IDS)
+    lons, lats, vals, pts = _extract_valid_xyv(stations_map, totals, allowed_sids=BINTAN_MANUAL_18_STATION_IDS)
     if not vals:
         raise ValueError(f"Tidak ada data curah hujan Pulau Bintan untuk rentang {start_d} s.d. {end_d}.")
 
     is_extreme = bool(force_extreme) or any(v > EXTREME_DAILY_THRESHOLD_MM for v in vals)
     grid = get_domain_land_mask("BINTAN", 0.0005)
-    interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="FIXED_RADIUS", radius=0.15, power=2.0)
+    # Exact ArcGIS Spatial Analyst runtime parity for Idw(..., "RADIUS 0.15 1") -> VARIABLE 12 unlimited
+    interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="VARIABLE", k=12, max_dist=None, power=2.0)
     land_cls = reclassify_harian_bintan_6class(interp)
     raster = scatter_land_classes_to_raster(grid, land_cls)
 
@@ -931,7 +993,8 @@ def build_bulanan_raster(
             val_by_sid = {sid: info["ch_mm"] for sid, info in obs_map.items() if info.get("ch_mm") is not None}
 
         if lyr == "CH":
-            lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid)
+            # Strict legacy GIS_KEPRI_BULANAN_output_tif.py parity: 52 active manual stations ONLY (exclude 5 ARGs)
+            lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=manual_ids)
             if not vals:
                 raise ValueError(f"Tidak ada data CH Bulanan ({md}) untuk {period_label}.")
             interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
@@ -939,19 +1002,18 @@ def build_bulanan_raster(
             map_type = f"{md}_CURAH_HUJAN"
             title_str = f"PETA {md} CURAH HUJAN BULANAN"
         else:
+            # Strict legacy GIS_KEPRI_BULANAN_output_tif.py parity:
+            # IDW(CH_52_manual) / IDW(Data_Norm_Kepri.xlsx 46 stations) * 100
             lons_c, lats_c, vals_c, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=manual_ids)
             if not vals_c:
                 raise ValueError(f"Tidak ada data CH Bulanan manual ({md}) untuk SH {period_label}.")
-            norm_by_sid: Dict[str, float] = {}
-            for sid in manual_ids:
-                nval, _ = get_station_normal(sid, m, None, resolution="BULANAN")
-                if nval is not None and nval > 0.0:
-                    norm_by_sid[sid] = nval
-            lons_n, lats_n, vals_n, _ = _extract_valid_xyv(stations_map, norm_by_sid, allowed_sids=manual_ids)
+            lons_n, lats_n, vals_n = get_legacy_bulanan_normal_points(m)
+            if not vals_n:
+                raise ValueError(f"Tidak ada data normal bulanan GIS legacy (Data_Norm_Kepri.xlsx) untuk {period_label}.")
             ch_idw = idw_interpolate_on_mask(grid, lons_c, lats_c, vals_c, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
             norm_idw = idw_interpolate_on_mask(grid, lons_n, lats_n, vals_n, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
             with np.errstate(divide="ignore", invalid="ignore"):
-                sh_pct = np.where(norm_idw > 0.0, (ch_idw / norm_idw) * 100.0, np.nan)
+                sh_pct = np.where(norm_idw > 1e-12, (ch_idw / norm_idw) * 100.0, np.nan)
             raster = scatter_land_classes_to_raster(grid, reclassify_sh_7class(sh_pct))
             map_type = f"{md}_SIFAT_HUJAN"
             title_str = f"PETA {md} SIFAT HUJAN BULANAN"
@@ -987,7 +1049,7 @@ def build_bulanan_raster(
                         hh_counts[sid] = 0.0
                     if val >= 0.5:
                         hh_counts[sid] += 1.0
-        lons, lats, vals, pts = _extract_valid_xyv(stations_map, hh_counts)
+        lons, lats, vals, pts = _extract_valid_xyv(stations_map, hh_counts, allowed_sids=manual_ids)
         if not vals:
             raise ValueError(f"Tidak ada data Hari Hujan Bulanan untuk {period_label}.")
         interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
