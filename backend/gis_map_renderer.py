@@ -557,7 +557,7 @@ def _draw_kepri_footer_title_box(ax, product: RasterProduct, *, compact: bool = 
                 l2 = f"BULAN {l2}" if not is_pred else l2
         l3 = "PROVINSI KEPULAUAN RIAU"
 
-    fs_t = 9.0 if not compact else 8.2
+    fs_t = 9.3 if not compact else 8.4
     ax.text(0.50, 0.94 if not is_hth else 0.96, l1, ha="center", va="top", fontsize=fs_t, fontweight="bold", color="#000000")
     ax.text(0.50, 0.83 if not is_hth else 0.86, l2, ha="center", va="top", fontsize=fs_t, fontweight="bold", color="#000000")
     ax.text(0.50, 0.72 if not is_hth else 0.76, l3, ha="center", va="top", fontsize=fs_t, fontweight="bold", color="#000000")
@@ -800,11 +800,11 @@ def render_layout_kepri_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     _draw_neighbor_land(ax_main)
 
     if is_hth:
-        _draw_kecamatan_boundaries(ax_main, geoms, facecolor="#EFECE4", edgecolor="#111111", linewidth=0.45, zorder=3)
+        _draw_kecamatan_boundaries(ax_main, geoms, facecolor="#EFECE4", edgecolor="#000000", linewidth=0.60, zorder=3)
         _plot_hth_station_markers(ax_main, product.station_points or [], xlim, ylim, marker_size=44)
     else:
         _imshow_raster_window(ax_main, product, xlim, ylim, cmap, norm)
-        _draw_kecamatan_boundaries(ax_main, geoms, facecolor="none", edgecolor="#111111", linewidth=0.40, zorder=4)
+        _draw_kecamatan_boundaries(ax_main, geoms, facecolor="none", edgecolor="#000000", linewidth=0.58, zorder=4)
 
     _draw_province_border_lines(ax_main)
 
@@ -850,50 +850,50 @@ def render_layout_kepri_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     # Render LAUT NATUNA cleanly across the northern sea in figure coordinates (never hidden behind insets)
     fig.text(0.758, 0.772, "L A U T   N A T U N A", fontsize=8.4, fontweight="bold", color="#0B3D78", ha="center", va="center", zorder=15)
 
-    # Inset 1 (Upper-Right Left): KEP. ANAMBAS (Thick Yellow Border #F4E842, clean >=5% margins)
+    # Inset 1 (Upper-Right Left): KEP. ANAMBAS (Thick Yellow Border #F4E842, ArcMap compact zoom)
     ax_anb = fig.add_axes([0.580, 0.728, 0.162, 0.220])
-    anb_xlim, anb_ylim = (105.30, 106.62), (2.20, 3.62)
+    anb_xlim, anb_ylim = (105.58, 106.50), (2.62, 3.50)
     ax_anb.set_xlim(anb_xlim)
     ax_anb.set_ylim(anb_ylim)
     _draw_ocean_gradient(ax_anb, anb_xlim, anb_ylim)
     anb_geoms = [g for g in geoms if "ANAMBAS" in g["kabkot"]]
     if is_hth:
-        _draw_kecamatan_boundaries(ax_anb, anb_geoms, facecolor="#EFECE4", edgecolor="#111111", linewidth=0.45, zorder=3)
+        _draw_kecamatan_boundaries(ax_anb, anb_geoms, facecolor="#EFECE4", edgecolor="#000000", linewidth=0.55, zorder=3)
         _plot_hth_station_markers(ax_anb, product.station_points or [], anb_xlim, anb_ylim, marker_size=36)
     else:
         _imshow_raster_window(ax_anb, product, anb_xlim, anb_ylim, cmap, norm, max_dim=800)
-        _draw_kecamatan_boundaries(ax_anb, anb_geoms, facecolor="none", edgecolor="#111111", linewidth=0.40, zorder=4)
-    ax_anb.set_xticks([105.7, 106.3])
-    ax_anb.set_yticks([2.6, 3.3])
+        _draw_kecamatan_boundaries(ax_anb, anb_geoms, facecolor="none", edgecolor="#000000", linewidth=0.55, zorder=4)
+    ax_anb.set_xticks([105.95, 106.45])
+    ax_anb.set_yticks([2.95, 3.42])
     ax_anb.set_xticklabels(["106° E", "107° E"], fontsize=5.6, fontweight="bold", color="#000000")
     ax_anb.set_yticklabels(["3° N", "4° N"], fontsize=5.6, fontweight="bold", color="#000000", rotation=90, va="center")
     ax_anb.tick_params(axis="x", top=True, bottom=True, labeltop=True, labelbottom=True, length=2.0, width=0.5, pad=1.5)
     ax_anb.tick_params(axis="y", left=True, right=True, labelleft=True, labelright=True, length=2.0, width=0.5, pad=1.5)
-    ax_anb.text(105.38, 3.44, "KEP. ANAMBAS", fontsize=7.2, fontweight="bold", color="#000000", ha="left", va="center", zorder=10)
+    ax_anb.text(105.62, 3.38, "KEP. ANAMBAS", fontsize=7.2, fontweight="bold", color="#000000", ha="left", va="center", zorder=10)
     for spine in ax_anb.spines.values():
         spine.set_edgecolor("#F4E842")
         spine.set_linewidth(2.3)
 
-    # Inset 2 (Upper-Right): P. NATUNA (Thick Red Border #D92027, clean >=5% margins)
+    # Inset 2 (Upper-Right): P. NATUNA (Thick Red Border #D92027, ArcMap compact zoom)
     ax_ntx = fig.add_axes([0.788, 0.655, 0.162, 0.293])
-    ntx_xlim, ntx_ylim = (107.48, 109.32), (2.22, 4.92)
+    ntx_xlim, ntx_ylim = (107.66, 109.18), (2.36, 4.34)
     ax_ntx.set_xlim(ntx_xlim)
     ax_ntx.set_ylim(ntx_ylim)
     _draw_ocean_gradient(ax_ntx, ntx_xlim, ntx_ylim)
     ntx_geoms = [g for g in geoms if "NATUNA" in g["kabkot"]]
     if is_hth:
-        _draw_kecamatan_boundaries(ax_ntx, ntx_geoms, facecolor="#EFECE4", edgecolor="#111111", linewidth=0.45, zorder=3)
+        _draw_kecamatan_boundaries(ax_ntx, ntx_geoms, facecolor="#EFECE4", edgecolor="#000000", linewidth=0.55, zorder=3)
         _plot_hth_station_markers(ax_ntx, product.station_points or [], ntx_xlim, ntx_ylim, marker_size=34)
     else:
         _imshow_raster_window(ax_ntx, product, ntx_xlim, ntx_ylim, cmap, norm, max_dim=800)
-        _draw_kecamatan_boundaries(ax_ntx, ntx_geoms, facecolor="none", edgecolor="#111111", linewidth=0.40, zorder=4)
-    ax_ntx.set_xticks([108.0, 109.0])
-    ax_ntx.set_yticks([3.0, 4.0])
+        _draw_kecamatan_boundaries(ax_ntx, ntx_geoms, facecolor="none", edgecolor="#000000", linewidth=0.55, zorder=4)
+    ax_ntx.set_xticks([108.0, 108.95])
+    ax_ntx.set_yticks([2.95, 3.95])
     ax_ntx.set_xticklabels(["108° E", "109° E"], fontsize=5.6, fontweight="bold", color="#000000")
     ax_ntx.set_yticklabels(["3° N", "4° N"], fontsize=5.6, fontweight="bold", color="#000000", rotation=90, va="center")
     ax_ntx.tick_params(axis="x", top=True, bottom=True, labeltop=True, labelbottom=True, length=2.0, width=0.5, pad=1.5)
     ax_ntx.tick_params(axis="y", left=True, right=True, labelleft=True, labelright=True, length=2.0, width=0.5, pad=1.5)
-    ax_ntx.text(108.45, 4.76, "P. NATUNA", fontsize=7.2, fontweight="bold", color="#000000", ha="center", va="center", zorder=10)
+    ax_ntx.text(108.66, 4.22, "P. NATUNA", fontsize=7.2, fontweight="bold", color="#000000", ha="center", va="center", zorder=10)
     for spine in ax_ntx.spines.values():
         spine.set_edgecolor("#D92027")
         spine.set_linewidth(2.3)
@@ -927,26 +927,26 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     cmap, norm = _build_cmap_and_norm(palette_key)
     is_hth = product.layer == "HTH"
 
-    # 6 panels (3 rows x 2 cols), clean WHITE background (#FFFFFF) with >=5% breathing margins (zero island clipping)
+    # 6 panels (3 rows x 2 cols), clean WHITE background (#FFFFFF), compact ArcMap ~90-96% island fill
     panels = [
-        ("Kabupaten Karimun", ("KARIMUN",), (103.20, 103.98), (0.45, 1.24), None, [("Kota Batam", 103.82, 1.12, 0)]),
-        ("Kota Batam", ("BATAM",), (103.64, 104.40), (0.46, 1.26), None, [("Kabupaten Karimun", 103.80, 0.85, 0)]),
+        ("Kabupaten Karimun", ("KARIMUN",), (103.24, 104.14), (0.46, 1.19), None, [("Kota Batam", 103.93, 1.10, 0)]),
+        ("Kota Batam", ("BATAM",), (103.64, 104.38), (0.58, 1.195), None, [("Kabupaten Karimun", 103.78, 0.85, 0)]),
         (
             "Kota Tanjungpinang &\nKabupaten Bintan",
             ("BINTAN", "TANJUNGPINANG"),
-            (104.16, 104.98),
-            (0.64, 1.30),
-            ("TAMBELAN", (107.25, 107.82), (0.82, 1.28)),
-            [("Kota Batam", 104.24, 0.72, -42)],
+            (104.19, 105.04),
+            (0.61, 1.30),
+            ("TAMBELAN", (107.40, 107.70), (0.88, 1.14)),
+            [("Kota Batam", 104.26, 0.69, -42)],
         ),
-        ("Kabupaten Lingga", ("LINGGA",), (103.95, 105.10), (-0.92, 0.56), None, []),
-        ("Kabupaten Anambas", ("KEPULAUAN ANAMBAS",), (105.32, 106.62), (2.22, 3.60), None, []),
+        ("Kabupaten Lingga", ("LINGGA",), (103.78, 105.33), (-0.72, 0.53), None, []),
+        ("Kabupaten Anambas", ("KEPULAUAN ANAMBAS",), (105.54, 106.54), (2.64, 3.455), None, []),
         (
             "Kabupaten Natuna",
             ("NATUNA",),
-            (107.55, 108.85),
-            (3.45, 4.86),
-            ("SUBI & SERASAN", (108.50, 109.24), (2.22, 3.13)),
+            (107.62, 109.20),
+            (3.55, 4.82),
+            ("SUBI & SERASAN", (108.42, 109.24), (2.26, 3.12)),
             [],
         ),
     ]
@@ -963,31 +963,37 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         ax.set_xlim(xlim)
         ax.set_ylim(ylim)
 
-        # Render full raster within viewport (matching template where adjacent islands appear cleanly on white bg)
+        # Render full raster within viewport + crisp solid-black 80-kecamatan boundaries (#000000)
         sub_geoms = [g for g in geoms if g["kabkot"] in kabs]
         if is_hth:
-            _draw_kecamatan_boundaries(ax, sub_geoms, facecolor="#EFECE4", edgecolor="#111111", linewidth=0.45, zorder=3)
+            _draw_kecamatan_boundaries(ax, sub_geoms, facecolor="#EFECE4", edgecolor="#000000", linewidth=0.68, zorder=3)
             _plot_hth_station_markers(ax, product.station_points or [], xlim, ylim, marker_size=32)
         else:
             _imshow_raster_window(ax, product, xlim, ylim, cmap, norm, max_dim=900)
-            _draw_kecamatan_boundaries(ax, sub_geoms, facecolor="none", edgecolor="#111111", linewidth=0.42, zorder=4)
+            _draw_kecamatan_boundaries(ax, sub_geoms, facecolor="none", edgecolor="#000000", linewidth=0.68, zorder=4)
 
-        # Uppercase kecamatan labels with de-overlap spacing + subtle white halo for readability
+        # Uppercase kecamatan labels with tuned de-overlap spacing (denser allowance for Kota Batam)
+        is_batam_panel = "BATAM" in kabs
         placed_pts: List[Tuple[float, float]] = []
-        min_dx = (xlim[1] - xlim[0]) * 0.13
-        min_dy = (ylim[1] - ylim[0]) * 0.055
+        min_dx = (xlim[1] - xlim[0]) * (0.075 if is_batam_panel else 0.115)
+        min_dy = (ylim[1] - ylim[0]) * (0.036 if is_batam_panel else 0.050)
+        min_area = 0.0003 if is_batam_panel else 0.0008
         for g in sorted(sub_geoms, key=lambda item: item["area"], reverse=True):
             lx, ly = g["label_xy"]
-            if not (xlim[0] + 0.02 <= lx <= xlim[1] - 0.02 and ylim[0] + 0.02 <= ly <= ylim[1] - 0.02 and g["area"] > 0.0012):
+            if not (xlim[0] + 0.015 <= lx <= xlim[1] - 0.015 and ylim[0] + 0.015 <= ly <= ylim[1] - 0.015 and g["area"] > min_area):
                 continue
+            # Avoid drawing labels underneath the upper-right mini-inset
+            if mini_inset is not None:
+                if lx > xlim[0] + (xlim[1] - xlim[0]) * 0.60 and ly > ylim[0] + (ylim[1] - ylim[0]) * 0.58:
+                    continue
             if any(abs(lx - px) < min_dx and abs(ly - py) < min_dy for px, py in placed_pts):
                 continue
             placed_pts.append((lx, ly))
             ax.text(
                 lx, ly, g["kecamatan"],
-                fontsize=4.6, fontweight="bold", color="#000000",
+                fontsize=4.3 if is_batam_panel else 4.6, fontweight="bold", color="#000000",
                 ha="center", va="center", zorder=6,
-                path_effects=[path_effects.withStroke(linewidth=1.1, foreground="#ffffff", alpha=0.75)],
+                path_effects=[path_effects.withStroke(linewidth=1.0, foreground="#ffffff", alpha=0.78)],
             )
 
         # Optional adjacent regency context notes
@@ -1012,21 +1018,36 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         # Optional crisp white-background upper-right mini inset (Tambelan / Subi-Serasan)
         if mini_inset is not None:
             in_lbl, ix, iy = mini_inset
-            in_w, in_h = pw * 0.36, ph * 0.39
+            in_w, in_h = pw * 0.38, ph * 0.41
             ax_in = fig.add_axes([left_xs[c_i] + pw - in_w, row_ys[r_i] + ph - in_h, in_w, in_h])
             ax_in.set_facecolor("#ffffff")
             ax_in.set_xlim(ix)
             ax_in.set_ylim(iy)
             if is_hth:
-                _draw_kecamatan_boundaries(ax_in, sub_geoms, facecolor="#EFECE4", edgecolor="#111111", linewidth=0.38, zorder=3)
+                _draw_kecamatan_boundaries(ax_in, sub_geoms, facecolor="#EFECE4", edgecolor="#000000", linewidth=0.58, zorder=3)
                 _plot_hth_station_markers(ax_in, product.station_points or [], ix, iy, marker_size=22)
             else:
                 _imshow_raster_window(ax_in, product, ix, iy, cmap, norm, max_dim=400)
-                _draw_kecamatan_boundaries(ax_in, sub_geoms, facecolor="none", edgecolor="#111111", linewidth=0.38, zorder=4)
+                _draw_kecamatan_boundaries(ax_in, sub_geoms, facecolor="none", edgecolor="#000000", linewidth=0.58, zorder=4)
             for g in sub_geoms:
                 lx, ly = g["label_xy"]
                 if ix[0] <= lx <= ix[1] and iy[0] <= ly <= iy[1]:
-                    ax_in.text(lx, ly, g["kecamatan"], fontsize=4.6, fontweight="bold", color="#000000", ha="center", va="center", zorder=6)
+                    k_nm = g["kecamatan"]
+                    # Prevent SERASAN and SERASAN TIMUR text overlap inside Subi/Serasan mini-inset
+                    dy_off = 0.0
+                    dx_off = 0.0
+                    if k_nm == "SERASAN":
+                        dy_off = 0.045
+                        dx_off = -0.04
+                    elif k_nm == "SERASAN TIMUR":
+                        dy_off = -0.055
+                        dx_off = 0.02
+                    ax_in.text(
+                        lx + dx_off, ly + dy_off, k_nm,
+                        fontsize=4.5, fontweight="bold", color="#000000",
+                        ha="center", va="center", zorder=6,
+                        path_effects=[path_effects.withStroke(linewidth=0.9, foreground="#ffffff", alpha=0.75)],
+                    )
             ax_in.set_xticks([])
             ax_in.set_yticks([])
             for spine in ax_in.spines.values():
@@ -1073,10 +1094,12 @@ def _draw_bintan_sidebar_top_box(ax, product: RasterProduct) -> None:
         l2 = "PULAU BINTAN"
         l3 = str(product.period_label or "").upper()
 
-    fs_l1 = 10.3 if len(l1) >= 30 else 11.4
-    ax.text(0.50, 0.94, l1, ha="center", va="top", fontsize=fs_l1, fontweight="bold", color="#000000")
-    ax.text(0.50, 0.82, l2, ha="center", va="top", fontsize=11.4, fontweight="bold", color="#000000")
-    ax.text(0.50, 0.70, l3, ha="center", va="top", fontsize=11.0, fontweight="bold", color="#000000")
+    # Enforce ONE identical uniform font size across ALL 3 primary title lines (zero shrinking of line 1)
+    longest_title_len = max(len(l1), len(l2), len(l3))
+    fs_title = 10.3 if longest_title_len >= 34 else 10.8
+    ax.text(0.50, 0.94, l1, ha="center", va="top", fontsize=fs_title, fontweight="bold", color="#000000")
+    ax.text(0.50, 0.82, l2, ha="center", va="top", fontsize=fs_title, fontweight="bold", color="#000000")
+    ax.text(0.50, 0.70, l3, ha="center", va="top", fontsize=fs_title, fontweight="bold", color="#000000")
 
     logo = _load_logo_array()
     if logo is not None:
@@ -1208,8 +1231,8 @@ def render_layout_bintan_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         Rectangle((0.008, 0.012), 0.984, 0.976, fill=False, edgecolor="#000000", linewidth=1.2, transform=fig.transFigure)
     )
 
-    # Left ~65% Map Frame focused on Pulau Bintan & Kota Tanjungpinang (exact measured ArcMap BINTAN_Day.mxd framing)
-    ax_map = fig.add_axes([0.038, 0.048, 0.634, 0.922])
+    # Left ~64% Map Frame focused on Pulau Bintan & Kota Tanjungpinang (exact measured ArcMap BINTAN_Day.mxd framing)
+    ax_map = fig.add_axes([0.036, 0.048, 0.630, 0.922])
     xlim = (104.195, 104.930)
     ylim = (0.575, 1.335)
     ax_map.set_xlim(xlim)
@@ -1226,11 +1249,11 @@ def render_layout_bintan_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     ]
 
     if is_hth:
-        _draw_kecamatan_boundaries(ax_map, bintan_geoms, facecolor="#EFECE4", edgecolor="#111111", linewidth=0.75, zorder=3)
+        _draw_kecamatan_boundaries(ax_map, bintan_geoms, facecolor="#EFECE4", edgecolor="#000000", linewidth=0.80, zorder=3)
         _plot_hth_station_markers(ax_map, product.station_points or [], xlim, ylim, marker_size=55)
     else:
         _imshow_raster_window(ax_map, product, xlim, ylim, cmap, norm, max_dim=1400)
-        _draw_kecamatan_boundaries(ax_map, bintan_geoms, facecolor="none", edgecolor="#111111", linewidth=0.75, zorder=4)
+        _draw_kecamatan_boundaries(ax_map, bintan_geoms, facecolor="none", edgecolor="#000000", linewidth=0.80, zorder=4)
 
     # Kecamatan labels with de-overlapping positions + subtle crisp 0.7pt white halo (ArcMap parity)
     for g in bintan_geoms:
@@ -1267,11 +1290,11 @@ def render_layout_bintan_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         spine.set_edgecolor("#000000")
         spine.set_linewidth(1.2)
 
-    # Right ~31%: 3 Separate Vertically Stacked Black-Framed Boxes (fill=False so borders never cover content!)
+    # Right ~31%: 3 Separate Vertically Stacked Black-Framed Boxes (widened slightly so uniform title fits cleanly)
     sb_boxes = [
-        (0.682, 0.682, 0.300, 0.288),  # Top: Title + Logo + Stamet RHF
-        (0.682, 0.318, 0.300, 0.354),  # Middle: KETERANGAN + Legend
-        (0.682, 0.048, 0.300, 0.260),  # Bottom: Compass + Scalebar + Sumber Data
+        (0.678, 0.682, 0.307, 0.288),  # Top: Title + Logo + Stamet RHF
+        (0.678, 0.318, 0.307, 0.354),  # Middle: KETERANGAN + Legend
+        (0.678, 0.048, 0.307, 0.260),  # Bottom: Compass + Scalebar + Sumber Data
     ]
     _draw_bintan_sidebar_top_box(fig.add_axes(list(sb_boxes[0])), product)
     _draw_bintan_sidebar_legend_box(fig.add_axes(list(sb_boxes[1])), palette_key)

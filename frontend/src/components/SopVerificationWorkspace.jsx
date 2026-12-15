@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 import GisMapGeneratorPanel from './GisMapGeneratorPanel';
-import KartuHujanForm from './KartuHujanForm';
 
 const MONTHS_ID = [
   { value: 1, label: 'Januari' },
@@ -66,12 +65,19 @@ function fmtNum(val, digits = 2) {
   return Number(val).toFixed(digits);
 }
 
-export default function SopVerificationWorkspace({ activePeriodId }) {
+export default function SopVerificationWorkspace({ activePeriodId, externalGisPreset = null }) {
   const initial = useMemo(() => parsePeriodDefaults(activePeriodId), [activePeriodId]);
 
   // Sub-tab: 'operasional' | 'sifat-hujan' | 'verifikasi' | 'pemetaan'
-  const [subTab, setSubTab] = useState('operasional');
-  const [gisPreset, setGisPreset] = useState(null);
+  const [subTab, setSubTab] = useState(externalGisPreset ? 'pemetaan' : 'operasional');
+  const [gisPreset, setGisPreset] = useState(externalGisPreset);
+
+  useEffect(() => {
+    if (externalGisPreset) {
+      setGisPreset(externalGisPreset);
+      setSubTab('pemetaan');
+    }
+  }, [externalGisPreset]);
 
   // Shared period controls
   const [year, setYear] = useState(initial.year);
@@ -365,25 +371,6 @@ export default function SopVerificationWorkspace({ activePeriodId }) {
       {/* ===================================================================== */}
       {subTab === 'operasional' && (
         <div className="sop-section-stack">
-          {/* 0. Multi-Region "Kartu Hujan" Manual Daily Input Form */}
-          <KartuHujanForm
-            selectedDate={dailyDate}
-            onDateChange={(nextDate) => setDailyDate(nextDate)}
-            onSaved={(savedDate) => {
-              fetchDailySummary(savedDate);
-              fetchCompleteness(year, month, dasarian);
-            }}
-            onOpenExtremeMap={(targetDate) => {
-              setGisPreset({
-                mapFamily: 'HARIAN_BINTAN',
-                date: targetDate,
-                forceExtreme: true,
-                nonce: Date.now(),
-              });
-              setSubTab('pemetaan');
-            }}
-          />
-
           {/* A. Daily Extreme Alert & 18-Station Bintan Recap (SOP H2 & H3) */}
           <section className="sop-panel">
             <div className="sop-panel-head">

@@ -15,11 +15,12 @@ import {
   PlusCircle,
   UploadCloud,
   Edit3,
+  ClipboardEdit,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 import RainfallInputModal from './RainfallInputModal';
 
-export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenIngestion, onOpenManagement }) {
+export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenIngestion, onOpenManagement, onOpenKartuHujan }) {
   const [columnsData, setColumnsData] = useState([]);
   const [tableRows, setTableRows] = useState([]);
   const [meta, setMeta] = useState(null);
@@ -184,6 +185,17 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
             <span className="badge-meta-value">{columnsData.length || 57} Stasiun</span>
           </div>
           <div className="flex items-center flex-wrap gap-2">
+            {onOpenKartuHujan && (
+              <button
+                type="button"
+                className="btn-kartu-hujan-cta"
+                onClick={onOpenKartuHujan}
+                title="Buka pop-up Kartu Hujan (Input Manual harian cepat multi-wilayah)"
+              >
+                <ClipboardEdit size={15} />
+                <span>Kartu Hujan (Input Manual)</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn-input-rainfall-cta"

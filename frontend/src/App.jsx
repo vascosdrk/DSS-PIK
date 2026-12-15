@@ -47,8 +47,9 @@ export default function App() {
   const [officialMapModalOpen, setOfficialMapModalOpen] = useState(false);
   const [officialMapType, setOfficialMapType] = useState('PDKM');
 
-  // Navigation Tab: 'dashboard' | 'data' | 'kamus'
+  // Navigation Tab: 'dashboard' | 'data' | 'sop' | 'kamus'
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [pendingGisPreset, setPendingGisPreset] = useState(null);
 
   // Icon-Only Vertical Rail Sidebar (open by default on load; toggled strictly by clicking the DSS-PIK logo)
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -1004,6 +1005,15 @@ export default function App() {
                 fetchData(selectedPeriodId, true);
                 fetchReadiness(selectedPeriodId);
               }}
+              onNavigateExtremeMap={(targetDate) => {
+                setPendingGisPreset({
+                  mapFamily: 'HARIAN_BINTAN',
+                  date: targetDate,
+                  forceExtreme: true,
+                  nonce: Date.now(),
+                });
+                setActiveTab('sop');
+              }}
             />
           </ErrorBoundary>
         </main>
@@ -1013,7 +1023,10 @@ export default function App() {
       {activeTab === 'sop' && (
         <main className="main-content sop-tab-main">
           <ErrorBoundary name="Operasional SOP & Verifikasi">
-            <SopVerificationWorkspace activePeriodId={selectedPeriodId} />
+            <SopVerificationWorkspace
+              activePeriodId={selectedPeriodId}
+              externalGisPreset={pendingGisPreset}
+            />
           </ErrorBoundary>
         </main>
       )}

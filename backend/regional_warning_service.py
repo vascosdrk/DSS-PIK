@@ -163,14 +163,17 @@ _STATION_KECAMATAN_MAP: Optional[Dict[str, Dict[str, str]]] = None
 
 def get_canonical_kecamatan_list() -> List[Dict[str, Any]]:
     """
-    Returns the canonical 59 kecamatan of Kepulauan Riau loaded from
-    data/reference/boundaries/kepri_kecamatan.geojson.
+    Returns the canonical 80 kecamatan of Kepulauan Riau loaded from
+    data/reference/boundaries/kepri_kecamatan.geojson (falling back to
+    backend/assets/geospatial/kepri_kecamatan.geojson in Docker deployments).
     """
     global _KECAMATAN_REGISTRY
     if _KECAMATAN_REGISTRY is not None:
         return _KECAMATAN_REGISTRY
 
     geojson_path = DOCS_DIR.parent / "data" / "reference" / "boundaries" / "kepri_kecamatan.geojson"
+    if not geojson_path.exists():
+        geojson_path = Path(__file__).resolve().parent / "assets" / "geospatial" / "kepri_kecamatan.geojson"
     if not geojson_path.exists():
         raise FileNotFoundError(f"Kecamatan GeoJSON not found at: {geojson_path}")
 

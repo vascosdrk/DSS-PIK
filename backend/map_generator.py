@@ -86,6 +86,8 @@ PDCHT_TEMPLATE_PATH = ROOT_DIR / "data" / "reference" / "map_templates" / "01. P
 KABKOT_GEOJSON_PATH = ROOT_DIR / "data" / "reference" / "boundaries" / "kepri_kabkot.geojson"
 KECAMATAN_GPKG_PATH = ROOT_DIR / "data" / "reference" / "boundaries" / "kepri_kecamatan.gpkg"
 KECAMATAN_GEOJSON_PATH = ROOT_DIR / "data" / "reference" / "boundaries" / "kepri_kecamatan.geojson"
+KECAMATAN_ASSET_GEOJSON_PATH = ROOT_DIR / "backend" / "assets" / "geospatial" / "kepri_kecamatan.geojson"
+KABKOT_ASSET_GEOJSON_PATH = ROOT_DIR / "backend" / "assets" / "geospatial" / "kepri_kabkot.geojson"
 OUTPUT_DIR = ROOT_DIR / "data" / "operational" / "maps"
 GEOMETRY_VERSION = "BATASWILAYAH_KECAMATAN.gdb::BATAS_KECAMATAN_AR::80_KECAMATAN_EPSG4326"
 
@@ -280,7 +282,7 @@ def get_regency_masks(arr: np.ndarray) -> Dict[str, np.ndarray]:
 
 def _get_kecamatan_spatial_fields(h: int = 1170, w: int = 1653) -> Dict[str, Any]:
     """
-    Loads all 59 kecamatan boundaries from kepri_kecamatan.geojson and rasterizes them
+    Loads all 80 canonical kecamatan boundaries from kepri_kecamatan.geojson and rasterizes them
     onto the 1653x1170 canvas using the 3 BMKG affine transformations.
     """
     global _KEC_SPATIAL_CACHE
@@ -290,10 +292,11 @@ def _get_kecamatan_spatial_fields(h: int = 1170, w: int = 1653) -> Dict[str, Any
     import geopandas as gpd
     from shapely.affinity import affine_transform
 
-    if not KECAMATAN_GEOJSON_PATH.exists():
-        raise FileNotFoundError(f"Kecamatan GeoJSON not found at: {KECAMATAN_GEOJSON_PATH}")
+    kec_path = KECAMATAN_GEOJSON_PATH if KECAMATAN_GEOJSON_PATH.exists() else KECAMATAN_ASSET_GEOJSON_PATH
+    if not kec_path.exists():
+        raise FileNotFoundError(f"Kecamatan GeoJSON not found at: {KECAMATAN_GEOJSON_PATH} or {KECAMATAN_ASSET_GEOJSON_PATH}")
 
-    gdf = gpd.read_file(KECAMATAN_GEOJSON_PATH)
+    gdf = gpd.read_file(kec_path)
 
     sx_main = 1313.0 / 6.0
     sy_main = -657.0 / 3.0
@@ -717,18 +720,22 @@ def _render_map_typography_and_contact(
         y_draw = target_top - offset_y
         draw.text((cx - tw // 2, y_draw), text, fill=fill, font=font)
 
-    # Auto-fit title width if any line exceeds box width (490 px)
-    for target_top, line_txt in (
+    # Enforce ONE identical uniform font size across ALL 4 primary map title lines
+    title_rows = (
         (820, title_line1),
         (849, title_line2),
         (878, title_line3),
         (906, title_line4),
-    ):
-        f_use = font_title
-        bbox = draw.textbbox((0, 0), line_txt, font=f_use)
-        if (bbox[2] - bbox[0]) > 490:
-            f_use = _load_truetype_font(20, bold=True)
-        draw_centered(target_top, line_txt, f_use, fill=(0, 0, 0))
+    )
+    uniform_title_size = 23
+    for candidate_size in range(23, 18, -1):
+        cand_font = _load_truetype_font(candidate_size, bold=True)
+        if all((draw.textbbox((0, 0), txt, font=cand_font)[2] - draw.textbbox((0, 0), txt, font=cand_font)[0]) <= 490 for _, txt in title_rows if txt):
+            uniform_title_size = candidate_size
+            break
+    font_title_uniform = _load_truetype_font(uniform_title_size, bold=True)
+    for target_top, line_txt in title_rows:
+        draw_centered(target_top, line_txt, font_title_uniform, fill=(0, 0, 0))
 
     # 2. Clear and re-render the complete bottom-left BMKG identity block [68, 1033, 573, 1138]
     #    using ONE unified TrueType typography configuration across station name, address,

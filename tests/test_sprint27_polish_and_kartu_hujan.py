@@ -198,11 +198,64 @@ def test_kartu_hujan_routes_and_frontend_wiring():
     assert "/api/v1/sop/kartu-hujan" in route_paths
 
     kh_comp = REPO_ROOT / "frontend" / "src" / "components" / "KartuHujanForm.jsx"
+    kh_modal = REPO_ROOT / "frontend" / "src" / "components" / "KartuHujanModal.jsx"
+    dc_src = (REPO_ROOT / "frontend" / "src" / "components" / "DataCenter.jsx").read_text(encoding="utf-8")
+    drt_src = (REPO_ROOT / "frontend" / "src" / "components" / "DailyRainfallTable.jsx").read_text(encoding="utf-8")
     sop_ws = (REPO_ROOT / "frontend" / "src" / "components" / "SopVerificationWorkspace.jsx").read_text(encoding="utf-8")
     cfg_src = (REPO_ROOT / "frontend" / "src" / "config.js").read_text(encoding="utf-8")
+
     assert kh_comp.is_file()
-    assert "KartuHujanForm" in sop_ws
+    assert kh_modal.is_file()
+    assert "KartuHujanModal" in dc_src
+    assert "Kartu Hujan (Input Manual)" in drt_src
+    assert "KartuHujanForm" not in sop_ws
     assert "SOP_KARTU_HUJAN" in cfg_src
+
+
+def test_sprint28_uniform_titles_compact_framing_and_80_kecamatan_parity():
+    from collections import Counter
+    from backend import gis_map_renderer, gis_raster_engine, map_generator, regional_warning_service
+
+    # 1. Uniform title font size across ALL title lines in both GIS and Warning map renderers
+    gis_src = (REPO_ROOT / "backend" / "gis_map_renderer.py").read_text(encoding="utf-8")
+    warn_src = (REPO_ROOT / "backend" / "map_generator.py").read_text(encoding="utf-8")
+    assert "ax.text(0.50, 0.94, l1, ha=\"center\", va=\"top\", fontsize=fs_title" in gis_src
+    assert "ax.text(0.50, 0.82, l2, ha=\"center\", va=\"top\", fontsize=fs_title" in gis_src
+    assert "ax.text(0.50, 0.70, l3, ha=\"center\", va=\"top\", fontsize=fs_title" in gis_src
+    assert "font_title_uniform" in warn_src
+
+    # 2. Compact Per-Pulau framing (especially Anambas & Natuna) + enlarged KEPRI insets + solid #000000 borders
+    assert "anb_xlim, anb_ylim = (105.58, 106.50), (2.62, 3.50)" in gis_src
+    assert "ntx_xlim, ntx_ylim = (107.66, 109.18), (2.36, 4.34)" in gis_src
+    assert '(\"Kabupaten Anambas\", (\"KEPULAUAN ANAMBAS\",), (105.54, 106.54), (2.64, 3.455)' in gis_src
+    assert 'edgecolor="#000000", linewidth=0.58' in gis_src
+    assert 'edgecolor="#000000", linewidth=0.68' in gis_src
+
+    # 3. Canonical 80-kecamatan boundary parity across ALL 4 modules
+    expected_counts = {
+        "BATAM": 12,
+        "BINTAN": 10,
+        "KARIMUN": 14,
+        "KEPULAUAN ANAMBAS": 10,
+        "LINGGA": 13,
+        "NATUNA": 17,
+        "TANJUNGPINANG": 4,
+    }
+    rws_list = regional_warning_service.get_canonical_kecamatan_list()
+    assert len(rws_list) == 80
+    assert dict(Counter(str(k.get("kabkot", "")).upper() for k in rws_list)) == expected_counts
+
+    mg_geoms = map_generator._load_official_kecamatan_geometries()
+    assert mg_geoms["count"] == 80
+    assert dict(Counter(str(f.get("kabkot", "")).upper() for f in mg_geoms["features"])) == expected_counts
+
+    gis_feats = gis_raster_engine.load_geojson_features("kecamatan")
+    assert len(gis_feats) == 80
+    assert dict(Counter(str((f.get("properties") or {}).get("KABKOT", "")).upper() for f in gis_feats)) == expected_counts
+
+    rend_geoms = gis_map_renderer._cached_kecamatan_geoms()
+    assert len(rend_geoms) == 80
+    assert dict(Counter(g["kabkot"] for g in rend_geoms)) == expected_counts
 
 
 # ==============================================================================

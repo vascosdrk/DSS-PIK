@@ -20,11 +20,17 @@ import DataDownloadModal from './DataDownloadModal';
 import DataIngestionModal from './DataIngestionModal';
 import EcmwfMatUploadModal from './EcmwfMatUploadModal';
 import RainfallInputModal from './RainfallInputModal';
+import KartuHujanModal from './KartuHujanModal';
 import SpiGeneratorModal from './SpiGeneratorModal';
 import OperationalDataManager from './OperationalDataManager';
 import ErrorBoundary from './ErrorBoundary';
 
-export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId = '2026-09-das2', onDataIngestionCommitted }) {
+export default function DataCenter({
+  initialSubTab = 'rainfall',
+  activePeriodId = '2026-09-das2',
+  onDataIngestionCommitted,
+  onNavigateExtremeMap,
+}) {
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab); // 'rainfall' | 'spi' | 'probability' | 'management'
   // 2-Level Forecast Hierarchy: Level 1 = Resolusi (DASARIAN | BULANAN), Level 2 = Jenis Data (PROBABILITAS | DETERMINISTIK)
   const [forecastResolution, setForecastResolution] = useState(
@@ -36,6 +42,7 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
   const [showIngestionModal, setShowIngestionModal] = useState(false);
   const [showEcmwfUnifiedModal, setShowEcmwfUnifiedModal] = useState(false);
   const [showRainfallInputModal, setShowRainfallInputModal] = useState(false);
+  const [showKartuHujanModal, setShowKartuHujanModal] = useState(false);
   const [showGeneratorModal, setShowGeneratorModal] = useState(false);
   const [generatorContext, setGeneratorContext] = useState({ resolution: 'DASARIAN', timescale: 30 });
   const [spiRefreshTrigger, setSpiRefreshTrigger] = useState(0);
@@ -192,6 +199,7 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
               onOpenDownload={handleOpenDownload}
               onOpenIngestion={handleOpenIngestion}
               onOpenManagement={handleOpenManagement}
+              onOpenKartuHujan={() => setShowKartuHujanModal(true)}
             />
           </div>
         )}
@@ -420,6 +428,25 @@ export default function DataCenter({ initialSubTab = 'rainfall', activePeriodId 
             setRefreshKey((prev) => prev + 1);
             if (onDataIngestionCommitted) {
               onDataIngestionCommitted(res);
+            }
+          }}
+        />
+      </ErrorBoundary>
+
+      <ErrorBoundary name="Kartu Hujan (Input Manual)">
+        <KartuHujanModal
+          isOpen={showKartuHujanModal}
+          onClose={() => setShowKartuHujanModal(false)}
+          onSaved={(_savedDate, saveData) => {
+            setRefreshKey((prev) => prev + 1);
+            if (onDataIngestionCommitted) {
+              onDataIngestionCommitted({ data_type: 'KARTU_HUJAN', data: saveData });
+            }
+          }}
+          onOpenExtremeMap={(targetDate) => {
+            setShowKartuHujanModal(false);
+            if (onNavigateExtremeMap) {
+              onNavigateExtremeMap(targetDate);
             }
           }}
         />

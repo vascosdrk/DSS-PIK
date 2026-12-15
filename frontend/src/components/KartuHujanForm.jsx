@@ -31,6 +31,7 @@ function formatLocalIsoDate(offsetDays = 0) {
 }
 
 export default function KartuHujanForm({
+  isModal = false,
   selectedDate,
   onDateChange,
   onSaved,
@@ -160,7 +161,10 @@ export default function KartuHujanForm({
   );
 
   return (
-    <section className="sop-panel kh-panel" aria-label="Kartu Hujan Manual Input">
+    <section
+      className={isModal ? 'kh-panel-modal' : 'sop-panel kh-panel'}
+      aria-label="Kartu Hujan Manual Input"
+    >
       <div className="sop-panel-head">
         <div>
           <div className="kh-eyebrow">
