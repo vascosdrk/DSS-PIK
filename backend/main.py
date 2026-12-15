@@ -5160,6 +5160,52 @@ def sop_export_hth_pusat_endpoint(
         raise HTTPException(status_code=500, detail=f"Gagal mengekspor Excel HTH Pusat: {e}")
 
 
+class KartuHujanEntryItem(BaseModel):
+    station_id: str
+    raw_value: Optional[str] = None
+
+
+class KartuHujanSaveRequest(BaseModel):
+    date: str
+    entries: List[KartuHujanEntryItem]
+
+
+@app.get(
+    "/api/v1/sop/kartu-hujan",
+    tags=["SOP & Verification"],
+    summary="Load multi-region Kartu Hujan daily rainfall form data in canonical 57-station order",
+)
+def sop_kartu_hujan_get_endpoint(
+    date: Optional[str] = Query(None, description="Observation date YYYY-MM-DD (defaults to today WIB)"),
+    region: str = Query("BINTAN", description="BINTAN | KARIMUN | LINGGA | NATUNA | BATAM | ANAMBAS | ARG | ALL"),
+):
+    from backend.sop_export_service import get_kartu_hujan_form_data
+    try:
+        return get_kartu_hujan_form_data(target_date_str=date, region=region)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal memuat data Kartu Hujan: {e}")
+
+
+@app.post(
+    "/api/v1/sop/kartu-hujan",
+    tags=["SOP & Verification"],
+    summary="Save multi-region Kartu Hujan manual daily rainfall entries into cews_rainfall_daily",
+)
+def sop_kartu_hujan_post_endpoint(payload: KartuHujanSaveRequest):
+    from backend.sop_export_service import save_kartu_hujan_entries
+    try:
+        return save_kartu_hujan_entries(
+            target_date_str=payload.date,
+            entries=[e.model_dump() for e in payload.entries],
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal menyimpan input Kartu Hujan: {e}")
+
+
 @app.get(
     "/api/v1/sop/sifat-hujan",
     tags=["SOP & Verification"],

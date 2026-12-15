@@ -37,6 +37,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import matplotlib
 matplotlib.use("Agg")
+# Unified Arial / Liberation Sans font parity across Windows & Linux Docker
+matplotlib.rcParams["font.family"] = "sans-serif"
+matplotlib.rcParams["font.sans-serif"] = ["Arial", "Liberation Sans", "Helvetica", "DejaVu Sans"]
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.collections import PatchCollection
 from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap, ListedColormap
@@ -847,9 +850,9 @@ def render_layout_kepri_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     # Render LAUT NATUNA cleanly across the northern sea in figure coordinates (never hidden behind insets)
     fig.text(0.758, 0.772, "L A U T   N A T U N A", fontsize=8.4, fontweight="bold", color="#0B3D78", ha="center", va="center", zorder=15)
 
-    # Inset 1 (Upper-Right Left): KEP. ANAMBAS (Thick Yellow Border #F4E842)
+    # Inset 1 (Upper-Right Left): KEP. ANAMBAS (Thick Yellow Border #F4E842, clean >=5% margins)
     ax_anb = fig.add_axes([0.580, 0.728, 0.162, 0.220])
-    anb_xlim, anb_ylim = (105.42, 106.62), (2.22, 3.60)
+    anb_xlim, anb_ylim = (105.30, 106.62), (2.20, 3.62)
     ax_anb.set_xlim(anb_xlim)
     ax_anb.set_ylim(anb_ylim)
     _draw_ocean_gradient(ax_anb, anb_xlim, anb_ylim)
@@ -860,20 +863,20 @@ def render_layout_kepri_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     else:
         _imshow_raster_window(ax_anb, product, anb_xlim, anb_ylim, cmap, norm, max_dim=800)
         _draw_kecamatan_boundaries(ax_anb, anb_geoms, facecolor="none", edgecolor="#111111", linewidth=0.40, zorder=4)
-    ax_anb.set_xticks([106.0, 106.5])
-    ax_anb.set_yticks([2.7, 3.3])
-    ax_anb.set_xticklabels(["106° E", "107° E"], fontsize=5.3, color="#000000")
-    ax_anb.set_yticklabels(["3° N", "4° N"], fontsize=5.3, color="#000000", rotation=90, va="center")
+    ax_anb.set_xticks([105.7, 106.3])
+    ax_anb.set_yticks([2.6, 3.3])
+    ax_anb.set_xticklabels(["106° E", "107° E"], fontsize=5.6, fontweight="bold", color="#000000")
+    ax_anb.set_yticklabels(["3° N", "4° N"], fontsize=5.6, fontweight="bold", color="#000000", rotation=90, va="center")
     ax_anb.tick_params(axis="x", top=True, bottom=True, labeltop=True, labelbottom=True, length=2.0, width=0.5, pad=1.5)
     ax_anb.tick_params(axis="y", left=True, right=True, labelleft=True, labelright=True, length=2.0, width=0.5, pad=1.5)
-    ax_anb.text(105.50, 3.32, "KEP. ANAMBAS", fontsize=6.8, fontweight="bold", color="#000000", ha="left", va="center", zorder=10)
+    ax_anb.text(105.38, 3.44, "KEP. ANAMBAS", fontsize=7.2, fontweight="bold", color="#000000", ha="left", va="center", zorder=10)
     for spine in ax_anb.spines.values():
         spine.set_edgecolor("#F4E842")
         spine.set_linewidth(2.3)
 
-    # Inset 2 (Upper-Right): P. NATUNA (Thick Red Border #D92027)
+    # Inset 2 (Upper-Right): P. NATUNA (Thick Red Border #D92027, clean >=5% margins)
     ax_ntx = fig.add_axes([0.788, 0.655, 0.162, 0.293])
-    ntx_xlim, ntx_ylim = (107.65, 109.25), (2.40, 4.88)
+    ntx_xlim, ntx_ylim = (107.48, 109.32), (2.22, 4.92)
     ax_ntx.set_xlim(ntx_xlim)
     ax_ntx.set_ylim(ntx_ylim)
     _draw_ocean_gradient(ax_ntx, ntx_xlim, ntx_ylim)
@@ -884,13 +887,13 @@ def render_layout_kepri_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     else:
         _imshow_raster_window(ax_ntx, product, ntx_xlim, ntx_ylim, cmap, norm, max_dim=800)
         _draw_kecamatan_boundaries(ax_ntx, ntx_geoms, facecolor="none", edgecolor="#111111", linewidth=0.40, zorder=4)
-    ax_ntx.set_xticks([108.0, 108.6, 109.1])
-    ax_ntx.set_yticks([3.0, 3.7, 4.4])
-    ax_ntx.set_xticklabels(["108° E", "109° E", "109° E"], fontsize=5.3, color="#000000")
-    ax_ntx.set_yticklabels(["3° N", "3° N", "4° N"], fontsize=5.3, color="#000000", rotation=90, va="center")
+    ax_ntx.set_xticks([108.0, 109.0])
+    ax_ntx.set_yticks([3.0, 4.0])
+    ax_ntx.set_xticklabels(["108° E", "109° E"], fontsize=5.6, fontweight="bold", color="#000000")
+    ax_ntx.set_yticklabels(["3° N", "4° N"], fontsize=5.6, fontweight="bold", color="#000000", rotation=90, va="center")
     ax_ntx.tick_params(axis="x", top=True, bottom=True, labeltop=True, labelbottom=True, length=2.0, width=0.5, pad=1.5)
     ax_ntx.tick_params(axis="y", left=True, right=True, labelleft=True, labelright=True, length=2.0, width=0.5, pad=1.5)
-    ax_ntx.text(108.55, 4.72, "P. NATUNA", fontsize=6.8, fontweight="bold", color="#000000", ha="center", va="center", zorder=10)
+    ax_ntx.text(108.45, 4.76, "P. NATUNA", fontsize=7.2, fontweight="bold", color="#000000", ha="center", va="center", zorder=10)
     for spine in ax_ntx.spines.values():
         spine.set_edgecolor("#D92027")
         spine.set_linewidth(2.3)
@@ -924,26 +927,26 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     cmap, norm = _build_cmap_and_norm(palette_key)
     is_hth = product.layer == "HTH"
 
-    # 6 panels (3 rows x 2 cols), clean WHITE background (#FFFFFF) matching official PerPulau template
+    # 6 panels (3 rows x 2 cols), clean WHITE background (#FFFFFF) with >=5% breathing margins (zero island clipping)
     panels = [
-        ("Kabupaten Karimun", ("KARIMUN",), (103.22, 103.90), (0.55, 1.18), None, [("Kota Batam", 103.75, 1.07, 0)]),
-        ("Kota Batam", ("BATAM",), (103.70, 104.35), (0.55, 1.24), None, [("Kabupaten Karimun", 103.85, 0.85, 0)]),
+        ("Kabupaten Karimun", ("KARIMUN",), (103.20, 103.98), (0.45, 1.24), None, [("Kota Batam", 103.82, 1.12, 0)]),
+        ("Kota Batam", ("BATAM",), (103.64, 104.40), (0.46, 1.26), None, [("Kabupaten Karimun", 103.80, 0.85, 0)]),
         (
             "Kota Tanjungpinang &\nKabupaten Bintan",
             ("BINTAN", "TANJUNGPINANG"),
-            (104.22, 104.96),
-            (0.68, 1.26),
-            ("TAMBELAN", (107.30, 107.78), (0.85, 1.24)),
-            [("Kota Batam", 104.29, 0.74, -42)],
+            (104.16, 104.98),
+            (0.64, 1.30),
+            ("TAMBELAN", (107.25, 107.82), (0.82, 1.28)),
+            [("Kota Batam", 104.24, 0.72, -42)],
         ),
-        ("Kabupaten Lingga", ("LINGGA",), (103.98, 105.05), (-0.75, 0.38), None, []),
-        ("Kabupaten Anambas", ("KEPULAUAN ANAMBAS",), (105.50, 106.58), (2.25, 3.55), None, []),
+        ("Kabupaten Lingga", ("LINGGA",), (103.95, 105.10), (-0.92, 0.56), None, []),
+        ("Kabupaten Anambas", ("KEPULAUAN ANAMBAS",), (105.32, 106.62), (2.22, 3.60), None, []),
         (
             "Kabupaten Natuna",
             ("NATUNA",),
             (107.55, 108.85),
             (3.45, 4.86),
-            ("SUBI & SERASAN", (108.70, 109.25), (2.40, 3.15)),
+            ("SUBI & SERASAN", (108.50, 109.24), (2.22, 3.13)),
             [],
         ),
     ]
@@ -1009,7 +1012,7 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         # Optional crisp white-background upper-right mini inset (Tambelan / Subi-Serasan)
         if mini_inset is not None:
             in_lbl, ix, iy = mini_inset
-            in_w, in_h = pw * 0.42, ph * 0.44
+            in_w, in_h = pw * 0.36, ph * 0.39
             ax_in = fig.add_axes([left_xs[c_i] + pw - in_w, row_ys[r_i] + ph - in_h, in_w, in_h])
             ax_in.set_facecolor("#ffffff")
             ax_in.set_xlim(ix)
@@ -1070,19 +1073,20 @@ def _draw_bintan_sidebar_top_box(ax, product: RasterProduct) -> None:
         l2 = "PULAU BINTAN"
         l3 = str(product.period_label or "").upper()
 
-    ax.text(0.50, 0.94, l1, ha="center", va="top", fontsize=7.8, fontweight="bold", color="#000000")
-    ax.text(0.50, 0.84, l2, ha="center", va="top", fontsize=7.8, fontweight="bold", color="#000000")
-    ax.text(0.50, 0.74, l3, ha="center", va="top", fontsize=7.5, fontweight="bold", color="#000000")
+    fs_l1 = 10.3 if len(l1) >= 30 else 11.4
+    ax.text(0.50, 0.94, l1, ha="center", va="top", fontsize=fs_l1, fontweight="bold", color="#000000")
+    ax.text(0.50, 0.82, l2, ha="center", va="top", fontsize=11.4, fontweight="bold", color="#000000")
+    ax.text(0.50, 0.70, l3, ha="center", va="top", fontsize=11.0, fontweight="bold", color="#000000")
 
     logo = _load_logo_array()
     if logo is not None:
-        ab = AnnotationBbox(OffsetImage(logo, zoom=0.155), (0.50, 0.43), frameon=False)
+        ab = AnnotationBbox(OffsetImage(logo, zoom=0.145), (0.50, 0.42), frameon=False)
         ax.add_artist(ab)
 
     ax.text(
-        0.50, 0.17,
+        0.50, 0.175,
         "STASIUN METEOROLOGI RAJA HAJI FISABILILLAH\nTANJUNGPINANG",
-        ha="center", va="top", fontsize=6.6, fontweight="bold", color="#000000", linespacing=1.25,
+        ha="center", va="top", fontsize=8.0, fontweight="bold", color="#000000", linespacing=1.22,
     )
 
 
@@ -1091,35 +1095,35 @@ def _draw_bintan_sidebar_legend_box(ax, palette_key: str) -> None:
     ax.set_ylim(0, 1)
     ax.axis("off")
 
-    ax.text(0.03, 0.96, "KETERANGAN :", ha="left", va="top", fontsize=8.6, fontweight="bold", color="#000000")
+    ax.text(0.03, 0.96, "KETERANGAN :", ha="left", va="top", fontsize=10.2, fontweight="bold", color="#000000")
     # White bordered rectangle for Batas Kecamatan matching official Harian Bintan template
-    ax.add_patch(Rectangle((0.03, 0.805), 0.12, 0.068, facecolor="#ffffff", edgecolor="#000000", linewidth=0.6))
-    ax.text(0.18, 0.838, "Batas Kecamatan", ha="left", va="center", fontsize=7.6, color="#000000")
+    ax.add_patch(Rectangle((0.03, 0.795), 0.125, 0.072, facecolor="#ffffff", edgecolor="#000000", linewidth=0.65))
+    ax.text(0.18, 0.831, "Batas Kecamatan", ha="left", va="center", fontsize=9.0, fontweight="normal", color="#000000")
 
     if palette_key == "HARIAN_BINTAN":
         _, entries = LEGEND_SPECS["HARIAN_BINTAN"]
-        ax.text(0.03, 0.735, "CURAH HUJAN (mm) :", ha="left", va="top", fontsize=8.4, fontweight="bold", color="#000000")
+        ax.text(0.03, 0.730, "CURAH HUJAN (mm) :", ha="left", va="top", fontsize=10.0, fontweight="bold", color="#000000")
         for idx, (_c, hx, lbl) in enumerate(entries):
-            y = 0.595 - idx * 0.106
-            ax.add_patch(Rectangle((0.03, y), 0.125, 0.074, facecolor=hx, edgecolor="#333333", linewidth=0.55))
-            ax.text(0.18, y + 0.037, lbl, ha="left", va="center", fontsize=7.8, fontweight="bold", color="#000000")
+            y = 0.585 - idx * 0.108
+            ax.add_patch(Rectangle((0.03, y), 0.13, 0.076, facecolor=hx, edgecolor="#333333", linewidth=0.55))
+            ax.text(0.18, y + 0.038, lbl, ha="left", va="center", fontsize=9.5, fontweight="bold", color="#000000")
 
     elif palette_key in ("CH_DASARIAN", "CH_BULANAN"):
         _, entries = LEGEND_SPECS[palette_key]
-        ax.text(0.03, 0.745, "CURAH HUJAN (mm) :", ha="left", va="top", fontsize=8.0, fontweight="bold", color="#000000")
+        ax.text(0.03, 0.740, "CURAH HUJAN (mm) :", ha="left", va="top", fontsize=9.6, fontweight="bold", color="#000000")
         for idx, (_c, hx, lbl) in enumerate(entries):
-            y = 0.615 - idx * 0.072
-            ax.add_patch(Rectangle((0.03, y), 0.115, 0.052, facecolor=hx, edgecolor="#111111", linewidth=0.5))
-            ax.text(0.17, y + 0.026, lbl, ha="left", va="center", fontsize=7.0, fontweight="bold", color="#000000")
+            y = 0.610 - idx * 0.072
+            ax.add_patch(Rectangle((0.03, y), 0.12, 0.052, facecolor=hx, edgecolor="#111111", linewidth=0.5))
+            ax.text(0.175, y + 0.026, lbl, ha="left", va="center", fontsize=8.2, fontweight="bold", color="#000000")
         # Right-side group labels matching official Bintan Dasarian/Bulanan CH layout
         groups = [
-            ("RENDAH", 0.545),
-            ("MENENGAH", 0.330),
-            ("TINGGI", 0.150),
-            ("SANGAT\nTINGGI", 0.055),
+            ("RENDAH", 0.540),
+            ("MENENGAH", 0.325),
+            ("TINGGI", 0.145),
+            ("SANGAT\nTINGGI", 0.052),
         ]
         for glbl, gy in groups:
-            ax.text(0.62, gy, glbl, ha="left", va="center", fontsize=6.8, fontweight="bold", color="#1e293b")
+            ax.text(0.60, gy, glbl, ha="left", va="center", fontsize=7.6, fontweight="bold", color="#111111")
 
     elif palette_key == "SH":
         _, entries = LEGEND_SPECS["SH"]
@@ -1181,11 +1185,12 @@ def _draw_bintan_sidebar_bottom_box(ax, product: RasterProduct) -> None:
     )
     ax.text(
         0.03,
-        0.29,
+        0.295,
         f"Sumber Data :\n1. {data_lbl}\n    Tanjungpinang\n2. Peta Rupa Bumi Indonesia : BIG",
         ha="left",
         va="top",
-        fontsize=6.5,
+        fontsize=7.4,
+        fontweight="normal",
         color="#000000",
         linespacing=1.28,
     )
@@ -1203,10 +1208,10 @@ def render_layout_bintan_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         Rectangle((0.008, 0.012), 0.984, 0.976, fill=False, edgecolor="#000000", linewidth=1.2, transform=fig.transFigure)
     )
 
-    # Left ~65% Map Frame focused on Pulau Bintan & Kota Tanjungpinang (exact BINTAN_Day.mxd framing parity)
+    # Left ~65% Map Frame focused on Pulau Bintan & Kota Tanjungpinang (exact measured ArcMap BINTAN_Day.mxd framing)
     ax_map = fig.add_axes([0.038, 0.048, 0.634, 0.922])
-    xlim = (104.22, 104.92)
-    ylim = (0.58, 1.28)
+    xlim = (104.195, 104.930)
+    ylim = (0.575, 1.335)
     ax_map.set_xlim(xlim)
     ax_map.set_ylim(ylim)
 
@@ -1227,7 +1232,7 @@ def render_layout_bintan_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         _imshow_raster_window(ax_map, product, xlim, ylim, cmap, norm, max_dim=1400)
         _draw_kecamatan_boundaries(ax_map, bintan_geoms, facecolor="none", edgecolor="#111111", linewidth=0.75, zorder=4)
 
-    # Kecamatan labels with de-overlapping positions + subtle white halo for readability on dark colors
+    # Kecamatan labels with de-overlapping positions + subtle crisp 0.7pt white halo (ArcMap parity)
     for g in bintan_geoms:
         kname = g["kecamatan"]
         lx, ly = BINTAN_LABEL_OVERRIDES.get(kname, g["label_xy"])
@@ -1240,21 +1245,21 @@ def render_layout_bintan_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
                 ha="center",
                 va="center",
                 zorder=7,
-                path_effects=[path_effects.withStroke(linewidth=1.3, foreground="#ffffff", alpha=0.72)],
+                path_effects=[path_effects.withStroke(linewidth=0.75, foreground="#ffffff", alpha=0.65)],
             )
 
-    # Bold italic waterbody labels matching exact official Harian/Kumulatif Bintan template
-    ax_map.text(104.53, 1.242, "Laut Natuna", fontsize=12.5, fontweight="bold", style="italic", color="#000000", ha="center", va="center", zorder=8)
-    ax_map.text(104.29, 0.725, "Selat Riau", fontsize=12.0, fontweight="bold", style="italic", color="#000000", rotation=-40, ha="center", va="center", zorder=8)
-    ax_map.text(104.80, 0.665, "Selat Karimata", fontsize=12.0, fontweight="bold", style="italic", color="#000000", rotation=40, ha="center", va="center", zorder=8)
+    # Bold italic waterbody labels matching exact official ArcMap Harian/Kumulatif Bintan proportions (16-17 pt)
+    ax_map.text(104.535, 1.288, "Laut Natuna", fontsize=17.0, fontweight="bold", style="italic", color="#000000", ha="center", va="center", zorder=8)
+    ax_map.text(104.30, 0.715, "Selat Riau", fontsize=16.0, fontweight="bold", style="italic", color="#000000", rotation=-40, ha="center", va="center", zorder=8)
+    ax_map.text(104.79, 0.665, "Selat Karimata", fontsize=16.0, fontweight="bold", style="italic", color="#000000", rotation=40, ha="center", va="center", zorder=8)
 
-    # Fixed DMS ticks matching official template
+    # Fixed DMS ticks matching official template (7.8 pt Bold)
     xticks = [104 + 20 / 60, 104 + 30 / 60, 104 + 40 / 60, 104 + 50 / 60]
     yticks = [40 / 60, 50 / 60, 1.0, 1 + 10 / 60]
     ax_map.set_xticks(xticks)
     ax_map.set_yticks(yticks)
-    ax_map.set_xticklabels(["104°20'E", "104°30'E", "104°40'E", "104°50'E"], fontsize=7.0, fontweight="bold", color="#000000")
-    ax_map.set_yticklabels(["0°40'N", "0°50'N", "1°0'N", "1°10'N"], fontsize=7.0, fontweight="bold", color="#000000", rotation=90, va="center")
+    ax_map.set_xticklabels(["104°20'E", "104°30'E", "104°40'E", "104°50'E"], fontsize=7.8, fontweight="bold", color="#000000")
+    ax_map.set_yticklabels(["0°40'N", "0°50'N", "1°0'N", "1°10'N"], fontsize=7.8, fontweight="bold", color="#000000", rotation=90, va="center")
     ax_map.tick_params(axis="x", top=True, bottom=True, labeltop=False, labelbottom=True, length=3.5, width=0.8, pad=3)
     ax_map.tick_params(axis="y", left=True, right=True, labelleft=True, labelright=False, length=3.5, width=0.8, pad=3)
     ax_map.grid(True, linestyle="--", linewidth=0.45, color="#1e293b", alpha=0.45, zorder=1)

@@ -14,7 +14,11 @@ from __future__ import annotations
 
 import calendar
 import io
+import json
+import math
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import openpyxl
@@ -70,6 +74,431 @@ REGION_GROUPS: List[Tuple[str, str, Tuple[str, ...]]] = [
 ]
 
 HTH_EMAIL_TO = "pdi.piper@gmail.com"
+
+_ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+_CANONICAL_ORDER_ASSET = _ASSETS_DIR / "canonical_station_order.json"
+_STATION_KECAMATAN_ASSET = _ASSETS_DIR / "geospatial" / "station_kecamatan_mapping.json"
+
+# Locked official BMKG Kepri regional hex fills for HTH Pusat & Pos Hujan Bintan Excel
+HTH_REGION_FILL_HEX: Dict[str, str] = {
+    "PULAU BINTAN": "FFFF00",          # Kuning (18 pos Bintan & Tanjungpinang)
+    "PULAU KARIMUN": "92D050",         # Hijau (7 pos Karimun)
+    "PULAU LINGGA-SINGKEP": "ED7D31",  # Oranye (7 pos Lingga)
+    "PULAU NATUNA": "9BC2E6",          # Biru Muda (15 pos Natuna)
+    "PULAU BATAM": "00B0F0",           # Biru Cyan (2 pos Kota Batam)
+    "PULAU ANAMBAS": "FFC000",         # Kuning Emas (3 pos Anambas)
+    "ARG KEPRI": "E07CB8",             # Pink (5 pos ARG di baris terbawah)
+}
+HTH_COL_FILL_HEX = "C6E0B4"            # Hijau Pastel untuk kolom HTH
+BINTAN_YELLOW_FILL_HEX = "FFFF00"
+
+# Multi-region Kartu Hujan selector definitions (ordered identically to canonical 57-station order)
+KARTU_HUJAN_REGIONS: List[Dict[str, Any]] = [
+    {
+        "key": "BINTAN",
+        "label": "Pulau Bintan",
+        "title": "KARTU HUJAN PULAU BINTAN",
+        "canonical_regions": ("PULAU BINTAN",),
+    },
+    {
+        "key": "KARIMUN",
+        "label": "Karimun",
+        "title": "KARTU HUJAN KABUPATEN KARIMUN",
+        "canonical_regions": ("PULAU KARIMUN",),
+    },
+    {
+        "key": "LINGGA",
+        "label": "Lingga",
+        "title": "KARTU HUJAN KABUPATEN LINGGA",
+        "canonical_regions": ("PULAU LINGGA-SINGKEP",),
+    },
+    {
+        "key": "NATUNA",
+        "label": "Natuna",
+        "title": "KARTU HUJAN KABUPATEN NATUNA",
+        "canonical_regions": ("PULAU NATUNA",),
+    },
+    {
+        "key": "BATAM",
+        "label": "Kota Batam",
+        "title": "KARTU HUJAN KOTA BATAM",
+        "canonical_regions": ("PULAU BATAM",),
+    },
+    {
+        "key": "ANAMBAS",
+        "label": "Anambas",
+        "title": "KARTU HUJAN KABUPATEN KEPULAUAN ANAMBAS",
+        "canonical_regions": ("PULAU ANAMBAS",),
+    },
+    {
+        "key": "ARG",
+        "label": "Pos ARG",
+        "title": "KARTU HUJAN POS ARG",
+        "canonical_regions": ("ARG KEPRI",),
+    },
+    {
+        "key": "ALL",
+        "label": "Semua Wilayah",
+        "title": "KARTU HUJAN SEMUA WILAYAH KEPULAUAN RIAU",
+        "canonical_regions": None,
+    },
+]
+KARTU_HUJAN_REGION_BY_KEY: Dict[str, Dict[str, Any]] = {
+    r["key"]: r for r in KARTU_HUJAN_REGIONS
+}
+
+
+@lru_cache(maxsize=1)
+def _load_canonical_order_entries() -> List[Dict[str, Any]]:
+    with open(_CANONICAL_ORDER_ASSET, "r", encoding="utf-8") as fh:
+        payload = json.load(fh)
+    return list(payload.get("stations", []))
+
+
+@lru_cache(maxsize=1)
+def _load_station_region_map() -> Dict[str, str]:
+    return {
+        str(entry["station_id"]).strip().upper(): str(entry.get("region") or "").strip().upper()
+        for entry in _load_canonical_order_entries()
+    }
+
+
+@lru_cache(maxsize=1)
+def _load_station_kecamatan_map() -> Dict[str, str]:
+    if not _STATION_KECAMATAN_ASSET.exists():
+        return {}
+    with open(_STATION_KECAMATAN_ASSET, "r", encoding="utf-8") as fh:
+        raw = json.load(fh)
+    out: Dict[str, str] = {}
+    for sid, info in raw.items():
+        kec = str((info or {}).get("kecamatan") or "").strip()
+        if kec:
+            out[str(sid).strip().upper()] = kec.title()
+    return out
+
+
+def _get_station_region_fill_hex(station_id: str) -> str:
+    sid = str(station_id).strip().upper()
+    if sid in ARG_STATION_IDS:
+        return HTH_REGION_FILL_HEX["ARG KEPRI"]
+    reg = _load_station_region_map().get(sid, "")
+    return HTH_REGION_FILL_HEX.get(reg, "FFFFFF")
+
+
+# ==============================================================================
+# 0. MULTI-REGION "KARTU HUJAN" MANUAL DAILY INPUT ENGINE
+# ==============================================================================
+
+def format_kartu_hujan_input_value(
+    rainfall_mm: Any,
+    obs_status: Optional[str] = None,
+    original_symbol: Optional[str] = None,
+    is_missing: Any = 0,
+) -> str:
+    """Format an existing cews_rainfall_daily row into the editable Kartu Hujan input string:
+    - TTU / 8888 -> 'TTU'
+    - 0.0 / '-' / OBSERVED_ZERO -> '-'
+    - Missing / VOID / 9999 / blank -> ''
+    - Valid > 0 -> clean decimal string (e.g. '12.5', '10')
+    """
+    status_u = str(obs_status or "").strip().upper()
+    sym_u = str(original_symbol or "").strip().upper()
+
+    if status_u in ("VOID", "MISSING", "MISSING_INTERNAL", "DAMAGED", "AMBIGUOUS"):
+        return ""
+    if sym_u in ("9999", "9999.0", "9999.9") or "(9999)" in sym_u:
+        return ""
+    if status_u == "TTU" or sym_u in ("TTU", "8888", "8888.0"):
+        return "TTU"
+    if rainfall_mm is None:
+        if status_u == "OBSERVED_ZERO" or sym_u in ("-", "0", "0.0"):
+            return "-"
+        return ""
+    try:
+        val = float(rainfall_mm)
+    except (TypeError, ValueError):
+        return ""
+    if math.isnan(val) or math.isinf(val) or val < 0.0:
+        return ""
+    if abs(val - 8888.0) < 1e-6:
+        return "TTU"
+    if abs(val - 9999.0) < 1e-6 or abs(val - 9999.9) < 1e-6:
+        return ""
+    if int(is_missing or 0) == 1 and status_u not in ("OBSERVED_VALID", "OBSERVED_ZERO", "CORRECTED", "TTU"):
+        return ""
+    if val == 0.0 or status_u == "OBSERVED_ZERO":
+        return "-"
+    rounded = round(val, 2)
+    if rounded.is_integer():
+        return str(int(rounded))
+    return f"{rounded:.2f}".rstrip("0").rstrip(".")
+
+
+def parse_kartu_hujan_raw_value(raw_value: Any) -> Optional[Tuple[float, str, str]]:
+    """Parse a single Kartu Hujan raw text entry.
+    Returns:
+      - None if blank/whitespace (skip without overwriting untouched stations)
+      - (0.0, 'OBSERVED_ZERO', '-') for '-' or '0'
+      - (8888.0, 'TTU', 'TTU') for 'TTU'/'ttu'/'8888'
+      - (val, 'OBSERVED_VALID', str(val)) for positive numeric (supports '.' or ',')
+    Raises ValueError on negative numbers, sentinel 9999, or non-numeric text.
+    """
+    if raw_value is None:
+        return None
+    text = str(raw_value).strip()
+    if text == "":
+        return None
+
+    upper = text.upper()
+    if upper in ("-", "—", "–"):
+        return (0.0, "OBSERVED_ZERO", "-")
+    if upper in ("TTU", "8888", "8888.0", "8888,0"):
+        return (8888.0, "TTU", "TTU")
+
+    normalized_num = text.replace(",", ".")
+    try:
+        val = float(normalized_num)
+    except ValueError as exc:
+        raise ValueError(
+            f"Nilai '{text}' tidak valid. Gunakan angka (mis. 12.5 atau 12,5), '-' / '0' untuk tidak hujan, atau 'TTU'."
+        ) from exc
+
+    if math.isnan(val) or math.isinf(val):
+        raise ValueError(f"Nilai '{text}' tidak valid (bukan angka terbatas).")
+    if val < 0.0:
+        raise ValueError(f"Nilai curah hujan tidak boleh negatif ('{text}').")
+    if abs(val - 8888.0) < 1e-6:
+        return (8888.0, "TTU", "TTU")
+    if val >= 8888.0:
+        raise ValueError(
+            f"Nilai '{text}' melebihi batas wajar curah hujan harian (gunakan 'TTU' atau kosongkan jika tidak ada data)."
+        )
+    if val == 0.0:
+        return (0.0, "OBSERVED_ZERO", "-")
+
+    rounded = round(val, 2)
+    orig = str(int(rounded)) if rounded.is_integer() else f"{rounded:.2f}".rstrip("0").rstrip(".")
+    return (rounded, "OBSERVED_VALID", orig)
+
+
+def get_kartu_hujan_form_data(
+    target_date_str: Optional[str] = None,
+    region: str = "BINTAN",
+) -> Dict[str, Any]:
+    """Load stations for a Kartu Hujan region in exact canonical 57-station order
+    along with existing cews_rainfall_daily entries for `target_date_str`."""
+    if target_date_str:
+        target_d = date.fromisoformat(str(target_date_str).strip()[:10])
+    else:
+        target_d = datetime.now(WIB).date()
+
+    reg_key = str(region or "BINTAN").strip().upper()
+    if reg_key not in KARTU_HUJAN_REGION_BY_KEY:
+        valid_keys = ", ".join(KARTU_HUJAN_REGION_BY_KEY.keys())
+        raise ValueError(f"Wilayah Kartu Hujan tidak dikenal: '{region}'. Pilihan valid: {valid_keys}")
+
+    reg_meta = KARTU_HUJAN_REGION_BY_KEY[reg_key]
+    stations_map = _load_canonical_stations_map()
+    canonical_entries = _load_canonical_order_entries()
+    region_by_sid = _load_station_region_map()
+
+    raw_by_sid: Dict[str, Dict[str, Any]] = {}
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT UPPER(station_id) AS station_id, rainfall_mm, obs_status,
+                       original_symbol, is_missing
+                FROM cews_rainfall_daily
+                WHERE observation_date = %s
+                  AND COALESCE(UPPER(obs_status), '') != 'VOID'
+                """,
+                (target_d.isoformat(),),
+            )
+            for row in cur.fetchall():
+                raw_by_sid[row["station_id"]] = row
+
+    # Build region summary counts in canonical order
+    regions_summary: List[Dict[str, Any]] = []
+    for rm in KARTU_HUJAN_REGIONS:
+        allowed_regs = rm["canonical_regions"]
+        cnt = (
+            len(canonical_entries)
+            if allowed_regs is None
+            else sum(1 for e in canonical_entries if str(e.get("region") or "").strip().upper() in allowed_regs)
+        )
+        regions_summary.append(
+            {
+                "key": rm["key"],
+                "label": rm["label"],
+                "title": rm["title"],
+                "station_count": cnt,
+            }
+        )
+
+    allowed_regs = reg_meta["canonical_regions"]
+    stations_out: List[Dict[str, Any]] = []
+    all_prov_for_alert: List[Dict[str, Any]] = []
+    bintan_set = set(BINTAN_18_STATION_IDS)
+
+    for entry in canonical_entries:
+        sid = str(entry["station_id"]).strip().upper()
+        st = stations_map.get(sid, {})
+        st_reg = region_by_sid.get(sid, "")
+        st_name = st.get("station_name") or entry.get("canonical_name") or sid
+        kab = st.get("kabupaten") or ""
+        r = raw_by_sid.get(sid)
+
+        mm_val = (
+            normalize_daily_rainfall_for_accumulation(
+                r.get("rainfall_mm"), r.get("obs_status"), r.get("original_symbol"), r.get("is_missing")
+            )
+            if r
+            else None
+        )
+        all_prov_for_alert.append(
+            {
+                "station_id": sid,
+                "station_name": st_name,
+                "kabupaten": kab,
+                "rainfall_mm": round(mm_val, 2) if mm_val is not None else None,
+                "is_bintan": sid in bintan_set,
+            }
+        )
+
+        if allowed_regs is not None and st_reg not in allowed_regs:
+            continue
+
+        raw_val = (
+            format_kartu_hujan_input_value(
+                r.get("rainfall_mm"), r.get("obs_status"), r.get("original_symbol"), r.get("is_missing")
+            )
+            if r
+            else ""
+        )
+        stations_out.append(
+            {
+                "rank": int(entry.get("rank", get_canonical_rank(sid))),
+                "station_id": sid,
+                "station_name": st_name,
+                "kabupaten": kab,
+                "canonical_region": st_reg,
+                "is_arg": sid in ARG_STATION_IDS,
+                "raw_value": raw_val,
+                "rainfall_mm": round(mm_val, 2) if mm_val is not None else None,
+                "obs_status": r.get("obs_status") if r else "UNREPORTED",
+                "region_fill_hex": _get_station_region_fill_hex(sid),
+            }
+        )
+
+    alert_info = detect_daily_extreme_alert(all_prov_for_alert, threshold_mm=EXTREME_DAILY_THRESHOLD_MM)
+
+    return {
+        "system": SYSTEM_NAME,
+        "institution": INSTITUTION_NAME,
+        "date": target_d.isoformat(),
+        "region": reg_key,
+        "region_label": reg_meta["label"],
+        "form_title": reg_meta["title"],
+        "station_count": len(stations_out),
+        "filled_count": sum(1 for s in stations_out if s["raw_value"] != ""),
+        "regions": regions_summary,
+        "stations": stations_out,
+        **alert_info,
+    }
+
+
+def save_kartu_hujan_entries(
+    target_date_str: str,
+    entries: Sequence[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Validate and atomically upsert Kartu Hujan manual daily rainfall entries into
+    `cews_rainfall_daily` without touching stations omitted or left blank."""
+    if not target_date_str:
+        raise ValueError("Tanggal observasi (YYYY-MM-DD) wajib diisi.")
+    target_d = date.fromisoformat(str(target_date_str).strip()[:10])
+    d_iso = target_d.isoformat()
+
+    stations_map = _load_canonical_stations_map()
+    valid_sids = set(stations_map.keys())
+
+    parsed_rows: List[Tuple[str, float, str, str]] = []
+    skipped_blank = 0
+    errors: List[Dict[str, str]] = []
+
+    for item in entries:
+        sid = str(item.get("station_id") or "").strip().upper()
+        st_name = stations_map.get(sid, {}).get("station_name", sid or "(tanpa ID)")
+        if sid not in valid_sids:
+            errors.append({"station_id": sid, "station_name": st_name, "error": f"ID pos '{sid}' tidak terdaftar dalam 57 pos kanonis."})
+            continue
+        raw_val = item.get("raw_value")
+        try:
+            parsed = parse_kartu_hujan_raw_value(raw_val)
+        except ValueError as ve:
+            errors.append({"station_id": sid, "station_name": st_name, "error": str(ve)})
+            continue
+        if parsed is None:
+            skipped_blank += 1
+            continue
+        rf_mm, obs_st, orig_sym = parsed
+        parsed_rows.append((sid, rf_mm, obs_st, orig_sym))
+
+    if errors:
+        detail_lines = "; ".join(f"{e['station_name']}: {e['error']}" for e in errors[:5])
+        if len(errors) > 5:
+            detail_lines += f" (+{len(errors) - 5} galat lainnya)"
+        raise ValueError(f"Validasi input Kartu Hujan gagal — {detail_lines}")
+
+    saved_count = 0
+    if parsed_rows:
+        with get_db() as conn:
+            try:
+                with conn.cursor() as cur:
+                    upsert_sql = """
+                        INSERT INTO cews_rainfall_daily
+                        (station_id, observation_date, rainfall_mm, obs_status, original_symbol,
+                         data_quality, is_observed, is_missing, is_gap_filled, rainfall_source)
+                        VALUES (%s, %s, %s, %s, %s, 'OBSERVED', 1, 0, 0, 'MANUAL_INPUT')
+                        ON DUPLICATE KEY UPDATE
+                            rainfall_mm = VALUES(rainfall_mm),
+                            obs_status = VALUES(obs_status),
+                            original_symbol = VALUES(original_symbol),
+                            data_quality = 'OBSERVED',
+                            is_observed = 1,
+                            is_missing = 0,
+                            is_gap_filled = 0,
+                            rainfall_source = 'MANUAL_INPUT',
+                            updated_at = NOW()
+                    """
+                    params = [
+                        (sid, d_iso, rf_mm, obs_st, orig_sym)
+                        for sid, rf_mm, obs_st, orig_sym in parsed_rows
+                    ]
+                    cur.executemany(upsert_sql, params)
+                    saved_count = len(params)
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+
+    daily_summary = get_daily_summary(d_iso)
+    return {
+        "success": True,
+        "date": d_iso,
+        "saved_count": saved_count,
+        "skipped_blank_count": skipped_blank,
+        "extreme_alert": daily_summary["extreme_alert"],
+        "extreme_threshold_mm": daily_summary["extreme_threshold_mm"],
+        "extreme_count": daily_summary["extreme_count"],
+        "extreme_stations": daily_summary["extreme_stations"],
+        "extreme_message": daily_summary["extreme_message"],
+        "message": (
+            f"Tersimpan {saved_count} pos untuk tanggal {target_d.strftime('%d/%m/%Y')}."
+            if saved_count > 0
+            else f"Tidak ada nilai baru yang diisi untuk tanggal {target_d.strftime('%d/%m/%Y')}."
+        ),
+    }
 
 
 # ==============================================================================
@@ -597,42 +1026,51 @@ def export_pos_hujan_bintan_excel(
     ws = wb.active
     ws.title = f"{MONTH_NAMES_ID[m]} {y}"[:31]
 
-    hdr_fill = PatternFill("solid", fgColor="1E3A5F")
-    hdr_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
-    title_font = Font(name="Calibri", size=11, bold=True, color="0F172A")
-    reg_font = Font(name="Calibri", size=10)
-    bold_font = Font(name="Calibri", size=10, bold=True)
-    thin = Side(border_style="thin", color="CBD5E1")
-    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    hdr_fill = PatternFill("solid", fgColor="D9E1F2")
+    bintan_fill = PatternFill("solid", fgColor=BINTAN_YELLOW_FILL_HEX)
+    hdr_font = Font(name="Arial", size=10, bold=True, color="000000")
+    station_font = Font(name="Arial", size=10, bold=True, color="000000")
+    reg_font = Font(name="Arial", size=10, color="000000")
+    bold_font = Font(name="Arial", size=10, bold=True, color="000000")
+    thin_black = Side(border_style="thin", color="000000")
+    border = Border(left=thin_black, right=thin_black, top=thin_black, bottom=thin_black)
 
-    # Row 1: Title
-    ws["A1"] = f"DATA CURAH HUJAN POS HUJAN PULAU BINTAN & TANJUNGPINANG — {subtitle}"
-    ws["A1"].font = title_font
+    # Exact 2-Row Merged Header (Rows 1-2):
+    # A1:A2 = Lokasi Pos | B1:AF1 = <BULAN> <TAHUN> | B2..AF2 = 1..31 | AG1:AG2 = Total
+    ws.merge_cells("A1:A2")
+    ws.merge_cells("B1:AF1")
+    ws.merge_cells("AG1:AG2")
 
-    # Row 2: Exact SOP D1 header: Lokasi Pos | 1..31 | Total
-    ws.cell(row=2, column=1, value="Lokasi Pos").fill = hdr_fill
-    ws.cell(row=2, column=1).font = hdr_font
-    ws.cell(row=2, column=1).alignment = Alignment(horizontal="center", vertical="center")
-    ws.cell(row=2, column=1).border = border
+    ws["A1"] = "Lokasi Pos"
+    ws["B1"] = f"{MONTH_NAMES_ID[m].upper()} {y}"
+    ws["AG1"] = "Total"
+
+    for r_hdr in (1, 2):
+        for col_i in range(1, 34):
+            c = ws.cell(row=r_hdr, column=col_i)
+            c.fill = hdr_fill
+            c.font = hdr_font
+            c.alignment = Alignment(horizontal="center", vertical="center")
+            c.border = border
+
     for d in range(1, 32):
         c = ws.cell(row=2, column=1 + d, value=d)
         c.fill = hdr_fill
         c.font = hdr_font
         c.alignment = Alignment(horizontal="center", vertical="center")
         c.border = border
-    c_tot = ws.cell(row=2, column=33, value="Total")
-    c_tot.fill = hdr_fill
-    c_tot.font = hdr_font
-    c_tot.alignment = Alignment(horizontal="center", vertical="center")
-    c_tot.border = border
-    ws.row_dimensions[2].height = 22
 
-    # Rows 3..20: 18 Bintan stations
+    ws.row_dimensions[1].height = 22
+    ws.row_dimensions[2].height = 20
+
+    # Rows 3..20: 18 Bintan stations in strict canonical order (Col A filled #FFFF00)
     for idx, sid in enumerate(BINTAN_18_STATION_IDS):
         r = 3 + idx
         st_name = stations_map.get(sid, {}).get("station_name", sid)
         c_name = ws.cell(row=r, column=1, value=st_name)
-        c_name.font = reg_font
+        c_name.font = station_font
+        c_name.fill = bintan_fill
+        c_name.alignment = Alignment(horizontal="left", vertical="center")
         c_name.border = border
 
         day_map = cells_by_sid_day.get(sid, {})
@@ -641,21 +1079,20 @@ def export_pos_hujan_bintan_excel(
             c = ws.cell(row=r, column=1 + d, value=val)
             c.font = reg_font
             c.border = border
+            c.alignment = Alignment(horizontal="center", vertical="center")
             if isinstance(val, (int, float)):
-                c.alignment = Alignment(horizontal="right")
                 c.number_format = "0.0"
-            else:
-                c.alignment = Alignment(horizontal="center")
 
         c_sum = ws.cell(row=r, column=33, value=f"=SUM(B{r}:AF{r})")
         c_sum.font = bold_font
-        c_sum.alignment = Alignment(horizontal="right")
+        c_sum.alignment = Alignment(horizontal="center", vertical="center")
         c_sum.number_format = "0.0"
         c_sum.border = border
+        ws.row_dimensions[r].height = 19
 
-    ws.column_dimensions["A"].width = 32
+    ws.column_dimensions["A"].width = 34
     for col_i in range(2, 33):
-        ws.column_dimensions[get_column_letter(col_i)].width = 6.5
+        ws.column_dimensions[get_column_letter(col_i)].width = 5.5
     ws.column_dimensions["AG"].width = 10
     ws.freeze_panes = "B3"
 
@@ -737,87 +1174,164 @@ def export_hth_pusat_excel(
                     if cell_val is not None:
                         disp_by_sid_date[sid][d_obj] = cell_val
 
+    kecamatan_by_sid = _load_station_kecamatan_map()
+
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = str(y)
 
-    hdr_fill = PatternFill("solid", fgColor="1E3A5F")
-    sum_fill = PatternFill("solid", fgColor="0F766E")
-    arg_fill = PatternFill("solid", fgColor="EFF6FF")
-    hdr_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
-    title_font = Font(name="Calibri", size=11, bold=True, color="0F172A")
-    reg_font = Font(name="Calibri", size=9)
-    bold_font = Font(name="Calibri", size=9, bold=True)
-    thin = Side(border_style="thin", color="CBD5E1")
-    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    # Strict official BMKG Kepri Excel styling (Arial + black borders + locked hex fills)
+    hdr_fill = PatternFill("solid", fgColor="D9E1F2")
+    hth_fill = PatternFill("solid", fgColor=HTH_COL_FILL_HEX)
+    title_font_12 = Font(name="Arial", size=12, bold=True, color="000000")
+    title_font_11 = Font(name="Arial", size=11, bold=True, color="000000")
+    hdr_font = Font(name="Arial", size=10, bold=True, color="000000")
+    day_hdr_font = Font(name="Arial", size=9, bold=True, color="000000")
+    reg_font = Font(name="Arial", size=10, color="000000")
+    bold_font = Font(name="Arial", size=10, bold=True, color="000000")
+    thin_black = Side(border_style="thin", color="000000")
+    border = Border(left=thin_black, right=thin_black, top=thin_black, bottom=thin_black)
 
-    ws["A1"] = (
-        f"MONITORING HARI TANPA HUJAN (HTH) PROVINSI KEPULAUAN RIAU — "
-        f"UPDATE {email_meta['subject'].upper()} (CUTOFF: {cutoff_d.isoformat()})"
-    )
-    ws["A1"].font = title_font
+    # Rows 1-3: Official Title Block
+    ws["A1"] = "DATA CURAH HUJAN STASIUN METEOROLOGI DAN POS HUJAN KEPULAUAN RIAU"
+    ws["A1"].font = title_font_12
+    ws["A2"] = f"BULAN : JAN - DES {y}"
+    ws["A2"].font = title_font_11
+    ws["A3"] = "PROVINSI KEPULAUAN RIAU"
+    ws["A3"].font = title_font_11
+    ws.row_dimensions[1].height = 20
+    ws.row_dimensions[2].height = 18
+    ws.row_dimensions[3].height = 18
 
-    fixed_headers = ["PROPINSI", "KABUPATEN", "NAMA POS", "LINTANG", "BUJUR"]
-    for ci, h in enumerate(fixed_headers, 1):
-        c = ws.cell(row=2, column=ci, value=h)
-        c.fill = hdr_fill
-        c.font = hdr_font
-        c.alignment = Alignment(horizontal="center", vertical="center")
-        c.border = border
+    # Rows 4-5: Exact 2-Row Merged Header
+    # A4:A5=NO, B4:B5=PROPINSI/NOMOR, C4:C5=PROPINSI, D4:D5=KABUPATEN,
+    # E4:E5=Kecamatan, F4:F5=NAMA POS, G4:H4=KOORDINAT (G5=LINTANG, H5=BUJUR)
+    fixed_single_cols = [
+        (1, "NO"),
+        (2, "PROPINSI/NOMOR"),
+        (3, "PROPINSI"),
+        (4, "KABUPATEN"),
+        (5, "Kecamatan"),
+        (6, "NAMA POS"),
+    ]
+    for col_i, label in fixed_single_cols:
+        ws.merge_cells(start_row=4, start_column=col_i, end_row=5, end_column=col_i)
+        c_top = ws.cell(row=4, column=col_i, value=label)
+        c_top.fill = hdr_fill
+        c_top.font = hdr_font
+        c_top.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        c_top.border = border
+        c_bot = ws.cell(row=5, column=col_i)
+        c_bot.fill = hdr_fill
+        c_bot.border = border
 
-    daily_start_col = 6
-    for idx, d_obj in enumerate(year_dates):
-        col_i = daily_start_col + idx
-        c = ws.cell(row=2, column=col_i, value=d_obj.strftime("%d-%b"))
-        c.fill = hdr_fill
-        c.font = Font(name="Calibri", size=8, bold=True, color="FFFFFF")
-        c.alignment = Alignment(horizontal="center", vertical="center")
-        c.border = border
+    ws.merge_cells("G4:H4")
+    ws["G4"] = "KOORDINAT"
+    for col_i in (7, 8):
+        c4 = ws.cell(row=4, column=col_i)
+        c4.fill = hdr_fill
+        c4.font = hdr_font
+        c4.alignment = Alignment(horizontal="center", vertical="center")
+        c4.border = border
+    for col_i, sub_label in ((7, "LINTANG"), (8, "BUJUR")):
+        c5 = ws.cell(row=5, column=col_i, value=sub_label)
+        c5.fill = hdr_fill
+        c5.font = hdr_font
+        c5.alignment = Alignment(horizontal="center", vertical="center")
+        c5.border = border
 
+    # Daily columns starting at Column I (col 9): Row 4 merged Month Name, Row 5 day 1..31
+    daily_start_col = 9
+    cur_col = daily_start_col
+    for cal_m in range(1, 13):
+        dim = calendar.monthrange(y, cal_m)[1]
+        m_start = cur_col
+        m_end = cur_col + dim - 1
+        ws.merge_cells(start_row=4, start_column=m_start, end_row=4, end_column=m_end)
+        c_m = ws.cell(row=4, column=m_start, value=MONTH_NAMES_ID[cal_m].upper())
+        c_m.fill = hdr_fill
+        c_m.font = hdr_font
+        c_m.alignment = Alignment(horizontal="center", vertical="center")
+        for day_i in range(1, dim + 1):
+            col_c = m_start + day_i - 1
+            c4_d = ws.cell(row=4, column=col_c)
+            c4_d.fill = hdr_fill
+            c4_d.border = border
+            c5_d = ws.cell(row=5, column=col_c, value=day_i)
+            c5_d.fill = hdr_fill
+            c5_d.font = day_hdr_font
+            c5_d.alignment = Alignment(horizontal="center", vertical="center")
+            c5_d.border = border
+        cur_col = m_end + 1
+
+    # Right summary columns immediately after Dec 31: HTH | KRITERIA | KETERANGAN | HH
     sum_start_col = daily_start_col + total_year_days
     summary_headers = ["HTH", "KRITERIA", "KETERANGAN", "HH"]
     for offset, h in enumerate(summary_headers):
-        c = ws.cell(row=2, column=sum_start_col + offset, value=h)
-        c.fill = sum_fill
-        c.font = hdr_font
-        c.alignment = Alignment(horizontal="center", vertical="center")
-        c.border = border
-    ws.row_dimensions[2].height = 24
+        col_s = sum_start_col + offset
+        ws.merge_cells(start_row=4, start_column=col_s, end_row=5, end_column=col_s)
+        fill_use = hth_fill if offset == 0 else hdr_fill
+        c_top = ws.cell(row=4, column=col_s, value=h)
+        c_top.fill = fill_use
+        c_top.font = hdr_font
+        c_top.alignment = Alignment(horizontal="center", vertical="center")
+        c_top.border = border
+        c_bot = ws.cell(row=5, column=col_s)
+        c_bot.fill = fill_use
+        c_bot.border = border
 
+    ws.row_dimensions[4].height = 22
+    ws.row_dimensions[5].height = 20
+
+    # Data Rows 6..62: all 57 canonical stations
     month_start = date(y, m, 1)
-    for row_idx, st in enumerate(ordered_stations, 3):
+    for seq_no, st in enumerate(ordered_stations, 1):
+        row_idx = 5 + seq_no
         sid = st["station_id"]
-        is_arg = sid in ARG_STATION_IDS
+        kec_name = kecamatan_by_sid.get(sid, "")
+        reg_hex = _get_station_region_fill_hex(sid)
+        reg_fill = PatternFill("solid", fgColor=reg_hex)
+
         meta_vals = [
+            seq_no,
+            sid,
             PROVINCE_NAME.upper(),
             st["kabupaten"],
+            kec_name,
             st["station_name"],
             st.get("latitude"),
             st.get("longitude"),
         ]
         for ci, val in enumerate(meta_vals, 1):
             c = ws.cell(row=row_idx, column=ci, value=val)
-            c.font = bold_font if is_arg else reg_font
             c.border = border
-            if is_arg:
-                c.fill = arg_fill
-            if ci in (4, 5) and isinstance(val, (int, float)):
-                c.alignment = Alignment(horizontal="right")
-                c.number_format = "0.0000"
+            if ci == 6:
+                # NAMA POS: exact locked regional hex color + Arial Bold
+                c.font = bold_font
+                c.fill = reg_fill
+                c.alignment = Alignment(horizontal="left", vertical="center")
+            elif ci in (1, 2):
+                c.font = reg_font
+                c.alignment = Alignment(horizontal="center", vertical="center")
+            elif ci in (7, 8):
+                c.font = reg_font
+                c.alignment = Alignment(horizontal="right", vertical="center")
+                if isinstance(val, (int, float)):
+                    c.number_format = "0.0000"
+            else:
+                c.font = reg_font
+                c.alignment = Alignment(horizontal="left", vertical="center")
 
         disp_map = disp_by_sid_date.get(sid, {})
         for idx, d_obj in enumerate(year_dates):
-            if d_obj > cutoff_d:
-                continue
-            val = disp_map.get(d_obj)
-            if val is not None:
-                c = ws.cell(row=row_idx, column=daily_start_col + idx, value=val)
-                c.font = reg_font
-                if isinstance(val, (int, float)):
-                    c.alignment = Alignment(horizontal="right")
-                    c.number_format = "0.0"
-                else:
-                    c.alignment = Alignment(horizontal="center")
+            col_d = daily_start_col + idx
+            val = disp_map.get(d_obj) if d_obj <= cutoff_d else None
+            c = ws.cell(row=row_idx, column=col_d, value=val)
+            c.font = reg_font
+            c.border = border
+            c.alignment = Alignment(horizontal="center", vertical="center")
+            if isinstance(val, (int, float)):
+                c.number_format = "0.0"
 
         num_map = num_by_sid_date.get(sid, {})
         hth_val = compute_hth_as_of_cutoff(num_map, das_start, cutoff_d)
@@ -830,20 +1344,38 @@ def export_hth_pusat_excel(
         sum_vals = ["x" if hth_val is None else hth_val, krit, ket, hh_val]
         for offset, val in enumerate(sum_vals):
             c = ws.cell(row=row_idx, column=sum_start_col + offset, value=val)
-            c.font = bold_font if offset in (0, 1) else reg_font
             c.border = border
-            c.alignment = Alignment(horizontal="left" if offset == 2 else "center")
+            if offset == 0:
+                c.fill = hth_fill
+                c.font = bold_font
+                c.alignment = Alignment(horizontal="center", vertical="center")
+            elif offset == 1:
+                c.font = bold_font
+                c.alignment = Alignment(horizontal="center", vertical="center")
+            elif offset == 2:
+                c.font = reg_font
+                c.alignment = Alignment(horizontal="left", vertical="center")
+            else:
+                c.font = reg_font
+                c.alignment = Alignment(horizontal="center", vertical="center")
 
-    ws.column_dimensions["A"].width = 18
-    ws.column_dimensions["B"].width = 24
-    ws.column_dimensions["C"].width = 30
-    ws.column_dimensions["D"].width = 11
-    ws.column_dimensions["E"].width = 12
-    ws.column_dimensions[get_column_letter(sum_start_col)].width = 8
-    ws.column_dimensions[get_column_letter(sum_start_col + 1)].width = 10
-    ws.column_dimensions[get_column_letter(sum_start_col + 2)].width = 30
+        ws.row_dimensions[row_idx].height = 19
+
+    ws.column_dimensions["A"].width = 5.5
+    ws.column_dimensions["B"].width = 16
+    ws.column_dimensions["C"].width = 18
+    ws.column_dimensions["D"].width = 24
+    ws.column_dimensions["E"].width = 22
+    ws.column_dimensions["F"].width = 34
+    ws.column_dimensions["G"].width = 11
+    ws.column_dimensions["H"].width = 12
+    for idx in range(total_year_days):
+        ws.column_dimensions[get_column_letter(daily_start_col + idx)].width = 5.0
+    ws.column_dimensions[get_column_letter(sum_start_col)].width = 8.5
+    ws.column_dimensions[get_column_letter(sum_start_col + 1)].width = 11
+    ws.column_dimensions[get_column_letter(sum_start_col + 2)].width = 32
     ws.column_dimensions[get_column_letter(sum_start_col + 3)].width = 8
-    ws.freeze_panes = "F3"
+    ws.freeze_panes = "I6"
 
     buf = io.BytesIO()
     wb.save(buf)

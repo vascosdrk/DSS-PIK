@@ -428,6 +428,15 @@ export const API_ENDPOINTS = {
     `${API_BASE_URL}/api/v1/rainfall/v2/void-batches/${encodeURIComponent(batchId)}/recover`,
 
   // Sprint 1: SOP Harian/Dasarian, Sifat Hujan (ASH/PSH) & Verifikasi Prakiraan (CH/SH)
+  SOP_KARTU_HUJAN: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, v);
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/v1/sop/kartu-hujan${qs ? `?${qs}` : ''}`;
+  },
+  SOP_KARTU_HUJAN_SAVE: `${API_BASE_URL}/api/v1/sop/kartu-hujan`,
   SOP_DAILY_SUMMARY: (dateStr) =>
     `${API_BASE_URL}/api/v1/sop/daily-summary${dateStr ? `?date=${encodeURIComponent(dateStr)}` : ''}`,
   SOP_DASARIAN_COMPLETENESS: (year, month, dasarian) =>

@@ -19,6 +19,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     fonts-dejavu-core \
+    fonts-liberation \
     libexpat1 \
     libfreetype6 \
     libpng16-16 \

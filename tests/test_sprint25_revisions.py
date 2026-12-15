@@ -129,12 +129,12 @@ def test_operasional_and_verification_canonical_order_and_zero_score_dilution():
         get_canonical_rank(sid) for sid in BINTAN_18_STATION_IDS
     )
 
-    # 2. HTH Pusat Excel (all 57 stations in exact canonical CH order)
+    # 2. HTH Pusat Excel (all 57 stations in exact canonical CH order, rows 6..62, Col F = NAMA POS)
     hth_xlsx, _, _ = export_hth_pusat_excel(2026, 9, 2)
     wb_hth = openpyxl.load_workbook(io.BytesIO(hth_xlsx))
     ws_hth = wb_hth["2026"]
-    first_pos_name = str(ws_hth.cell(row=3, column=3).value)
-    last_5_names = [str(ws_hth.cell(row=r, column=3).value) for r in range(55, 60)]
+    first_pos_name = str(ws_hth.cell(row=6, column=6).value)
+    last_5_names = [str(ws_hth.cell(row=r, column=6).value) for r in range(58, 63)]
     wb_hth.close()
     assert "Raja Haji Fisabilillah" in first_pos_name or "Stamet" in first_pos_name
     assert all("ARG" in nm.upper() for nm in last_5_names)

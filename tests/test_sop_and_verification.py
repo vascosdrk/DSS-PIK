@@ -287,10 +287,11 @@ def test_sop_pos_hujan_bintan_excel_export_contract():
 
     wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=False)
     ws = wb.active
-    assert ws.cell(row=2, column=1).value == "Lokasi Pos"
+    assert ws.cell(row=1, column=1).value == "Lokasi Pos"
+    assert ws.cell(row=1, column=2).value == "SEPTEMBER 2026"
     assert ws.cell(row=2, column=2).value == 1
     assert ws.cell(row=2, column=32).value == 31
-    assert ws.cell(row=2, column=33).value == "Total"
+    assert ws.cell(row=1, column=33).value == "Total"
 
     # Exactly 18 Bintan stations in rows 3..20 with =SUM(B{r}:AF{r}) formula in col AG (33)
     names = [ws.cell(row=r, column=1).value for r in range(3, 21)]
@@ -344,22 +345,23 @@ def test_sop_hth_pusat_excel_57_stations_arg_kabupaten_and_x_cutoff():
     assert "2026" in wb.sheetnames
     ws = wb["2026"]
 
-    # Header row 2 fixed + 365 daily cols + 4 summary cols (HTH, KRITERIA, KETERANGAN, HH)
-    assert [ws.cell(row=2, column=c).value for c in range(1, 6)] == [
-        "PROPINSI", "KABUPATEN", "NAMA POS", "LINTANG", "BUJUR"
+    # Official 2-row merged header (Rows 4-5): A..H metadata + 365 daily cols + 4 summary cols
+    assert [ws.cell(row=4, column=c).value for c in range(1, 8)] == [
+        "NO", "PROPINSI/NOMOR", "PROPINSI", "KABUPATEN", "Kecamatan", "NAMA POS", "KOORDINAT"
     ]
-    sum_col = 6 + 365
-    assert [ws.cell(row=2, column=sum_col + i).value for i in range(4)] == [
+    assert [ws.cell(row=5, column=7).value, ws.cell(row=5, column=8).value] == ["LINTANG", "BUJUR"]
+    sum_col = 9 + 365
+    assert [ws.cell(row=4, column=sum_col + i).value for i in range(4)] == [
         "HTH", "KRITERIA", "KETERANGAN", "HH"
     ]
 
-    # Exact 57 stations (rows 3..59)
+    # Exact 57 stations (rows 6..62)
     st_rows = [
-        (ws.cell(row=r, column=2).value, ws.cell(row=r, column=3).value, ws.cell(row=r, column=sum_col).value, ws.cell(row=r, column=sum_col + 1).value)
-        for r in range(3, 60)
+        (ws.cell(row=r, column=4).value, ws.cell(row=r, column=6).value, ws.cell(row=r, column=sum_col).value, ws.cell(row=r, column=sum_col + 1).value)
+        for r in range(6, 63)
     ]
     assert len(st_rows) == 57
-    assert ws.cell(row=60, column=3).value is None
+    assert ws.cell(row=63, column=6).value is None
 
     # Verify all 5 ARG stations have their TRUE kabupaten (fixing legacy 'Anambas' bug!)
     kab_by_name = {name: kab for kab, name, _, _ in st_rows}
@@ -374,8 +376,8 @@ def test_sop_hth_pusat_excel_57_stations_arg_kabupaten_and_x_cutoff():
     future_bytes, _, _ = export_hth_pusat_excel(2098, 1, 1)
     wb_f = openpyxl.load_workbook(io.BytesIO(future_bytes), data_only=True)
     ws_f = wb_f["2098"]
-    assert ws_f.cell(row=3, column=6 + 365).value == "x"
-    assert ws_f.cell(row=3, column=6 + 366).value == "x"
+    assert ws_f.cell(row=6, column=9 + 365).value == "x"
+    assert ws_f.cell(row=6, column=9 + 366).value == "x"
     wb_f.close()
 
 

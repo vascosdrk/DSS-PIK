@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 import GisMapGeneratorPanel from './GisMapGeneratorPanel';
+import KartuHujanForm from './KartuHujanForm';
 
 const MONTHS_ID = [
   { value: 1, label: 'Januari' },
@@ -364,6 +365,25 @@ export default function SopVerificationWorkspace({ activePeriodId }) {
       {/* ===================================================================== */}
       {subTab === 'operasional' && (
         <div className="sop-section-stack">
+          {/* 0. Multi-Region "Kartu Hujan" Manual Daily Input Form */}
+          <KartuHujanForm
+            selectedDate={dailyDate}
+            onDateChange={(nextDate) => setDailyDate(nextDate)}
+            onSaved={(savedDate) => {
+              fetchDailySummary(savedDate);
+              fetchCompleteness(year, month, dasarian);
+            }}
+            onOpenExtremeMap={(targetDate) => {
+              setGisPreset({
+                mapFamily: 'HARIAN_BINTAN',
+                date: targetDate,
+                forceExtreme: true,
+                nonce: Date.now(),
+              });
+              setSubTab('pemetaan');
+            }}
+          />
+
           {/* A. Daily Extreme Alert & 18-Station Bintan Recap (SOP H2 & H3) */}
           <section className="sop-panel">
             <div className="sop-panel-head">
