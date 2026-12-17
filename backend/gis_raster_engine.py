@@ -60,11 +60,64 @@ GEO_ASSETS_DIR = PROJECT_ROOT / "backend" / "assets" / "geospatial"
 KECAMATAN_GEOJSON_PATH = GEO_ASSETS_DIR / "kepri_kecamatan.geojson"
 KABKOT_GEOJSON_PATH = GEO_ASSETS_DIR / "kepri_kabkot.geojson"
 LEGACY_GIS_NORMALS_PATH = PROJECT_ROOT / "backend" / "assets" / "gis_legacy_normals.json"
+LEGACY_GIS_STATION_COORDS_PATH = PROJECT_ROOT / "backend" / "assets" / "gis_legacy_station_coords.json"
+CANONICAL_STATION_ORDER_PATH = PROJECT_ROOT / "backend" / "assets" / "canonical_station_order.json"
 
 # Strictly 18 manual Pulau Bintan & Tanjungpinang stations (legacy GIS_BINTAN_*.py parity; excludes ARGs & Tambelan)
 BINTAN_MANUAL_18_STATION_IDS = list(BINTAN_18_STATION_IDS)
 
 IDW_CHUNK_SIZE = 250_000
+
+
+@lru_cache(maxsize=1)
+def load_gis_legacy_station_coords() -> Dict[str, Dict[str, Any]]:
+    """Load verbatim legacy BMKG Kepri GIS coordinates for all 57 canonical stations,
+    aligned 1-to-1 by canonical_rank (0..56) with `canonical_station_order.json`.
+    Used strictly inside the GIS mapping engine without mutating canonical DB coordinates.
+    """
+    if not LEGACY_GIS_STATION_COORDS_PATH.is_file():
+        raise FileNotFoundError(f"Legacy GIS station coords asset not found: {LEGACY_GIS_STATION_COORDS_PATH}")
+    if not CANONICAL_STATION_ORDER_PATH.is_file():
+        raise FileNotFoundError(f"Canonical station order asset not found: {CANONICAL_STATION_ORDER_PATH}")
+
+    coords_raw = json.loads(LEGACY_GIS_STATION_COORDS_PATH.read_text(encoding="utf-8"))
+    order_raw = json.loads(CANONICAL_STATION_ORDER_PATH.read_text(encoding="utf-8"))
+
+    sid_by_rank: Dict[int, str] = {
+        int(entry["rank"]): str(entry["station_id"]).strip().upper()
+        for entry in order_raw.get("stations", [])
+    }
+
+    out: Dict[str, Dict[str, Any]] = {}
+    for rec in coords_raw.get("stations", []):
+        rank = int(rec["canonical_rank"])
+        sid = str(rec.get("station_id") or sid_by_rank.get(rank) or "").strip().upper()
+        if not sid:
+            continue
+        out[sid] = {
+            "station_id": sid,
+            "canonical_rank": rank,
+            "legacy_code": rec.get("legacy_code"),
+            "legacy_no_pos": rec.get("legacy_no_pos"),
+            "legacy_name": rec.get("legacy_name"),
+            "is_arg": bool(rec.get("is_arg", False)),
+            "lat": float(rec["lat"]),
+            "lon": float(rec["lon"]),
+            "source": rec.get("source"),
+        }
+    return out
+
+
+def get_legacy_gis_coords(
+    station_id: str,
+    fallback_lat: Optional[float] = None,
+    fallback_lon: Optional[float] = None,
+) -> Tuple[Optional[float], Optional[float]]:
+    """Return exact legacy GIS (lat, lon) for `station_id` (falling back to DB coords if absent)."""
+    rec = load_gis_legacy_station_coords().get(str(station_id or "").strip().upper())
+    if rec is not None:
+        return rec["lat"], rec["lon"]
+    return fallback_lat, fallback_lon
 
 
 @lru_cache(maxsize=1)
@@ -611,9 +664,12 @@ def _extract_valid_xyv(
         if allowed is not None and sid_u not in allowed:
             continue
         st = stations_map.get(sid_u)
-        if not st or st.get("longitude") is None or st.get("latitude") is None or v is None:
+        if not st or v is None:
             continue
-        lon, lat, fv = float(st["longitude"]), float(st["latitude"]), float(v)
+        lat_use, lon_use = get_legacy_gis_coords(sid_u, st.get("latitude"), st.get("longitude"))
+        if lon_use is None or lat_use is None:
+            continue
+        lon, lat, fv = float(lon_use), float(lat_use), float(v)
         if not (np.isfinite(lon) and np.isfinite(lat) and np.isfinite(fv)):
             continue
         lons.append(lon)
@@ -666,8 +722,9 @@ def build_dasarian_ch_sh_raster(
         val_by_sid = {sid: info["ch_mm"] for sid, info in obs_map.items() if info.get("ch_mm") is not None}
 
     if lyr == "CH":
-        # Strict legacy GIS_KEPRI_DASARIAN_output_tif.py parity: 52 active manual stations ONLY (exclude 5 ARGs)
-        lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=manual_ids)
+        # Strict legacy GIS_KEPRI_DASARIAN_output_tif.py (DASARIAN$) parity:
+        # Interpolate ALL valid active stations out of 57 (52 manual + 5 ARG) using legacy GIS coordinates
+        lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=None)
         if not vals:
             raise ValueError(f"Tidak ada data CH {md} tersedia untuk {period_label}.")
         interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
@@ -676,11 +733,11 @@ def build_dasarian_ch_sh_raster(
         layer_tag = "CURAH_HUJAN"
         title_str = f"PETA {md} CURAH HUJAN DASARIAN"
     else:
-        # Strict legacy GIS_KEPRI_DASARIAN_output_tif.py parity:
-        # IDW(CH_52_manual) / IDW(NORM_DAS.csv 50 valid stations, keeping 0.0 cells) * 100
-        lons_c, lats_c, vals_c, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=manual_ids)
+        # Strict legacy GIS_KEPRI_DASARIAN_output_tif.py parity (`Divide_sa(idw, idwsh)`):
+        # IDW(CH all 57 active stations) / IDW(NORM_DAS.csv 50 valid stations, keeping 0.0 cells) * 100
+        lons_c, lats_c, vals_c, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=None)
         if not vals_c:
-            raise ValueError(f"Tidak ada data CH manual ({md}) tersedia untuk Sifat Hujan {period_label}.")
+            raise ValueError(f"Tidak ada data CH ({md}) tersedia untuk Sifat Hujan {period_label}.")
 
         lons_n, lats_n, vals_n = get_legacy_dasarian_normal_points(m, d)
         if not vals_n:

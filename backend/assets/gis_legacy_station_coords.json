@@ -1,0 +1,582 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Strict legacy BMKG Kepri GIS station coordinates for all 57 canonical stations (ordered by canonical_rank 0..56 matching canonical_station_order.json: 52 manual from Analisis Sifat Hujan Dasarian + 5 ARG from HTH KEPRI). Used exclusively by gis_raster_engine/gis_mapping_service for 100% ArcPy coordinate parity without altering canonical DB station coordinates.",
+  "station_count": 57,
+  "stations": [
+    {
+      "canonical_rank": 0,
+      "legacy_code": "TNJ000",
+      "legacy_no_pos": "00096091a",
+      "legacy_name": "Stasiun Meteorologi RHF Tanjungpinang",
+      "is_arg": false,
+      "lat": 0.9226944444444444,
+      "lon": 104.528888888889,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 1,
+      "legacy_code": "TNJ001",
+      "legacy_no_pos": "21010701a",
+      "legacy_name": "Bintan Utara",
+      "is_arg": false,
+      "lat": 1.06569444444444,
+      "lon": 104.229052777777,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 2,
+      "legacy_code": "TNJ002",
+      "legacy_no_pos": "21011001a",
+      "legacy_name": "Ekang Anculai/Teluk Sebong",
+      "is_arg": false,
+      "lat": 1.072238888888889,
+      "lon": 104.37681111111111,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 3,
+      "legacy_code": "TNJ003",
+      "legacy_no_pos": "21011002a",
+      "legacy_name": "Poyotomo/Sri Bintan",
+      "is_arg": false,
+      "lat": 1.10068611111111,
+      "lon": 104.459938888888,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 4,
+      "legacy_code": "TNJ004",
+      "legacy_no_pos": "21010801a",
+      "legacy_name": "Bintan Buyu",
+      "is_arg": false,
+      "lat": 1.0728,
+      "lon": 104.49472222222222,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 5,
+      "legacy_code": "TNJ005",
+      "legacy_no_pos": "21010601a",
+      "legacy_name": "Batu 18 Kijang/Kijang",
+      "is_arg": false,
+      "lat": 0.9034583333333334,
+      "lon": 104.56686944444444,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 6,
+      "legacy_code": "TNJ006",
+      "legacy_no_pos": "21010602a",
+      "legacy_name": "Sungai Enam",
+      "is_arg": false,
+      "lat": 0.8350972222222223,
+      "lon": 104.58609722222222,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 7,
+      "legacy_code": "TNJ007",
+      "legacy_no_pos": "21011201a",
+      "legacy_name": "Toapaya",
+      "is_arg": false,
+      "lat": 0.983052777777777,
+      "lon": 104.554713888888,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 8,
+      "legacy_code": "TNJ008",
+      "legacy_no_pos": "21010401a",
+      "legacy_name": "Kawal",
+      "is_arg": false,
+      "lat": 0.9925944444444444,
+      "lon": 104.64055,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 9,
+      "legacy_code": "TNJ009",
+      "legacy_no_pos": "21010402a",
+      "legacy_name": "Malang Rapat",
+      "is_arg": false,
+      "lat": 1.1162361111111112,
+      "lon": 104.61169722222222,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 10,
+      "legacy_code": "TNJ010",
+      "legacy_no_pos": "21011003a",
+      "legacy_name": "Berakit",
+      "is_arg": false,
+      "lat": 1.2000916666666666,
+      "lon": 104.573025,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 11,
+      "legacy_code": "TNJ011",
+      "legacy_no_pos": "21011501a",
+      "legacy_name": "Teluk Sasa",
+      "is_arg": false,
+      "lat": 1.0372,
+      "lon": 104.247713888888,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 12,
+      "legacy_code": "TNJ012",
+      "legacy_no_pos": "21011004a",
+      "legacy_name": "Sebung Pereh",
+      "is_arg": false,
+      "lat": 1.1248722222222223,
+      "lon": 104.33871111111111,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 13,
+      "legacy_code": "TNJ013",
+      "legacy_no_pos": "21720301a",
+      "legacy_name": "Senggarang",
+      "is_arg": false,
+      "lat": 0.953875,
+      "lon": 104.443213888888,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 14,
+      "legacy_code": "TNJ014",
+      "legacy_no_pos": "21720302a",
+      "legacy_name": "Tanjungpinang Kota/Bukit Bestari",
+      "is_arg": false,
+      "lat": 0.9089416666666666,
+      "lon": 104.46604444444445,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 15,
+      "legacy_code": "TNJ015",
+      "legacy_no_pos": "21010403a",
+      "legacy_name": "Galang Batang",
+      "is_arg": false,
+      "lat": 0.9138583333333333,
+      "lon": 104.60186388888889,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 16,
+      "legacy_code": "TNJ016",
+      "legacy_no_pos": "21720401a",
+      "legacy_name": "Dompak/Tg. Siambang",
+      "is_arg": false,
+      "lat": 0.8722916666666667,
+      "lon": 104.43869722222223,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 17,
+      "legacy_code": "TNJ017",
+      "legacy_no_pos": "21010702a",
+      "legacy_name": "Ria Bintan Lagoi",
+      "is_arg": false,
+      "lat": 1.1952972222222222,
+      "lon": 104.42029166666667,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 18,
+      "legacy_code": "TBK000",
+      "legacy_no_pos": "00096089a",
+      "legacy_name": "Stasiun Meteorologi Raja Haji Abdullah",
+      "is_arg": false,
+      "lat": 1.03,
+      "lon": 103.38,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 19,
+      "legacy_code": "TBK001",
+      "legacy_no_pos": "21020301a",
+      "legacy_name": "Klinik Hewan/Kapling Tebing",
+      "is_arg": false,
+      "lat": 1.00895,
+      "lon": 103.42127,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 20,
+      "legacy_code": "TBK002",
+      "legacy_no_pos": "21020401a",
+      "legacy_name": "BPP Sememal/Pasir Panjang",
+      "is_arg": false,
+      "lat": 1.08194,
+      "lon": 103.3411,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 21,
+      "legacy_code": "TBK003",
+      "legacy_no_pos": "21020201a",
+      "legacy_name": "UPTD - BBI Tanjung Batu",
+      "is_arg": false,
+      "lat": 0.69083,
+      "lon": 103.44638,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 22,
+      "legacy_code": "TBK004",
+      "legacy_no_pos": "21010701a",
+      "legacy_name": "Kundur Utara/Urung",
+      "is_arg": false,
+      "lat": 0.78583,
+      "lon": 103.4767,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 23,
+      "legacy_code": "TBK005",
+      "legacy_no_pos": "21010601a",
+      "legacy_name": "Kantor BPP, Kecamatan Buru",
+      "is_arg": false,
+      "lat": 0.89694,
+      "lon": 103.4953,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 24,
+      "legacy_code": "TBK006",
+      "legacy_no_pos": "21020101a",
+      "legacy_name": "Kantor Camat Moro",
+      "is_arg": false,
+      "lat": 0.76771,
+      "lon": 103.70863,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 25,
+      "legacy_code": "DBS000",
+      "legacy_no_pos": "00096179a",
+      "legacy_name": "Stasiun Meteorologi Dabo Singkep",
+      "is_arg": false,
+      "lat": -0.48,
+      "lon": 104.58,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 26,
+      "legacy_code": "DBS001",
+      "legacy_no_pos": "21040203a",
+      "legacy_name": "Dinas Pertanian Lingga/Daik Lingga",
+      "is_arg": false,
+      "lat": -0.2104,
+      "lon": 104.61912,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 27,
+      "legacy_code": "DBS002",
+      "legacy_no_pos": "21040201a",
+      "legacy_name": "Bukit Langkap",
+      "is_arg": false,
+      "lat": -0.19598,
+      "lon": 104.72482,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 28,
+      "legacy_code": "DBS003",
+      "legacy_no_pos": "21040202a",
+      "legacy_name": "Resun",
+      "is_arg": false,
+      "lat": -0.13387,
+      "lon": 104.61582,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 29,
+      "legacy_code": "DBS004",
+      "legacy_no_pos": "21040203a",
+      "legacy_name": "Duara",
+      "is_arg": false,
+      "lat": -0.06719,
+      "lon": 104.59671,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 30,
+      "legacy_code": "DBS005",
+      "legacy_no_pos": "21040402a",
+      "legacy_name": "Bukit Belah Raya",
+      "is_arg": false,
+      "lat": -0.45086,
+      "lon": 104.44514,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 31,
+      "legacy_code": "DBS006",
+      "legacy_no_pos": "21040401a",
+      "legacy_name": "Sungai Buluh",
+      "is_arg": false,
+      "lat": -0.38921,
+      "lon": 104.4295,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 32,
+      "legacy_code": "NTX000",
+      "legacy_no_pos": "00096147a",
+      "legacy_name": "Stasiun Meteorologi Ranai Natuna",
+      "is_arg": false,
+      "lat": 3.91206,
+      "lon": 108.39,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 33,
+      "legacy_code": "NTX001",
+      "legacy_no_pos": "21031801a",
+      "legacy_name": "Bunguran Selatan Cemaga/Padang Meliso",
+      "is_arg": false,
+      "lat": 3.77722,
+      "lon": 108.3575,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 34,
+      "legacy_code": "NTX002",
+      "legacy_no_pos": "21031501a",
+      "legacy_name": "Bunguran Timur Laut/Tanjung",
+      "is_arg": false,
+      "lat": 4.03,
+      "lon": 108.3394,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 35,
+      "legacy_code": "NTX003",
+      "legacy_no_pos": "21030801a",
+      "legacy_name": "Bunguran Utara Kelarik",
+      "is_arg": false,
+      "lat": 4.00222,
+      "lon": 108.0042,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 36,
+      "legacy_code": "NTX004",
+      "legacy_no_pos": "21031601a",
+      "legacy_name": "Bunguran Tengah Harapan Jaya",
+      "is_arg": false,
+      "lat": 3.8733,
+      "lon": 108.2914,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 37,
+      "legacy_code": "NTX005",
+      "legacy_no_pos": "21031101a",
+      "legacy_name": "Kec. Pulau Tiga/Sabang Mawang",
+      "is_arg": false,
+      "lat": 4.06083,
+      "lon": 108.175,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 38,
+      "legacy_code": "NTX006",
+      "legacy_no_pos": "21030601a",
+      "legacy_name": "Kec. Serasan/Hilir",
+      "is_arg": false,
+      "lat": 2.5112,
+      "lon": 109.03228,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 39,
+      "legacy_code": "NTX007",
+      "legacy_no_pos": "21030901a",
+      "legacy_name": "Kec. Subi/Melia",
+      "is_arg": false,
+      "lat": 3.035482,
+      "lon": 108.857166,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 40,
+      "legacy_code": "NTX008",
+      "legacy_no_pos": "21030401a",
+      "legacy_name": "Kec. Midai/Sabang Barat",
+      "is_arg": false,
+      "lat": 3.00563,
+      "lon": 107.749757,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 41,
+      "legacy_code": "NTX009",
+      "legacy_no_pos": "21031001a",
+      "legacy_name": "Pulau Laut/Air Payang",
+      "is_arg": false,
+      "lat": 4.69821,
+      "lon": 107.94628,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 42,
+      "legacy_code": "NTX010",
+      "legacy_no_pos": "21030501a",
+      "legacy_name": "Bunguran Barat Sedanau/ Kp Balau",
+      "is_arg": false,
+      "lat": 3.80278,
+      "lon": 108.0278,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 43,
+      "legacy_code": "NTX011",
+      "legacy_no_pos": null,
+      "legacy_name": "Batubi",
+      "is_arg": false,
+      "lat": 3.863944,
+      "lon": 108.146944,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 44,
+      "legacy_code": "NTX012",
+      "legacy_no_pos": null,
+      "legacy_name": "Mekar Jaya",
+      "is_arg": false,
+      "lat": 3.733414,
+      "lon": 108.141131,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 45,
+      "legacy_code": "NTX013",
+      "legacy_no_pos": null,
+      "legacy_name": "Selemut Cemaga",
+      "is_arg": false,
+      "lat": 3.673608,
+      "lon": 108.278347,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 46,
+      "legacy_code": "NTX014",
+      "legacy_no_pos": null,
+      "legacy_name": "Teluk Buton",
+      "is_arg": false,
+      "lat": 4.223911,
+      "lon": 108.208178,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 47,
+      "legacy_code": "BTH000",
+      "legacy_no_pos": "00096087a",
+      "legacy_name": "Stasiun Meteorologi Hang Nadim Batam",
+      "is_arg": false,
+      "lat": 1.11687,
+      "lon": 104.11667,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 48,
+      "legacy_code": "BTH002",
+      "legacy_no_pos": "21710301a",
+      "legacy_name": "BP Sei Temiang",
+      "is_arg": false,
+      "lat": 1.0775,
+      "lon": 104.0,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 49,
+      "legacy_code": "ANB000",
+      "legacy_no_pos": "00096145a",
+      "legacy_name": "Stasiun Meteorologi Tarempa",
+      "is_arg": false,
+      "lat": 3.2165,
+      "lon": 106.2185,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 50,
+      "legacy_code": "ANB001",
+      "legacy_no_pos": null,
+      "legacy_name": "Langir",
+      "is_arg": false,
+      "lat": 3.181,
+      "lon": 106.1625,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 51,
+      "legacy_code": "ANB002",
+      "legacy_no_pos": null,
+      "legacy_name": "UPT Benih Pertanian",
+      "is_arg": false,
+      "lat": 2.5717,
+      "lon": 105.4418,
+      "source": "2026_ Analisis Sifat Hujan.xlsx (Dasarian)"
+    },
+    {
+      "canonical_rank": 52,
+      "station_id": "21010603B",
+      "legacy_code": "ARG_01",
+      "legacy_no_pos": "21010603B",
+      "legacy_name": "ARG Bintan Timur",
+      "is_arg": true,
+      "lat": 0.852616,
+      "lon": 104.541523,
+      "source": "00. Kepulauan Riau HTH KEPRI.xlsx (2026)"
+    },
+    {
+      "canonical_rank": 53,
+      "station_id": "21010802B",
+      "legacy_code": "ARG_02",
+      "legacy_no_pos": "21010802B",
+      "legacy_name": "ARG Tembeling",
+      "is_arg": true,
+      "lat": 1.012567,
+      "lon": 104.469189,
+      "source": "00. Kepulauan Riau HTH KEPRI.xlsx (2026)"
+    },
+    {
+      "canonical_rank": 54,
+      "station_id": "21710501B",
+      "legacy_code": "ARG_03",
+      "legacy_no_pos": "21710501B",
+      "legacy_name": "ARG Pulau Setokok",
+      "is_arg": true,
+      "lat": 0.96434,
+      "lon": 104.046184,
+      "source": "00. Kepulauan Riau HTH KEPRI.xlsx (2026)"
+    },
+    {
+      "canonical_rank": 55,
+      "station_id": "21020402B",
+      "legacy_code": "ARG_04",
+      "legacy_no_pos": "21020402B",
+      "legacy_name": "ARG Tanjung Balai Karimun",
+      "is_arg": true,
+      "lat": 1.007174,
+      "lon": 103.3522,
+      "source": "00. Kepulauan Riau HTH KEPRI.xlsx (2026)"
+    },
+    {
+      "canonical_rank": 56,
+      "station_id": "21040101B",
+      "legacy_code": "ARG_05",
+      "legacy_no_pos": "21040101B",
+      "legacy_name": "ARG Singkep",
+      "is_arg": true,
+      "lat": -0.486056,
+      "lon": 104.571937,
+      "source": "00. Kepulauan Riau HTH KEPRI.xlsx (2026)"
+    }
+  ]
+}

@@ -216,18 +216,20 @@ def test_sprint28_uniform_titles_compact_framing_and_80_kecamatan_parity():
     from collections import Counter
     from backend import gis_map_renderer, gis_raster_engine, map_generator, regional_warning_service
 
-    # 1. Uniform title font size across ALL title lines in both GIS and Warning map renderers
+    # 1. Uniform title AND station identity/email font size across ALL map outputs
     gis_src = (REPO_ROOT / "backend" / "gis_map_renderer.py").read_text(encoding="utf-8")
     warn_src = (REPO_ROOT / "backend" / "map_generator.py").read_text(encoding="utf-8")
-    assert "ax.text(0.50, 0.94, l1, ha=\"center\", va=\"top\", fontsize=fs_title" in gis_src
-    assert "ax.text(0.50, 0.82, l2, ha=\"center\", va=\"top\", fontsize=fs_title" in gis_src
-    assert "ax.text(0.50, 0.70, l3, ha=\"center\", va=\"top\", fontsize=fs_title" in gis_src
+    assert "fontsize=fs_title_identity" in gis_src
+    assert gis_src.count("fontsize=fs_title_identity") >= 9
     assert "font_title_uniform" in warn_src
+    assert 'draw_centered(spec["y_top"], spec["text"], font_title_uniform' in warn_src
 
-    # 2. Compact Per-Pulau framing (especially Anambas & Natuna) + enlarged KEPRI insets + solid #000000 borders
+    # 2. Compact Per-Pulau framing + exact TAMBELAN (42.1%x43.9%) & SUBI/SERASAN (56.1%x54.4%) insets + enlarged KEPRI insets + solid #000000 borders
     assert "anb_xlim, anb_ylim = (105.58, 106.50), (2.62, 3.50)" in gis_src
     assert "ntx_xlim, ntx_ylim = (107.66, 109.18), (2.36, 4.34)" in gis_src
     assert '(\"Kabupaten Anambas\", (\"KEPULAUAN ANAMBAS\",), (105.54, 106.54), (2.64, 3.455)' in gis_src
+    assert '("TAMBELAN", (107.28, 107.86), (0.74, 1.22), 0.421, 0.439)' in gis_src
+    assert '("SUBI & SERASAN", (108.28, 109.42), (2.22, 3.14), 0.561, 0.544)' in gis_src
     assert 'edgecolor="#000000", linewidth=0.58' in gis_src
     assert 'edgecolor="#000000", linewidth=0.68' in gis_src
 

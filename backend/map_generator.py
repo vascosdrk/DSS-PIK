@@ -440,15 +440,15 @@ OFFICIAL_CONTACT_LINE1 = "Telp. (0771) 4444005   Hp. 08117786091"
 OFFICIAL_CONTACT_LINE2 = "Email: stamet.tanjungpinang@bmkg.go.id"
 
 # Unified reusable typography specification for the bottom-left BMKG identity block
-# (used identically by PDKM, PDCHT, and UNIFIED official JPG maps).
+# (used identically by PDKM, PDCHT, and UNIFIED official JPG maps, locked to the exact same font size as map title).
 IDENTITY_BLOCK_CLEAR_BOX = (68, 1033, 573, 1138)
 IDENTITY_BLOCK_MAX_WIDTH = 492
 IDENTITY_BLOCK_FILL = (0, 0, 0)
 IDENTITY_BLOCK_LINES = (
-    {"text": OFFICIAL_STATION_LINE1, "y_top": 1036, "font_size": 20, "min_font_size": 16, "bold": True},
-    {"text": OFFICIAL_STATION_LINE2, "y_top": 1062, "font_size": 18, "min_font_size": 15, "bold": True},
-    {"text": OFFICIAL_CONTACT_LINE1, "y_top": 1088, "font_size": 17, "min_font_size": 14, "bold": True},
-    {"text": OFFICIAL_CONTACT_LINE2, "y_top": 1113, "font_size": 17, "min_font_size": 14, "bold": True},
+    {"text": OFFICIAL_STATION_LINE1, "y_top": 1036, "font_size": 19, "min_font_size": 15, "bold": True},
+    {"text": OFFICIAL_STATION_LINE2, "y_top": 1061, "font_size": 19, "min_font_size": 15, "bold": True},
+    {"text": OFFICIAL_CONTACT_LINE1, "y_top": 1086, "font_size": 19, "min_font_size": 15, "bold": True},
+    {"text": OFFICIAL_CONTACT_LINE2, "y_top": 1111, "font_size": 19, "min_font_size": 15, "bold": True},
 )
 
 
@@ -720,39 +720,36 @@ def _render_map_typography_and_contact(
         y_draw = target_top - offset_y
         draw.text((cx - tw // 2, y_draw), text, fill=fill, font=font)
 
-    # Enforce ONE identical uniform font size across ALL 4 primary map title lines
+    # Enforce ONE identical uniform font size across ALL 4 primary map title lines AND ALL 4 station identity/email lines
     title_rows = (
-        (820, title_line1),
-        (849, title_line2),
-        (878, title_line3),
-        (906, title_line4),
+        (824, title_line1),
+        (850, title_line2),
+        (876, title_line3),
+        (902, title_line4),
     )
-    uniform_title_size = 23
-    for candidate_size in range(23, 18, -1):
+    all_title_and_identity_texts = [txt for _, txt in title_rows if txt] + [
+        spec["text"] for spec in IDENTITY_BLOCK_LINES
+    ]
+    uniform_title_identity_size = 15
+    for candidate_size in range(22, 14, -1):
         cand_font = _load_truetype_font(candidate_size, bold=True)
-        if all((draw.textbbox((0, 0), txt, font=cand_font)[2] - draw.textbbox((0, 0), txt, font=cand_font)[0]) <= 490 for _, txt in title_rows if txt):
-            uniform_title_size = candidate_size
+        if all(
+            (draw.textbbox((0, 0), txt, font=cand_font)[2] - draw.textbbox((0, 0), txt, font=cand_font)[0])
+            <= IDENTITY_BLOCK_MAX_WIDTH
+            for txt in all_title_and_identity_texts
+        ):
+            uniform_title_identity_size = candidate_size
             break
-    font_title_uniform = _load_truetype_font(uniform_title_size, bold=True)
+    font_title_uniform = _load_truetype_font(uniform_title_identity_size, bold=True)
     for target_top, line_txt in title_rows:
         draw_centered(target_top, line_txt, font_title_uniform, fill=(0, 0, 0))
 
     # 2. Clear and re-render the complete bottom-left BMKG identity block [68, 1033, 573, 1138]
-    #    using ONE unified TrueType typography configuration across station name, address,
-    #    Telp./Hp., and Email so font family, weight, anti-aliasing, alignment, and vertical
-    #    rhythm are 100% consistent on both PDKM and PDCHT JPG outputs.
+    #    using the EXACT SAME uniform font size as the primary map title lines.
     #    Strictly preserves BMKG emblem (y=931..1009), "BMKG" label (y=1014..1028), and outer border (y=1141).
     draw.rectangle(list(IDENTITY_BLOCK_CLEAR_BOX), fill=(255, 255, 255))
     for spec in IDENTITY_BLOCK_LINES:
-        f_line = _fit_truetype_font(
-            draw=draw,
-            text=spec["text"],
-            preferred_size=spec["font_size"],
-            min_size=spec["min_font_size"],
-            max_width=IDENTITY_BLOCK_MAX_WIDTH,
-            bold=spec["bold"],
-        )
-        draw_centered(spec["y_top"], spec["text"], f_line, fill=IDENTITY_BLOCK_FILL)
+        draw_centered(spec["y_top"], spec["text"], font_title_uniform, fill=IDENTITY_BLOCK_FILL)
 
     # 3. Render clean KLASIFIKASI legend with ONLY 4 official labels (no parenthetical threshold notes)
     draw.rectangle([605, 912, 1125, 1135], fill=(255, 255, 255))

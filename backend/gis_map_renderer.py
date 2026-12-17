@@ -557,34 +557,35 @@ def _draw_kepri_footer_title_box(ax, product: RasterProduct, *, compact: bool = 
                 l2 = f"BULAN {l2}" if not is_pred else l2
         l3 = "PROVINSI KEPULAUAN RIAU"
 
-    fs_t = 9.3 if not compact else 8.4
-    ax.text(0.50, 0.94 if not is_hth else 0.96, l1, ha="center", va="top", fontsize=fs_t, fontweight="bold", color="#000000")
-    ax.text(0.50, 0.83 if not is_hth else 0.86, l2, ha="center", va="top", fontsize=fs_t, fontweight="bold", color="#000000")
-    ax.text(0.50, 0.72 if not is_hth else 0.76, l3, ha="center", va="top", fontsize=fs_t, fontweight="bold", color="#000000")
+    # Enforce ONE identical uniform font size across primary title AND station identity/contact block (through Email)
+    fs_title_identity = 8.4 if not compact else 7.6
+    ax.text(0.50, 0.96 if not is_hth else 0.97, l1, ha="center", va="top", fontsize=fs_title_identity, fontweight="bold", color="#000000")
+    ax.text(0.50, 0.86 if not is_hth else 0.88, l2, ha="center", va="top", fontsize=fs_title_identity, fontweight="bold", color="#000000")
+    ax.text(0.50, 0.76 if not is_hth else 0.79, l3, ha="center", va="top", fontsize=fs_title_identity, fontweight="bold", color="#000000")
 
     if is_hth:
         ax.text(
-            0.50, 0.66, "MONITORING OF CONSECUTIVE NO RAIN DAYS",
+            0.50, 0.70, "MONITORING OF CONSECUTIVE NO RAIN DAYS",
             ha="center", va="top", fontsize=6.4 if not compact else 5.8, style="italic", fontweight="bold", color="#000000",
         )
         upd = (product.metadata or {}).get("update_label") or product.subtitle
         ax.text(
-            0.50, 0.585, upd,
+            0.50, 0.625, upd,
             ha="center", va="top", fontsize=7.6 if not compact else 6.8, fontweight="bold", color="#1565C0",
         )
-        logo_y = 0.38
-        logo_zoom = 0.118 if not compact else 0.095
+        logo_y = 0.455
+        logo_zoom = 0.100 if not compact else 0.080
     elif is_pred and vintage:
         v_fmt = str(vintage).replace("-", ".")
         ax.text(
-            0.50, 0.625, f"Update : {v_fmt}",
-            ha="center", va="top", fontsize=6.8 if not compact else 6.0, fontweight="bold", color="#1565C0",
+            0.50, 0.675, f"Update : {v_fmt}",
+            ha="center", va="top", fontsize=7.0 if not compact else 6.2, fontweight="bold", color="#1565C0",
         )
-        logo_y = 0.415
-        logo_zoom = 0.125 if not compact else 0.100
+        logo_y = 0.495
+        logo_zoom = 0.105 if not compact else 0.082
     else:
-        logo_y = 0.48
-        logo_zoom = 0.135 if not compact else 0.108
+        logo_y = 0.535
+        logo_zoom = 0.115 if not compact else 0.088
 
     logo = _load_logo_array()
     if logo is not None:
@@ -595,19 +596,17 @@ def _draw_kepri_footer_title_box(ax, product: RasterProduct, *, compact: bool = 
         )
         ax.add_artist(ab)
 
-    fs_s = 7.1 if not compact else 6.2
-    fs_addr = 6.3 if not compact else 5.6
     ax.text(
-        0.50, 0.25 if not is_hth else 0.23,
+        0.50, 0.345 if not is_hth else 0.325,
         "STASIUN METEOROLOGI RHF TANJUNGPINANG",
-        ha="center", va="top", fontsize=fs_s, fontweight="bold", color="#000000",
+        ha="center", va="top", fontsize=fs_title_identity, fontweight="bold", color="#000000",
     )
     ax.text(
-        0.50, 0.175 if not is_hth else 0.16,
+        0.50, 0.255 if not is_hth else 0.240,
         "Area Perkantoran Bandara RHF Tanjungpinang\n"
         "Telp. (0771) 4444005   HP. 08117786091\n"
         "Email: stamet.tanjungpinang@bmkg.go.id",
-        ha="center", va="top", fontsize=fs_addr, fontweight="bold", color="#000000", linespacing=1.22,
+        ha="center", va="top", fontsize=fs_title_identity, fontweight="bold", color="#000000", linespacing=1.24,
     )
 
 
@@ -898,11 +897,11 @@ def render_layout_kepri_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         spine.set_edgecolor("#D92027")
         spine.set_linewidth(2.3)
 
-    # 3 Separate Crisp Black-Framed Footer Boxes (fill=False so border never covers footer axes!)
+    # 3 Separate Crisp Black-Framed Footer Boxes (widened left box to fit uniform title + identity/email cleanly)
     footer_boxes = [
-        (0.036, 0.024, 0.315, 0.282),
-        (0.365, 0.024, 0.322, 0.282),
-        (0.701, 0.024, 0.263, 0.282),
+        (0.036, 0.024, 0.342, 0.282),
+        (0.388, 0.024, 0.312, 0.282),
+        (0.710, 0.024, 0.254, 0.282),
     ]
     _draw_kepri_footer_title_box(fig.add_axes(list(footer_boxes[0])), product, compact=False)
     _draw_kepri_footer_legend_box(fig.add_axes(list(footer_boxes[1])), palette_key, compact=False)
@@ -928,15 +927,18 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     is_hth = product.layer == "HTH"
 
     # 6 panels (3 rows x 2 cols), clean WHITE background (#FFFFFF), compact ArcMap ~90-96% island fill
+    # Mini-inset tuple: (label, xlim, ylim, width_frac, height_frac) matching exact ArcMap proportions:
+    # - TAMBELAN: 42.1% width x 43.9% height of Panel 3
+    # - SUBI & SERASAN: 56.1% width x 54.4% height of Panel 6
     panels = [
         ("Kabupaten Karimun", ("KARIMUN",), (103.24, 104.14), (0.46, 1.19), None, [("Kota Batam", 103.93, 1.10, 0)]),
         ("Kota Batam", ("BATAM",), (103.64, 104.38), (0.58, 1.195), None, [("Kabupaten Karimun", 103.78, 0.85, 0)]),
         (
             "Kota Tanjungpinang &\nKabupaten Bintan",
             ("BINTAN", "TANJUNGPINANG"),
-            (104.19, 105.04),
-            (0.61, 1.30),
-            ("TAMBELAN", (107.40, 107.70), (0.88, 1.14)),
+            (104.19, 105.08),
+            (0.62, 1.33),
+            ("TAMBELAN", (107.28, 107.86), (0.74, 1.22), 0.421, 0.439),
             [("Kota Batam", 104.26, 0.69, -42)],
         ),
         ("Kabupaten Lingga", ("LINGGA",), (103.78, 105.33), (-0.72, 0.53), None, []),
@@ -944,9 +946,9 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         (
             "Kabupaten Natuna",
             ("NATUNA",),
-            (107.62, 109.20),
-            (3.55, 4.82),
-            ("SUBI & SERASAN", (108.42, 109.24), (2.26, 3.12)),
+            (107.60, 109.32),
+            (3.52, 4.86),
+            ("SUBI & SERASAN", (108.28, 109.42), (2.22, 3.14), 0.561, 0.544),
             [],
         ),
     ]
@@ -984,7 +986,8 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
                 continue
             # Avoid drawing labels underneath the upper-right mini-inset
             if mini_inset is not None:
-                if lx > xlim[0] + (xlim[1] - xlim[0]) * 0.60 and ly > ylim[0] + (ylim[1] - ylim[0]) * 0.58:
+                _in_lbl, _ix, _iy, _iw_frac, _ih_frac = mini_inset
+                if lx > xlim[0] + (xlim[1] - xlim[0]) * (1.0 - _iw_frac) and ly > ylim[0] + (ylim[1] - ylim[0]) * (1.0 - _ih_frac):
                     continue
             if any(abs(lx - px) < min_dx and abs(ly - py) < min_dy for px, py in placed_pts):
                 continue
@@ -1015,10 +1018,10 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
             spine.set_edgecolor("#000000")
             spine.set_linewidth(1.0)
 
-        # Optional crisp white-background upper-right mini inset (Tambelan / Subi-Serasan)
+        # Optional crisp white-background upper-right mini inset (Tambelan 42.1%x43.9% / Subi-Serasan 56.1%x54.4%)
         if mini_inset is not None:
-            in_lbl, ix, iy = mini_inset
-            in_w, in_h = pw * 0.38, ph * 0.41
+            in_lbl, ix, iy, iw_frac, ih_frac = mini_inset
+            in_w, in_h = pw * iw_frac, ph * ih_frac
             ax_in = fig.add_axes([left_xs[c_i] + pw - in_w, row_ys[r_i] + ph - in_h, in_w, in_h])
             ax_in.set_facecolor("#ffffff")
             ax_in.set_xlim(ix)
@@ -1054,16 +1057,16 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
                 spine.set_edgecolor("#000000")
                 spine.set_linewidth(0.95)
 
-    # Unified 2-Column Black-Framed Footer Box at bottom (fill=False so border never covers footer axes!)
+    # Unified 2-Column Black-Framed Footer Box at bottom (left box widened slightly for uniform title + identity)
     f_box = (0.045, 0.022, 0.906, 0.156)
-    _draw_kepri_footer_title_box(fig.add_axes([0.047, 0.024, 0.449, 0.152]), product, compact=True)
-    _draw_kepri_footer_legend_box(fig.add_axes([0.501, 0.024, 0.448, 0.152]), palette_key, compact=True)
+    _draw_kepri_footer_title_box(fig.add_axes([0.047, 0.024, 0.466, 0.152]), product, compact=True)
+    _draw_kepri_footer_legend_box(fig.add_axes([0.518, 0.024, 0.431, 0.152]), palette_key, compact=True)
 
     fig.patches.append(
         Rectangle((f_box[0], f_box[1]), f_box[2], f_box[3], fill=False, edgecolor="#000000", linewidth=1.6, transform=fig.transFigure)
     )
     fig.patches.append(
-        Rectangle((0.498, f_box[1]), 0.0008, f_box[3], facecolor="#000000", edgecolor="#000000", linewidth=0.8, transform=fig.transFigure)
+        Rectangle((0.515, f_box[1]), 0.0008, f_box[3], facecolor="#000000", edgecolor="#000000", linewidth=0.8, transform=fig.transFigure)
     )
 
     return _fig_to_jpg_bytes(fig, dpi=dpi)
@@ -1094,22 +1097,22 @@ def _draw_bintan_sidebar_top_box(ax, product: RasterProduct) -> None:
         l2 = "PULAU BINTAN"
         l3 = str(product.period_label or "").upper()
 
-    # Enforce ONE identical uniform font size across ALL 3 primary title lines (zero shrinking of line 1)
+    # Enforce ONE identical uniform font size across ALL 3 primary title lines AND station identity lines
     longest_title_len = max(len(l1), len(l2), len(l3))
-    fs_title = 10.3 if longest_title_len >= 34 else 10.8
-    ax.text(0.50, 0.94, l1, ha="center", va="top", fontsize=fs_title, fontweight="bold", color="#000000")
-    ax.text(0.50, 0.82, l2, ha="center", va="top", fontsize=fs_title, fontweight="bold", color="#000000")
-    ax.text(0.50, 0.70, l3, ha="center", va="top", fontsize=fs_title, fontweight="bold", color="#000000")
+    fs_title_identity = 9.9 if longest_title_len >= 34 else 10.2
+    ax.text(0.50, 0.95, l1, ha="center", va="top", fontsize=fs_title_identity, fontweight="bold", color="#000000")
+    ax.text(0.50, 0.84, l2, ha="center", va="top", fontsize=fs_title_identity, fontweight="bold", color="#000000")
+    ax.text(0.50, 0.73, l3, ha="center", va="top", fontsize=fs_title_identity, fontweight="bold", color="#000000")
 
     logo = _load_logo_array()
     if logo is not None:
-        ab = AnnotationBbox(OffsetImage(logo, zoom=0.145), (0.50, 0.42), frameon=False)
+        ab = AnnotationBbox(OffsetImage(logo, zoom=0.132), (0.50, 0.455), frameon=False)
         ax.add_artist(ab)
 
     ax.text(
-        0.50, 0.175,
-        "STASIUN METEOROLOGI RAJA HAJI FISABILILLAH\nTANJUNGPINANG",
-        ha="center", va="top", fontsize=8.0, fontweight="bold", color="#000000", linespacing=1.22,
+        0.50, 0.215,
+        "STASIUN METEOROLOGI RAJA HAJI\nFISABILILLAH TANJUNGPINANG",
+        ha="center", va="top", fontsize=fs_title_identity, fontweight="bold", color="#000000", linespacing=1.20,
     )
 
 

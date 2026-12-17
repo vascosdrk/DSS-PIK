@@ -43,9 +43,11 @@ from backend.gis_raster_engine import (
     get_domain_land_mask,
     get_legacy_bulanan_normal_points,
     get_legacy_dasarian_normal_points,
+    get_legacy_gis_coords,
     idw_interpolate_on_mask,
     idw_interpolate_points,
     load_gis_legacy_normals,
+    load_gis_legacy_station_coords,
     reclassify_ch_bulanan,
     reclassify_ch_dasarian,
     reclassify_harian_bintan_6class,
@@ -437,19 +439,39 @@ def test_strict_legacy_gis_normals_station_scope_variable12_and_title_parity():
     assert 50.0 < float(interp_check[0]) <= 100.0  # Bintan Pesisir (~79 mm)
     assert 50.0 < float(interp_check[1]) <= 100.0  # Pulau Kelong (~68.5 mm)
 
-    # 3. Dasarian CH & SH and Bulanan CH/SH/HH strictly exclude 5 ARG stations (52 manual only)
-    prod_das_ch = build_dasarian_ch_sh_raster(2026, 1, 1, layer="CH", mode="ANALISIS")
-    assert prod_das_ch.n_stations_used <= 52
-    assert all(pt["station_id"] not in ARG_STATION_IDS for pt in (prod_das_ch.station_points or []))
+    # 3. Sprint 2.9: Legacy GIS coordinates (57 canonical stations aligned 1-to-1) & 57-station Dasarian CH/SH parity
+    from backend.station_order import CANONICAL_STATION_ORDER
+
+    leg_coords = load_gis_legacy_station_coords()
+    assert len(leg_coords) == 57
+    assert set(leg_coords.keys()) == set(CANONICAL_STATION_ORDER)
+    assert sum(1 for v in leg_coords.values() if not v["is_arg"]) == 52
+    assert sum(1 for v in leg_coords.values() if v["is_arg"]) == 5
+    # Exact ANB002 (UPT Benih Pertanian), Ekang Anculai, Tanjungpinang Kota legacy coordinates
+    assert get_legacy_gis_coords("21050501A") == pytest.approx((2.5717, 105.4418), abs=1e-6)
+    assert get_legacy_gis_coords("21011001A") == pytest.approx((1.072238888888889, 104.37681111111111), abs=1e-6)
+    assert get_legacy_gis_coords("21720302A") == pytest.approx((0.9089416666666666, 104.46604444444445), abs=1e-6)
+
+    # Dasarian CH & SH include all valid active stations out of 57 (52 manual + 5 ARG, matching DASARIAN$)
+    prod_das_ch_sep2 = build_dasarian_ch_sh_raster(2026, 9, 2, layer="CH", mode="ANALISIS")
+    assert 52 < prod_das_ch_sep2.n_stations_used <= 57
+    assert any(pt["station_id"] in ARG_STATION_IDS for pt in (prod_das_ch_sep2.station_points or []))
+
+    prod_das_sh_sep2 = build_dasarian_ch_sh_raster(2026, 9, 2, layer="SH", mode="ANALISIS")
+    assert 52 < prod_das_sh_sep2.n_stations_used <= 57
+    assert any(pt["station_id"] in ARG_STATION_IDS for pt in (prod_das_sh_sep2.station_points or []))
 
     prod_das_sh = build_dasarian_ch_sh_raster(2026, 1, 1, layer="SH", mode="ANALISIS")
-    assert prod_das_sh.n_stations_used <= 52
-    assert all(pt["station_id"] not in ARG_STATION_IDS for pt in (prod_das_sh.station_points or []))
-    # Pulau Jemaja (Anambas ~2.95 N, 105.75 E) must be Green (>115%, class >= 5) matching NORM_DAS.csv
+    assert prod_das_sh.n_stations_used <= 57
+    # Pulau Jemaja (Anambas 2.80..3.08 N, 105.60..105.85 E) with exact legacy ANB002 coord (2.5717, 105.4418):
+    # strictly Normal-to-Above-Normal (classes 4-5, zero dry brown <=3) and includes Green (>115%, class >= 5)
     g_sh = prod_das_sh.grid
-    jem_r = int((g_sh.maxy - 2.95) / g_sh.cell_size)
-    jem_c = int((105.75 - g_sh.minx) / g_sh.cell_size)
-    assert int(prod_das_sh.classified[jem_r, jem_c]) >= 5
+    jr0, jr1 = int((g_sh.maxy - 3.08) / g_sh.cell_size), int((g_sh.maxy - 2.80) / g_sh.cell_size)
+    jc0, jc1 = int((105.60 - g_sh.minx) / g_sh.cell_size), int((105.85 - g_sh.minx) / g_sh.cell_size)
+    jem_land = prod_das_sh.classified[jr0:jr1, jc0:jc1][g_sh.mask[jr0:jr1, jc0:jc1]]
+    assert jem_land.size > 0
+    assert int(np.min(jem_land)) >= 4
+    assert int(np.max(jem_land)) >= 5
 
     prod_bul_ch = build_bulanan_raster(2026, 9, layer="CH", mode="ANALISIS")
     assert prod_bul_ch.n_stations_used <= 52
