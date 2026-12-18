@@ -365,3 +365,62 @@ def test_pos_hujan_bintan_excel_official_styling():
         assert c_tot.font.name == "Arial" and c_tot.font.bold is True
 
     wb.close()
+
+
+# ==============================================================================
+# 5. SPRINT 2.11 — INSTITUTIONAL UI COPY HYGIENE (OPERASIONAL, GIS & KARTU HUJAN)
+# ==============================================================================
+
+def test_sprint211_institutional_ui_copy_hygiene():
+    sop_src = (REPO_ROOT / "frontend" / "src" / "components" / "SopVerificationWorkspace.jsx").read_text(encoding="utf-8")
+    gis_src = (REPO_ROOT / "frontend" / "src" / "components" / "GisMapGeneratorPanel.jsx").read_text(encoding="utf-8")
+    kh_form_src = (REPO_ROOT / "frontend" / "src" / "components" / "KartuHujanForm.jsx").read_text(encoding="utf-8")
+    kh_modal_src = (REPO_ROOT / "frontend" / "src" / "components" / "KartuHujanModal.jsx").read_text(encoding="utf-8")
+    kamus_src = (REPO_ROOT / "frontend" / "src" / "components" / "KamusPage.jsx").read_text(encoding="utf-8")
+
+    # Operasional workspace clean institutional labels & zero tutorial/dev jargon
+    assert "Kelengkapan &amp; Rekap CH" in sop_src
+    assert "Pemetaan Otomatis (GIS)" in sop_src
+    assert "Ringkasan Curah Hujan Harian Pulau Bintan" in sop_src
+    assert "Kelengkapan Data Pos Hujan &amp; Ekspor Laporan Excel" in sop_src
+    assert "Verifikasi Prakiraan Curah Hujan &amp; Sifat Hujan" in sop_src
+    for forbidden in (
+        "Operasional Harian &amp; Dasarian",
+        "Rekapitulasi Harian &amp; Dasarian 57 Pos Kanonis",
+        "sebagai pemicu",
+        "batas kelas presisi",
+        "ekspor SKP",
+        "1-klik",
+        "1-Klik",
+    ):
+        assert forbidden not in sop_src, f"Forbidden copy found in SopVerificationWorkspace.jsx: {forbidden}"
+
+    # GIS mapping panel clean header & title-only product cards
+    assert "<h3>Pemetaan Otomatis (GIS)</h3>" in gis_src
+    for title in (
+        "CH Harian Bintan",
+        "CH Kumulatif Bintan",
+        "CH & SH Dasarian",
+        "Monitoring HTH",
+        "Peta Bulanan (CH/SH/HH/SPI)",
+    ):
+        assert f"label: '{title}'" in gis_src
+    for forbidden in (
+        "Pure Python",
+        "ArcPy",
+        "DEFLATE",
+        "18 Pos Manual Bintan",
+        "gis-engine-badges",
+        "gis-pill-sub",
+    ):
+        assert forbidden not in gis_src, f"Forbidden copy found in GisMapGeneratorPanel.jsx: {forbidden}"
+
+    # Kartu Hujan form & modal clean institutional copy
+    assert "MariaDB" not in kh_form_src
+    assert "MariaDB" not in kh_modal_src
+    assert "Angka (mm)" in kh_form_src
+
+    # Kamus synchronized with renamed Operasional tab
+    assert "Kelengkapan & Rekap CH" in kamus_src
+    assert "Operasional Harian & Dasarian" not in kamus_src
+    assert "ArcPy" not in kamus_src

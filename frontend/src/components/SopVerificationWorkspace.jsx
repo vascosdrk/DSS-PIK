@@ -300,15 +300,11 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
       {/* Workspace Header & Sub-Navigation */}
       <div className="sop-header-bar">
         <div className="sop-header-title">
-          <div className="sop-eyebrow">TUGAS RUTIN HARIAN &amp; DASARIAN BMKG KEPRI</div>
+          <div className="sop-eyebrow">OPERASIONAL KLIMATOLOGI BMKG KEPRI</div>
           <h2>Operasional</h2>
-          <p>
-            Rekapitulasi Harian &amp; Dasarian 57 Pos Kanonis (52 Manual + 5 ARG), Sifat Hujan (ASH/PSH),
-            Verifikasi CH 9&times;9 &amp; SH 3&times;3, Ekspor Excel 1-Klik, dan Pemetaan Otomatis GIS.
-          </p>
         </div>
 
-        <div className="sop-subtabs" role="tablist" aria-label="Sub-menu Operasional SOP">
+        <div className="sop-subtabs" role="tablist" aria-label="Sub-menu Operasional">
           <button
             type="button"
             role="tab"
@@ -317,7 +313,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
             onClick={() => setSubTab('operasional')}
           >
             <ClipboardCheck size={15} />
-            <span>Operasional Harian &amp; Dasarian</span>
+            <span>Kelengkapan &amp; Rekap CH</span>
           </button>
           <button
             type="button"
@@ -375,10 +371,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
           <section className="sop-panel">
             <div className="sop-panel-head">
               <div>
-                <h3>Pemantauan Harian Pulau Bintan &amp; Peringatan Hujan Ekstrem (SOP H2 &amp; H3)</h3>
-                <p className="sop-panel-sub">
-                  Deteksi otomatis hujan harian ekstrem (&gt; 150 mm) seluruh 57 pos Kepri sebagai pemicu Peta Hujan Harian Ekstrem.
-                </p>
+                <h3>Ringkasan Curah Hujan Harian Pulau Bintan</h3>
               </div>
               <div className="sop-control-row">
                 <label className="sop-inline-label">
@@ -416,7 +409,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
                   <div style={{ flex: 1 }}>
                     <strong>
                       {dailyData.extreme_alert
-                        ? 'PERINGATAN HUJAN EKSTREM HARIAN (> 150 mm) — SOP H3 AKTIF'
+                        ? 'PERINGATAN HUJAN EKSTREM HARIAN (> 150 mm)'
                         : 'Status Harian Normal — Tidak Ada Hujan Ekstrem (> 150 mm)'}
                     </strong>
                     <div className="sop-alert-detail">
@@ -466,7 +459,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
                       <tr>
                         <th>No</th>
                         <th>ID Pos</th>
-                        <th>Nama Pos (18 Pos Pulau Bintan &amp; Tanjungpinang)</th>
+                        <th>Nama Pos</th>
                         <th>Kabupaten/Kota</th>
                         <th className="num">Curah Hujan (mm)</th>
                         <th className="center">Status</th>
@@ -507,10 +500,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
           <section className="sop-panel">
             <div className="sop-panel-head">
               <div>
-                <h3>Kelengkapan Data Dasarian (6 Wilayah / 57 Pos) &amp; Ekspor SOP D1 / D4</h3>
-                <p className="sop-panel-sub">
-                  Pantau kelengkapan laporan harian per wilayah, salin pengingat WA Grup, dan unduh file Excel resmi 1-klik.
-                </p>
+                <h3>Kelengkapan Data Pos Hujan &amp; Ekspor Laporan Excel</h3>
               </div>
               <div className="sop-control-row">
                 <select
@@ -564,7 +554,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
                 <span>
                   {downloadingKey === 'bintan'
                     ? 'Menyiapkan Excel Bintan...'
-                    : 'Unduh Excel Pos Hujan Bintan (SOP D1)'}
+                    : 'Unduh Excel Pos Hujan Bintan'}
                 </span>
               </button>
 
@@ -584,7 +574,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
                 <span>
                   {downloadingKey === 'hth'
                     ? 'Menyiapkan HTH Pusat...'
-                    : 'Unduh Excel HTH Pusat 57 Pos (SOP D4)'}
+                    : 'Unduh Excel HTH Pusat'}
                 </span>
               </button>
 
@@ -607,7 +597,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
 
             {hthEmail && (
               <div className="sop-email-hint font-mono">
-                SOP D4 Email: <strong>{hthEmail.to}</strong> | Subjek:{' '}
+                Email HTH Pusat: <strong>{hthEmail.to}</strong> | Subjek:{' '}
                 <strong>{hthEmail.subject}</strong> | File: <strong>{hthEmail.filename}</strong> ({hthEmail.deadline_note})
               </div>
             )}
@@ -672,7 +662,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
                 {/* ARG Summary Strip */}
                 {compData.arg_breakdown && (
                   <div className="sop-arg-strip">
-                    <strong>Status 5 Pos ARG (Hanya CH &amp; HTH, dikecualikan dari SH/Verifikasi):</strong>
+                    <strong>Status 5 Pos ARG:</strong>
                     <div className="sop-arg-pills">
                       {compData.arg_breakdown.stations.map((a) => (
                         <span
@@ -691,7 +681,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
                   <div className="sop-wa-head">
                     <div className="sop-wa-title">
                       <MessageSquare size={15} />
-                      <strong>Teks Pengingat WA Grup Data Pos Hujan Kepri (SOP D1 &amp; D2)</strong>
+                      <strong>Pengingat WA Grup Data Pos Hujan Kepri</strong>
                     </div>
                     <button
                       type="button"
@@ -710,7 +700,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
             )}
 
             {compLoading && !compData && (
-              <div className="sop-loading">Memuat kelengkapan data 57 pos...</div>
+              <div className="sop-loading">Memuat kelengkapan data pos hujan...</div>
             )}
           </section>
         </div>
@@ -723,10 +713,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
         <section className="sop-panel">
           <div className="sop-panel-head">
             <div>
-              <h3>Analisis &amp; Prakiraan Sifat Hujan (ASH / PSH — 52 Pos Manual)</h3>
-              <p className="sop-panel-sub">
-                Perbandingan curah hujan terhadap normal klimatologi BMKG Kepri (BN &lt; 85%, N 85–115%, AN &gt; 115%). 5 Pos ARG dikecualikan.
-              </p>
+              <h3>Analisis &amp; Prakiraan Sifat Hujan (ASH / PSH)</h3>
             </div>
             <div className="sop-control-row">
               <div className="sop-seg-group">
@@ -815,7 +802,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
           </div>
 
           {shError && <div className="sop-error-banner">{shError}</div>}
-          {shLoading && <div className="sop-loading">Menghitung Sifat Hujan 52 pos manual...</div>}
+          {shLoading && <div className="sop-loading">Memuat data Sifat Hujan...</div>}
 
           {shData && !shLoading && (
             <>
@@ -906,10 +893,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
         <section className="sop-panel">
           <div className="sop-panel-head">
             <div>
-              <h3>Verifikasi Prakiraan Curah Hujan (9&times;9) &amp; Sifat Hujan (3&times;3)</h3>
-              <p className="sop-panel-sub">
-                Evaluasi otomatis akurasi ECMWF ENSMEAN vs Observasi pada 52 pos manual dengan batas kelas presisi &amp; ekspor SKP.
-              </p>
+              <h3>Verifikasi Prakiraan Curah Hujan &amp; Sifat Hujan</h3>
             </div>
             <div className="sop-control-row">
               <div className="sop-seg-group">
@@ -982,7 +966,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
           </div>
 
           {verError && <div className="sop-error-banner">{verError}</div>}
-          {verLoading && <div className="sop-loading">Menjalankan verifikasi CH 9&times;9 &amp; SH 3&times;3...</div>}
+          {verLoading && <div className="sop-loading">Memuat hasil verifikasi prakiraan...</div>}
 
           {verData && !verLoading && (
             <>

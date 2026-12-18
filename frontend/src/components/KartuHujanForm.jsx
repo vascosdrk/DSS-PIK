@@ -169,13 +169,9 @@ export default function KartuHujanForm({
         <div>
           <div className="kh-eyebrow">
             <ClipboardEdit size={13} />
-            <span>INPUT HARIAN CEPAT (KARTU HUJAN MULTI-WILAYAH)</span>
+            <span>KARTU HUJAN MULTI-WILAYAH</span>
           </div>
           <h3 className="kh-title">{formTitle}</h3>
-          <p className="sop-panel-sub">
-            Formulir entri cepat curah hujan harian per wilayah sesuai urutan 57 pos kanonis.
-            Nilai tersimpan otomatis langsung masuk ke basis data MariaDB &amp; deteksi hujan ekstrem (&gt; 150 mm).
-          </p>
         </div>
 
         <div className="sop-control-row">
@@ -242,13 +238,12 @@ export default function KartuHujanForm({
       {/* Inline Hint Bar */}
       <div className="kh-hint-bar">
         <span>
-          <strong>Format Input:</strong> <code>Angka mm</code> (mis. <code>12.5</code> atau <code>12,5</code>)
+          <code>Angka (mm)</code>
           &nbsp;&middot;&nbsp; <code>-</code> / <code>0</code> = Tidak Hujan
           &nbsp;&middot;&nbsp; <code>TTU</code> = Tidak Terukur
-          &nbsp;&middot;&nbsp; <code>Kosong</code> = Belum Ada Data (tidak menimpa data lain)
         </span>
         <span className="kh-filled-meta font-mono">
-          Terisi: {filledCount}/{stations.length} pos &bull; Tekan <strong>Enter</strong> ke pos berikutnya
+          Terisi: {filledCount}/{stations.length} pos
         </span>
       </div>
 

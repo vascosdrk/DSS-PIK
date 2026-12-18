@@ -46,9 +46,6 @@ export default function KartuHujanModal({
               <h3 id="kh-modal-title" className="kh-modal-title">
                 Input Harian &mdash; Kartu Hujan Multi-Wilayah
               </h3>
-              <p className="kh-modal-sub">
-                Entri cepat curah hujan harian per wilayah sesuai urutan 57 pos kanonis DSS-PIK.
-              </p>
             </div>
           </div>
           <button

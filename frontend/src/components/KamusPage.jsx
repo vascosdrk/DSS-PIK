@@ -508,10 +508,10 @@ export default function KamusPage() {
         shortDesc: 'Pelaksanaan tugas rutin harian/dasarian: alert >150 mm, kelengkapan 6 wilayah, Sifat Hujan, Verifikasi, dan Peta GIS.',
         content:
           'Langkah penggunaan:\n' +
-          '• Sub-tab Operasional Harian & Dasarian: Pantau rekap harian 18 pos Bintan & peringatan otomatis hujan ekstrem (>150 mm), cek kelengkapan 6 wilayah/57 pos, salin teks pengingat WA Grup, dan unduh 1-klik Excel Pos Hujan Bintan (D1) serta Excel HTH Pusat 00. Kepulauan Riau HTH KEPRI.xlsx (D4).\n' +
-          '• Sub-tab Sifat Hujan (ASH / PSH): Lihat analisis observasi maupun prakiraan Sifat Hujan (52 pos manual + 5 ARG penanda di akhir) dan unduh Excel.\n' +
-          '• Sub-tab Verifikasi Prakiraan (CH & SH): Evaluasi matriks kontingensi CH 9×9, SH 3×3, dan rekap tahunan SKP beserta unduhan Excel.\n' +
-          '• Sub-tab Pemetaan Otomatis (GIS): Render pratinjau 150 DPI JPG, 8-bit DEFLATE GeoTIFF (EPSG:4326), atau paket lengkap ZIP (Kepri, Per Pulau, Pulau Bintan, HTH, Harian/Kumulatif Bintan) tanpa ArcPy/MXD.',
+          '• Sub-tab Kelengkapan & Rekap CH: Pantau rekap harian 18 pos Bintan & peringatan hujan ekstrem (>150 mm), cek kelengkapan 6 wilayah/57 pos, salin pengingat WA Grup, dan unduh Excel Pos Hujan Bintan serta Excel HTH Pusat 00. Kepulauan Riau HTH KEPRI.xlsx.\n' +
+          '• Sub-tab Sifat Hujan (ASH / PSH): Lihat analisis observasi maupun prakiraan Sifat Hujan dan unduh laporan Excel.\n' +
+          '• Sub-tab Verifikasi Prakiraan (CH & SH): Evaluasi matriks kontingensi CH 9×9, SH 3×3, dan rekap tahunan beserta unduhan Excel.\n' +
+          '• Sub-tab Pemetaan Otomatis (GIS): Pratinjau dan unduh peta JPG, GeoTIFF 8-Bit, atau paket ZIP (Kepri, Per Pulau, Pulau Bintan, HTH, Harian/Kumulatif Bintan).',
       },
       {
         id: 'panduan-kamus',

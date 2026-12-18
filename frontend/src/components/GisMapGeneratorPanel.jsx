@@ -36,31 +36,26 @@ const MAP_PRODUCTS = [
   {
     id: 'HARIAN_BINTAN',
     label: 'CH Harian Bintan',
-    sub: '0.00015° • Variable 12 • 18 Pos Manual Bintan • 6 Kelas',
     layouts: ['BINTAN'],
   },
   {
     id: 'KUMULATIF_BINTAN',
     label: 'CH Kumulatif Bintan',
-    sub: '0.0005° • Variable 12 • 18 Pos Manual Bintan • Rentang Tanggal',
     layouts: ['BINTAN'],
   },
   {
     id: 'DASARIAN_CH_SH',
     label: 'CH & SH Dasarian',
-    sub: '0.001° • Analisis 57 Pos (52 Manual + 5 ARG) • Normal SH 52 Pos Lengkap',
     layouts: ['KEPRI', 'PULAU', 'BINTAN'],
   },
   {
     id: 'HTH_DASARIAN',
     label: 'Monitoring HTH',
-    sub: '0.001° • Peta Titik 57 Pos (52 Manual + 5 ARG) + GeoTIFF 7 Kelas',
     layouts: ['KEPRI', 'PULAU', 'BINTAN'],
   },
   {
     id: 'BULANAN',
     label: 'Peta Bulanan (CH/SH/HH/SPI)',
-    sub: '0.0015° • Analisis CH/SH/HH 57 Pos • Normal SH & Prediksi/SPI 52 Pos',
     layouts: ['KEPRI', 'PULAU', 'BINTAN'],
   },
 ];
@@ -312,15 +307,7 @@ export default function GisMapGeneratorPanel({
     <section className="sop-panel gis-panel">
       <div className="sop-panel-head">
         <div>
-          <h3>Pemetaan Otomatis (GIS) — 150 DPI JPG &amp; 8-Bit GeoTIFF (Pure Python)</h3>
-          <p className="sop-panel-sub">
-            Pengganti otomatis 5 skrip ArcPy/MXD (IDW vektor land-mask, proyeksi EPSG:4326, kompresi DEFLATE tanpa file sidecar).
-          </p>
-        </div>
-        <div className="gis-engine-badges">
-          <span className="sop-badge sop-badge-ok font-mono">EPSG:4326</span>
-          <span className="sop-badge sop-sh-an font-mono">150 DPI JPG</span>
-          <span className="sop-badge sop-badge-muted font-mono">8-Bit DEFLATE TIF</span>
+          <h3>Pemetaan Otomatis (GIS)</h3>
         </div>
       </div>
 
@@ -334,7 +321,6 @@ export default function GisMapGeneratorPanel({
             onClick={() => selectProductFamily(prod.id)}
           >
             <div className="gis-pill-title">{prod.label}</div>
-            <div className="gis-pill-sub">{prod.sub}</div>
           </button>
         ))}
       </div>
@@ -601,7 +587,7 @@ export default function GisMapGeneratorPanel({
         <div className="gis-preview-head">
           <div className="gis-preview-title">
             <MapIcon size={15} />
-            <span>Pratinjau Peta Resmi (150 DPI)</span>
+            <span>Pratinjau Peta</span>
             {previewFilename && <span className="gis-preview-fname font-mono">{previewFilename}</span>}
           </div>
           {previewMeta && (
@@ -620,7 +606,7 @@ export default function GisMapGeneratorPanel({
           {previewLoading && (
             <div className="gis-preview-placeholder">
               <Loader2 size={26} className="gis-spin" />
-              <div>Menjalankan interpolasi IDW land-mask &amp; merender peta 150 DPI...</div>
+              <div>Memproses dan merender peta...</div>
             </div>
           )}
 
@@ -629,9 +615,6 @@ export default function GisMapGeneratorPanel({
               <MapIcon size={28} />
               <div>
                 Pilih produk peta, periode, dan tata letak di atas lalu klik <strong>Pratinjau Peta</strong>.
-              </div>
-              <div className="gis-preview-hint">
-                Paket ZIP Dasarian CH &amp; SH menghasilkan otomatis <strong>6 JPG (Kepri, Per Pulau, Bintan) + 2 GeoTIFF 8-Bit</strong>.
               </div>
             </div>
           )}
