@@ -59,9 +59,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 GEO_ASSETS_DIR = PROJECT_ROOT / "backend" / "assets" / "geospatial"
 KECAMATAN_GEOJSON_PATH = GEO_ASSETS_DIR / "kepri_kecamatan.geojson"
 KABKOT_GEOJSON_PATH = GEO_ASSETS_DIR / "kepri_kabkot.geojson"
-LEGACY_GIS_NORMALS_PATH = PROJECT_ROOT / "backend" / "assets" / "gis_legacy_normals.json"
-LEGACY_GIS_STATION_COORDS_PATH = PROJECT_ROOT / "backend" / "assets" / "gis_legacy_station_coords.json"
-CANONICAL_STATION_ORDER_PATH = PROJECT_ROOT / "backend" / "assets" / "canonical_station_order.json"
+STATION_METADATA_PARQUET_PATH = PROJECT_ROOT / "data" / "reference" / "stations" / "station_metadata.parquet"
 
 # Strictly 18 manual Pulau Bintan & Tanjungpinang stations (legacy GIS_BINTAN_*.py parity; excludes ARGs & Tambelan)
 BINTAN_MANUAL_18_STATION_IDS = list(BINTAN_18_STATION_IDS)
@@ -69,97 +67,59 @@ BINTAN_MANUAL_18_STATION_IDS = list(BINTAN_18_STATION_IDS)
 IDW_CHUNK_SIZE = 250_000
 
 
-@lru_cache(maxsize=1)
-def load_gis_legacy_station_coords() -> Dict[str, Dict[str, Any]]:
-    """Load verbatim legacy BMKG Kepri GIS coordinates for all 57 canonical stations,
-    aligned 1-to-1 by canonical_rank (0..56) with `canonical_station_order.json`.
-    Used strictly inside the GIS mapping engine without mutating canonical DB coordinates.
-    """
-    if not LEGACY_GIS_STATION_COORDS_PATH.is_file():
-        raise FileNotFoundError(f"Legacy GIS station coords asset not found: {LEGACY_GIS_STATION_COORDS_PATH}")
-    if not CANONICAL_STATION_ORDER_PATH.is_file():
-        raise FileNotFoundError(f"Canonical station order asset not found: {CANONICAL_STATION_ORDER_PATH}")
-
-    coords_raw = json.loads(LEGACY_GIS_STATION_COORDS_PATH.read_text(encoding="utf-8"))
-    order_raw = json.loads(CANONICAL_STATION_ORDER_PATH.read_text(encoding="utf-8"))
-
-    sid_by_rank: Dict[int, str] = {
-        int(entry["rank"]): str(entry["station_id"]).strip().upper()
-        for entry in order_raw.get("stations", [])
-    }
-
-    out: Dict[str, Dict[str, Any]] = {}
-    for rec in coords_raw.get("stations", []):
-        rank = int(rec["canonical_rank"])
-        sid = str(rec.get("station_id") or sid_by_rank.get(rank) or "").strip().upper()
-        if not sid:
-            continue
-        out[sid] = {
-            "station_id": sid,
-            "canonical_rank": rank,
-            "legacy_code": rec.get("legacy_code"),
-            "legacy_no_pos": rec.get("legacy_no_pos"),
-            "legacy_name": rec.get("legacy_name"),
-            "is_arg": bool(rec.get("is_arg", False)),
-            "lat": float(rec["lat"]),
-            "lon": float(rec["lon"]),
-            "source": rec.get("source"),
-        }
-    return out
-
-
-def get_legacy_gis_coords(
-    station_id: str,
-    fallback_lat: Optional[float] = None,
-    fallback_lon: Optional[float] = None,
-) -> Tuple[Optional[float], Optional[float]]:
-    """Return exact legacy GIS (lat, lon) for `station_id` (falling back to DB coords if absent)."""
-    rec = load_gis_legacy_station_coords().get(str(station_id or "").strip().upper())
-    if rec is not None:
-        return rec["lat"], rec["lon"]
-    return fallback_lat, fallback_lon
-
-
-@lru_cache(maxsize=1)
-def load_gis_legacy_normals() -> Dict[str, Any]:
-    """Load verbatim legacy GIS normal coordinates & values (NORM_DAS.csv 50 stns + Data_Norm_Kepri.xlsx 46 stns)."""
-    if not LEGACY_GIS_NORMALS_PATH.is_file():
-        raise FileNotFoundError(f"Legacy GIS normals asset not found: {LEGACY_GIS_NORMALS_PATH}")
-    return json.loads(LEGACY_GIS_NORMALS_PATH.read_text(encoding="utf-8"))
-
-
-def get_legacy_dasarian_normal_points(month: int, dasarian: int) -> Tuple[List[float], List[float], List[float]]:
-    """Return (lons, lats, vals) for a dekad strictly from NORM_DAS.csv (50 valid stations; keeps 0.0 like ArcPy)."""
-    data = load_gis_legacy_normals()
+def get_canonical_dasarian_normal_points(
+    month: int,
+    dasarian: int,
+    stations_map: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Tuple[List[float], List[float], List[float]]:
+    """Return (lons, lats, vals) for a dekad from ALL 52 manual stations in
+    `climate_normals_kepri.json` (incl. Langir & UPT Benih Pertanian), using canonical
+    master (lat, lon) from DB / station_metadata.parquet."""
+    smap = stations_map if stations_map is not None else _stations_by_id()
     key = f"{int(month):02d}-{int(dasarian)}"
     lons, lats, vals = [], [], []
-    for rec in data.get("dasarian_norm_csv", []):
-        v = (rec.get("dekad_normals") or {}).get(key)
-        lon, lat = rec.get("lon"), rec.get("lat")
+    for rec in get_manual_stations_with_normals():
+        sid = str(rec["station_id"]).strip().upper()
+        st = smap.get(sid, rec)
+        v = (rec.get("dasarian_normals") or {}).get(key)
+        lon, lat = st.get("longitude"), st.get("latitude")
         if v is None or lon is None or lat is None:
             continue
-        fv = float(v)
-        if np.isfinite(fv) and np.isfinite(float(lon)) and np.isfinite(float(lat)):
-            lons.append(float(lon))
-            lats.append(float(lat))
+        fv, flon, flat = float(v), float(lon), float(lat)
+        if np.isfinite(fv) and np.isfinite(flon) and np.isfinite(flat):
+            lons.append(flon)
+            lats.append(flat)
             vals.append(fv)
     return lons, lats, vals
 
 
-def get_legacy_bulanan_normal_points(month: int) -> Tuple[List[float], List[float], List[float]]:
-    """Return (lons, lats, vals) for a month strictly from Data_Norm_Kepri.xlsx (46 stations)."""
-    data = load_gis_legacy_normals()
-    key = f"{int(month):02d}"
+def get_canonical_bulanan_normal_points(
+    month: int,
+    stations_map: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Tuple[List[float], List[float], List[float]]:
+    """Return (lons, lats, vals) for a calendar month from ALL 52 manual stations in
+    `climate_normals_kepri.json` (stored monthly normal or exact d1+d2+d3 sum, incl.
+    Langir, UPT Benih Pertanian, and the 4 newer Natuna stations), using canonical master (lat, lon)."""
+    smap = stations_map if stations_map is not None else _stations_by_id()
+    m_int = int(month)
+    m_key = f"{m_int:02d}"
     lons, lats, vals = [], [], []
-    for rec in data.get("bulanan_norm_xlsx", []):
-        v = (rec.get("monthly_normals") or {}).get(key)
-        lon, lat = rec.get("lon"), rec.get("lat")
+    for rec in get_manual_stations_with_normals():
+        sid = str(rec["station_id"]).strip().upper()
+        st = smap.get(sid, rec)
+        v = (rec.get("monthly_normals") or {}).get(m_key)
+        if v is None:
+            d_norms = rec.get("dasarian_normals") or {}
+            d_vals = [d_norms.get(f"{m_key}-{d_i}") for d_i in (1, 2, 3)]
+            if all(dv is not None for dv in d_vals):
+                v = sum(float(dv) for dv in d_vals)
+        lon, lat = st.get("longitude"), st.get("latitude")
         if v is None or lon is None or lat is None:
             continue
-        fv = float(v)
-        if np.isfinite(fv) and np.isfinite(float(lon)) and np.isfinite(float(lat)):
-            lons.append(float(lon))
-            lats.append(float(lat))
+        fv, flon, flat = float(v), float(lon), float(lat)
+        if np.isfinite(fv) and np.isfinite(flon) and np.isfinite(flat):
+            lons.append(flon)
+            lats.append(flat)
             vals.append(fv)
     return lons, lats, vals
 
@@ -649,7 +609,42 @@ def write_geotiff_uint8_bytes(classified_raster: np.ndarray, grid: LandMaskGrid)
 # ==============================================================================
 
 def _stations_by_id() -> Dict[str, Dict[str, Any]]:
-    return {s["station_id"].upper(): s for s in get_all_canonical_stations()}
+    """Load canonical 57 master stations with coordinates strictly from MariaDB `stations`
+    (backed by `station_metadata.parquet` / `climate_normals_kepri.json` — single source of truth)."""
+    by_sid = {s["station_id"].upper(): dict(s) for s in get_all_canonical_stations()}
+    db_loaded = False
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT UPPER(station_id) AS station_id, station_name, kabupaten, latitude, longitude FROM stations"
+                )
+                for r in cur.fetchall():
+                    sid = r["station_id"]
+                    if sid in by_sid:
+                        if r.get("station_name"):
+                            by_sid[sid]["station_name"] = r["station_name"]
+                        if r.get("kabupaten"):
+                            by_sid[sid]["kabupaten"] = r["kabupaten"]
+                        if r.get("latitude") is not None and r.get("longitude") is not None:
+                            by_sid[sid]["latitude"] = float(r["latitude"])
+                            by_sid[sid]["longitude"] = float(r["longitude"])
+                            db_loaded = True
+    except Exception:
+        pass
+    if not db_loaded and STATION_METADATA_PARQUET_PATH.is_file():
+        try:
+            import pandas as pd
+
+            df = pd.read_parquet(STATION_METADATA_PARQUET_PATH)
+            for _, row in df.iterrows():
+                sid = str(row.get("station_id") or "").strip().upper()
+                if sid in by_sid and row.get("latitude") is not None and row.get("longitude") is not None:
+                    by_sid[sid]["latitude"] = float(row["latitude"])
+                    by_sid[sid]["longitude"] = float(row["longitude"])
+        except Exception:
+            pass
+    return by_sid
 
 
 def _extract_valid_xyv(
@@ -664,12 +659,9 @@ def _extract_valid_xyv(
         if allowed is not None and sid_u not in allowed:
             continue
         st = stations_map.get(sid_u)
-        if not st or v is None:
+        if not st or st.get("longitude") is None or st.get("latitude") is None or v is None:
             continue
-        lat_use, lon_use = get_legacy_gis_coords(sid_u, st.get("latitude"), st.get("longitude"))
-        if lon_use is None or lat_use is None:
-            continue
-        lon, lat, fv = float(lon_use), float(lat_use), float(v)
+        lon, lat, fv = float(st["longitude"]), float(st["latitude"]), float(v)
         if not (np.isfinite(lon) and np.isfinite(lat) and np.isfinite(fv)):
             continue
         lons.append(lon)
@@ -721,10 +713,13 @@ def build_dasarian_ch_sh_raster(
         obs_map, _ = load_observed_ch_period(y, m, d, resolution="DASARIAN")
         val_by_sid = {sid: info["ch_mm"] for sid, info in obs_map.items() if info.get("ch_mm") is not None}
 
+    # Official finalized station scope:
+    # - ANALISIS: all 57 active stations (52 manual + 5 ARG)
+    # - PREDIKSI: 52 manual stations (all available forecast stations)
+    scope_sids = None if md == "ANALISIS" else manual_ids
+
     if lyr == "CH":
-        # Strict legacy GIS_KEPRI_DASARIAN_output_tif.py (DASARIAN$) parity:
-        # Interpolate ALL valid active stations out of 57 (52 manual + 5 ARG) using legacy GIS coordinates
-        lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=None)
+        lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=scope_sids)
         if not vals:
             raise ValueError(f"Tidak ada data CH {md} tersedia untuk {period_label}.")
         interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
@@ -733,15 +728,15 @@ def build_dasarian_ch_sh_raster(
         layer_tag = "CURAH_HUJAN"
         title_str = f"PETA {md} CURAH HUJAN DASARIAN"
     else:
-        # Strict legacy GIS_KEPRI_DASARIAN_output_tif.py parity (`Divide_sa(idw, idwsh)`):
-        # IDW(CH all 57 active stations) / IDW(NORM_DAS.csv 50 valid stations, keeping 0.0 cells) * 100
-        lons_c, lats_c, vals_c, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=None)
+        # Official finalized SH standard:
+        # IDW(CH: 57 stations for ANALISIS / 52 for PREDIKSI) / IDW(complete 52-station climate_normals_kepri.json incl. Langir & UPT Benih Pertanian) * 100
+        lons_c, lats_c, vals_c, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=scope_sids)
         if not vals_c:
             raise ValueError(f"Tidak ada data CH ({md}) tersedia untuk Sifat Hujan {period_label}.")
 
-        lons_n, lats_n, vals_n = get_legacy_dasarian_normal_points(m, d)
+        lons_n, lats_n, vals_n = get_canonical_dasarian_normal_points(m, d, stations_map=stations_map)
         if not vals_n:
-            raise ValueError(f"Tidak ada data normal GIS legacy (NORM_DAS.csv) untuk {period_label}.")
+            raise ValueError(f"Tidak ada data normal dasarian (52 pos kanonis) untuk {period_label}.")
 
         ch_idw = idw_interpolate_on_mask(grid, lons_c, lats_c, vals_c, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
         norm_idw = idw_interpolate_on_mask(grid, lons_n, lats_n, vals_n, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
@@ -1045,13 +1040,15 @@ def build_bulanan_raster(
             fc_map, fc_meta = load_forecast_ch_period(y, m, None, resolution="BULANAN", vintage_date=vintage_date)
             selected_vintage = fc_meta.get("selected_vintage")
             val_by_sid = {sid: info["ch_mm"] for sid, info in fc_map.items() if info.get("ch_mm") is not None}
+            scope_sids = manual_ids
         else:
             obs_map, _ = load_observed_ch_period(y, m, None, resolution="BULANAN")
             val_by_sid = {sid: info["ch_mm"] for sid, info in obs_map.items() if info.get("ch_mm") is not None}
+            # Official finalized Bulanan ANALISIS standard: all 57 active stations (52 manual + 5 ARG)
+            scope_sids = None
 
         if lyr == "CH":
-            # Strict legacy GIS_KEPRI_BULANAN_output_tif.py parity: 52 active manual stations ONLY (exclude 5 ARGs)
-            lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=manual_ids)
+            lons, lats, vals, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=scope_sids)
             if not vals:
                 raise ValueError(f"Tidak ada data CH Bulanan ({md}) untuk {period_label}.")
             interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
@@ -1059,14 +1056,14 @@ def build_bulanan_raster(
             map_type = f"{md}_CURAH_HUJAN"
             title_str = f"PETA {md} CURAH HUJAN BULANAN"
         else:
-            # Strict legacy GIS_KEPRI_BULANAN_output_tif.py parity:
-            # IDW(CH_52_manual) / IDW(Data_Norm_Kepri.xlsx 46 stations) * 100
-            lons_c, lats_c, vals_c, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=manual_ids)
+            # Official finalized Bulanan SH standard:
+            # IDW(CH: 57 stations for ANALISIS / 52 for PREDIKSI) / IDW(complete 52-station climate_normals_kepri.json) * 100
+            lons_c, lats_c, vals_c, pts = _extract_valid_xyv(stations_map, val_by_sid, allowed_sids=scope_sids)
             if not vals_c:
-                raise ValueError(f"Tidak ada data CH Bulanan manual ({md}) untuk SH {period_label}.")
-            lons_n, lats_n, vals_n = get_legacy_bulanan_normal_points(m)
+                raise ValueError(f"Tidak ada data CH Bulanan ({md}) untuk SH {period_label}.")
+            lons_n, lats_n, vals_n = get_canonical_bulanan_normal_points(m, stations_map=stations_map)
             if not vals_n:
-                raise ValueError(f"Tidak ada data normal bulanan GIS legacy (Data_Norm_Kepri.xlsx) untuk {period_label}.")
+                raise ValueError(f"Tidak ada data normal bulanan (52 pos kanonis) untuk {period_label}.")
             ch_idw = idw_interpolate_on_mask(grid, lons_c, lats_c, vals_c, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
             norm_idw = idw_interpolate_on_mask(grid, lons_n, lats_n, vals_n, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)
             with np.errstate(divide="ignore", invalid="ignore"):
@@ -1106,7 +1103,8 @@ def build_bulanan_raster(
                         hh_counts[sid] = 0.0
                     if val >= 0.5:
                         hh_counts[sid] += 1.0
-        lons, lats, vals, pts = _extract_valid_xyv(stations_map, hh_counts, allowed_sids=manual_ids)
+        # Official finalized Bulanan ANALISIS Hari Hujan: all 57 active stations (52 manual + 5 ARG)
+        lons, lats, vals, pts = _extract_valid_xyv(stations_map, hh_counts, allowed_sids=None)
         if not vals:
             raise ValueError(f"Tidak ada data Hari Hujan Bulanan untuk {period_label}.")
         interp = idw_interpolate_on_mask(grid, lons, lats, vals, mode="VARIABLE", k=30, max_dist=3.0, power=2.0)

@@ -938,7 +938,7 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
             ("BINTAN", "TANJUNGPINANG"),
             (104.19, 105.08),
             (0.62, 1.33),
-            ("TAMBELAN", (107.28, 107.86), (0.74, 1.22), 0.421, 0.439),
+            ("TAMBELAN", (107.350, 107.645), (0.892, 1.140), 0.421, 0.439),
             [("Kota Batam", 104.26, 0.69, -42)],
         ),
         ("Kabupaten Lingga", ("LINGGA",), (103.78, 105.33), (-0.72, 0.53), None, []),
@@ -948,7 +948,7 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
             ("NATUNA",),
             (107.60, 109.32),
             (3.52, 4.86),
-            ("SUBI & SERASAN", (108.28, 109.42), (2.22, 3.14), 0.561, 0.544),
+            ("SUBI & SERASAN", (108.46, 109.28), (2.42, 3.11), 0.561, 0.544),
             [],
         ),
     ]
@@ -1039,12 +1039,15 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
                     # Prevent SERASAN and SERASAN TIMUR text overlap inside Subi/Serasan mini-inset
                     dy_off = 0.0
                     dx_off = 0.0
-                    if k_nm == "SERASAN":
-                        dy_off = 0.045
-                        dx_off = -0.04
+                    if k_nm == "TAMBELAN":
+                        # Place TAMBELAN label cleanly above the main island cluster without overlapping islands
+                        lx, ly = 107.495, 1.072
+                    elif k_nm == "SERASAN":
+                        dy_off = 0.042
+                        dx_off = -0.038
                     elif k_nm == "SERASAN TIMUR":
-                        dy_off = -0.055
-                        dx_off = 0.02
+                        dy_off = -0.048
+                        dx_off = 0.028
                     ax_in.text(
                         lx + dx_off, ly + dy_off, k_nm,
                         fontsize=4.5, fontweight="bold", color="#000000",

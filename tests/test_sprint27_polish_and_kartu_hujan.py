@@ -228,8 +228,8 @@ def test_sprint28_uniform_titles_compact_framing_and_80_kecamatan_parity():
     assert "anb_xlim, anb_ylim = (105.58, 106.50), (2.62, 3.50)" in gis_src
     assert "ntx_xlim, ntx_ylim = (107.66, 109.18), (2.36, 4.34)" in gis_src
     assert '(\"Kabupaten Anambas\", (\"KEPULAUAN ANAMBAS\",), (105.54, 106.54), (2.64, 3.455)' in gis_src
-    assert '("TAMBELAN", (107.28, 107.86), (0.74, 1.22), 0.421, 0.439)' in gis_src
-    assert '("SUBI & SERASAN", (108.28, 109.42), (2.22, 3.14), 0.561, 0.544)' in gis_src
+    assert '("TAMBELAN", (107.350, 107.645), (0.892, 1.140), 0.421, 0.439)' in gis_src
+    assert '("SUBI & SERASAN", (108.46, 109.28), (2.42, 3.11), 0.561, 0.544)' in gis_src
     assert 'edgecolor="#000000", linewidth=0.58' in gis_src
     assert 'edgecolor="#000000", linewidth=0.68' in gis_src
 

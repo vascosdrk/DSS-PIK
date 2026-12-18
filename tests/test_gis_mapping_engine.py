@@ -40,14 +40,11 @@ from backend.gis_raster_engine import (
     build_hth_dasarian_raster,
     build_kumulatif_bintan_raster,
     format_kumulatif_period_label,
+    get_canonical_bulanan_normal_points,
+    get_canonical_dasarian_normal_points,
     get_domain_land_mask,
-    get_legacy_bulanan_normal_points,
-    get_legacy_dasarian_normal_points,
-    get_legacy_gis_coords,
     idw_interpolate_on_mask,
     idw_interpolate_points,
-    load_gis_legacy_normals,
-    load_gis_legacy_station_coords,
     reclassify_ch_bulanan,
     reclassify_ch_dasarian,
     reclassify_harian_bintan_6class,
@@ -382,26 +379,32 @@ def test_gis_maps_fastapi_endpoints_jpg_tif_zip_and_frontend_wiring():
 
 
 # ==============================================================================
-# 6. SPRINT 2.6: STRICT LEGACY OFFICE GIS PARITY (STATION SCOPE, IDW & NORMALS)
+# 6. SPRINT 2.10: FINALIZED OFFICIAL GIS STANDARDS (MASTER COORDS, 57-STN BULANAN, 52-STN SH NORMALS)
 # ==============================================================================
 
 def test_strict_legacy_gis_normals_station_scope_variable12_and_title_parity():
+    from backend.climate_normals_service import get_manual_stations_with_normals
     from backend.config import ARG_STATION_IDS
+    from backend.gis_raster_engine import _stations_by_id
+    from backend.station_order import CANONICAL_STATION_ORDER
 
-    # 1. Verify tracked gis_legacy_normals.json exact 50 dasarian + 46 monthly stations
-    leg = load_gis_legacy_normals()
-    das_list = leg["dasarian_norm_csv"]
-    bul_list = leg["bulanan_norm_xlsx"]
-    assert len(das_list) == 50
-    assert len(bul_list) == 46
-    das_names_up = {str(r["lokasi"]).upper() for r in das_list}
-    for excluded_name in ("LANGIR", "UPT BENIH PERTANIAN", "TANJUNG RIAU"):
-        assert not any(excluded_name in nm for nm in das_names_up)
+    # 1. Verify ALL 57 canonical master coordinates (incl. onshore ANB002/Bukit Padi & Langir, NOT ocean 105.4418)
+    smap = _stations_by_id()
+    assert len(smap) == 57
+    assert set(smap.keys()) == set(CANONICAL_STATION_ORDER)
+    anb002 = smap["21050501A"]
+    assert float(anb002["longitude"]) > 105.6  # Onshore Pulau Jemaja (~105.73854), NOT ocean 105.4418
+    assert float(anb002["latitude"]) > 2.85    # ~2.95485, NOT ocean 2.5717
 
-    lons_dn, lats_dn, vals_dn = get_legacy_dasarian_normal_points(1, 1)
-    assert len(lons_dn) == len(lats_dn) == len(vals_dn) == 50
-    lons_bn, lats_bn, vals_bn = get_legacy_bulanan_normal_points(1)
-    assert len(lons_bn) == len(lats_bn) == len(vals_bn) == 46
+    # Complete 52-station SH normal points (Dasarian & Bulanan, incl. Langir & UPT Benih Pertanian)
+    manual_ids = {s["station_id"] for s in get_manual_stations_with_normals()}
+    assert len(manual_ids) == 52
+    assert {"21050201A", "21050501A"}.issubset(manual_ids)
+
+    lons_dn, lats_dn, vals_dn = get_canonical_dasarian_normal_points(1, 1, stations_map=smap)
+    assert len(lons_dn) == len(lats_dn) == len(vals_dn) == 52
+    lons_bn, lats_bn, vals_bn = get_canonical_bulanan_normal_points(1, stations_map=smap)
+    assert len(lons_bn) == len(lats_bn) == len(vals_bn) == 52
 
     # 2. Bintan Harian (2026-03-03) & Kumulatif (2026-06-11..16): strictly 18 manual Bintan stations, VARIABLE 12
     assert len(BINTAN_MANUAL_18_STATION_IDS) == 18
@@ -439,47 +442,30 @@ def test_strict_legacy_gis_normals_station_scope_variable12_and_title_parity():
     assert 50.0 < float(interp_check[0]) <= 100.0  # Bintan Pesisir (~79 mm)
     assert 50.0 < float(interp_check[1]) <= 100.0  # Pulau Kelong (~68.5 mm)
 
-    # 3. Sprint 2.9: Legacy GIS coordinates (57 canonical stations aligned 1-to-1) & 57-station Dasarian CH/SH parity
-    from backend.station_order import CANONICAL_STATION_ORDER
-
-    leg_coords = load_gis_legacy_station_coords()
-    assert len(leg_coords) == 57
-    assert set(leg_coords.keys()) == set(CANONICAL_STATION_ORDER)
-    assert sum(1 for v in leg_coords.values() if not v["is_arg"]) == 52
-    assert sum(1 for v in leg_coords.values() if v["is_arg"]) == 5
-    # Exact ANB002 (UPT Benih Pertanian), Ekang Anculai, Tanjungpinang Kota legacy coordinates
-    assert get_legacy_gis_coords("21050501A") == pytest.approx((2.5717, 105.4418), abs=1e-6)
-    assert get_legacy_gis_coords("21011001A") == pytest.approx((1.072238888888889, 104.37681111111111), abs=1e-6)
-    assert get_legacy_gis_coords("21720302A") == pytest.approx((0.9089416666666666, 104.46604444444445), abs=1e-6)
-
-    # Dasarian CH & SH include all valid active stations out of 57 (52 manual + 5 ARG, matching DASARIAN$)
+    # 3. Official 57-station scope for Dasarian ANALISIS (CH & SH), Bulanan ANALISIS (CH, SH, HH), & HTH
     prod_das_ch_sep2 = build_dasarian_ch_sh_raster(2026, 9, 2, layer="CH", mode="ANALISIS")
     assert 52 < prod_das_ch_sep2.n_stations_used <= 57
     assert any(pt["station_id"] in ARG_STATION_IDS for pt in (prod_das_ch_sep2.station_points or []))
+    # Verify onshore ANB002 coordinate used in station_points
+    anb_pt = next(pt for pt in prod_das_ch_sep2.station_points if pt["station_id"] == "21050501A")
+    assert anb_pt["lon"] > 105.6
 
     prod_das_sh_sep2 = build_dasarian_ch_sh_raster(2026, 9, 2, layer="SH", mode="ANALISIS")
     assert 52 < prod_das_sh_sep2.n_stations_used <= 57
     assert any(pt["station_id"] in ARG_STATION_IDS for pt in (prod_das_sh_sep2.station_points or []))
 
-    prod_das_sh = build_dasarian_ch_sh_raster(2026, 1, 1, layer="SH", mode="ANALISIS")
-    assert prod_das_sh.n_stations_used <= 57
-    # Pulau Jemaja (Anambas 2.80..3.08 N, 105.60..105.85 E) with exact legacy ANB002 coord (2.5717, 105.4418):
-    # strictly Normal-to-Above-Normal (classes 4-5, zero dry brown <=3) and includes Green (>115%, class >= 5)
-    g_sh = prod_das_sh.grid
-    jr0, jr1 = int((g_sh.maxy - 3.08) / g_sh.cell_size), int((g_sh.maxy - 2.80) / g_sh.cell_size)
-    jc0, jc1 = int((105.60 - g_sh.minx) / g_sh.cell_size), int((105.85 - g_sh.minx) / g_sh.cell_size)
-    jem_land = prod_das_sh.classified[jr0:jr1, jc0:jc1][g_sh.mask[jr0:jr1, jc0:jc1]]
-    assert jem_land.size > 0
-    assert int(np.min(jem_land)) >= 4
-    assert int(np.max(jem_land)) >= 5
-
+    # Bulanan ANALISIS CH, SH, HH upgraded to all 57 active stations (52 manual + 5 ARG)
     prod_bul_ch = build_bulanan_raster(2026, 9, layer="CH", mode="ANALISIS")
-    assert prod_bul_ch.n_stations_used <= 52
-    assert all(pt["station_id"] not in ARG_STATION_IDS for pt in (prod_bul_ch.station_points or []))
+    assert 52 < prod_bul_ch.n_stations_used <= 57
+    assert any(pt["station_id"] in ARG_STATION_IDS for pt in (prod_bul_ch.station_points or []))
 
     prod_bul_sh = build_bulanan_raster(2026, 9, layer="SH", mode="ANALISIS")
-    assert prod_bul_sh.n_stations_used <= 52
-    assert all(pt["station_id"] not in ARG_STATION_IDS for pt in (prod_bul_sh.station_points or []))
+    assert 52 < prod_bul_sh.n_stations_used <= 57
+    assert any(pt["station_id"] in ARG_STATION_IDS for pt in (prod_bul_sh.station_points or []))
+
+    prod_bul_hh = build_bulanan_raster(2026, 9, layer="HH", mode="ANALISIS")
+    assert 52 < prod_bul_hh.n_stations_used <= 57
+    assert any(pt["station_id"] in ARG_STATION_IDS for pt in (prod_bul_hh.station_points or []))
 
     # HTH Dasarian preserves 57-station scope (manual + ARG)
     prod_hth = build_hth_dasarian_raster(2026, 9, 2)

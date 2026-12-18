@@ -36,31 +36,31 @@ const MAP_PRODUCTS = [
   {
     id: 'HARIAN_BINTAN',
     label: 'CH Harian Bintan',
-    sub: 'Resolusi 0.00015° • Variable 12 (18 Pos Manual) • 6 Kelas',
+    sub: '0.00015° • Variable 12 • 18 Pos Manual Bintan • 6 Kelas',
     layouts: ['BINTAN'],
   },
   {
     id: 'KUMULATIF_BINTAN',
     label: 'CH Kumulatif Bintan',
-    sub: 'Resolusi 0.0005° • Variable 12 (18 Pos Manual) • Rentang Tanggal',
+    sub: '0.0005° • Variable 12 • 18 Pos Manual Bintan • Rentang Tanggal',
     layouts: ['BINTAN'],
   },
   {
     id: 'DASARIAN_CH_SH',
     label: 'CH & SH Dasarian',
-    sub: 'Resolusi 0.001° • Variable 30/3° • 6 JPG + 2 GeoTIFF',
+    sub: '0.001° • Analisis 57 Pos (52 Manual + 5 ARG) • Normal SH 52 Pos Lengkap',
     layouts: ['KEPRI', 'PULAU', 'BINTAN'],
   },
   {
     id: 'HTH_DASARIAN',
     label: 'Monitoring HTH',
-    sub: 'Resolusi 0.001° • Peta Titik 57 Pos + GeoTIFF 7 Kelas',
+    sub: '0.001° • Peta Titik 57 Pos (52 Manual + 5 ARG) + GeoTIFF 7 Kelas',
     layouts: ['KEPRI', 'PULAU', 'BINTAN'],
   },
   {
     id: 'BULANAN',
     label: 'Peta Bulanan (CH/SH/HH/SPI)',
-    sub: 'Resolusi 0.0015° • Variable 30/3° • Analisis / Prediksi',
+    sub: '0.0015° • Analisis CH/SH/HH 57 Pos • Normal SH & Prediksi/SPI 52 Pos',
     layouts: ['KEPRI', 'PULAU', 'BINTAN'],
   },
 ];
