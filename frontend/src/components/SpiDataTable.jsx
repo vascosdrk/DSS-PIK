@@ -19,10 +19,20 @@ import {
 import { API_ENDPOINTS, authFetch } from '../config';
 import { formatDateIndo } from '../utils/formatters';
 
-export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpenManagement, onOpenGenerator }) {
+export default function SpiDataTable({
+  refreshTrigger = 0,
+  preferredView = null,
+  onOpenDownload,
+  onOpenManagement,
+  onOpenGenerator,
+}) {
+  // Data Source Switch: 'OBS' (Analisis Observasi) | 'FORECAST' (Prediksi SPI ECMWF)
+  const [sourceMode, setSourceMode] = useState('OBS');
+  const [selectedVintage, setSelectedVintage] = useState('');
+
   // Main Switches: Period Type & Timescale
-  const [periodType, setPeriodType] = useState('DASARIAN'); // 'DASARIAN' | 'DAILY'
-  const [timescale, setTimescale] = useState('30D'); // '30D' | '90D'
+  const [periodType, setPeriodType] = useState('DASARIAN'); // 'DASARIAN' | 'DAILY' | 'BULANAN'
+  const [timescale, setTimescale] = useState('30D'); // '30D' | '90D' | '1M' | '3M'
 
   // Table Data State
   const [columns, setColumns] = useState([]);
@@ -41,6 +51,16 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(30);
 
+  // Sync table view automatically when Generator SPI commits new OBS or Prediksi SPI results
+  useEffect(() => {
+    if (!preferredView || !preferredView.nonce) return;
+    if (preferredView.source) setSourceMode(preferredView.source);
+    if (preferredView.periodType) setPeriodType(preferredView.periodType);
+    if (preferredView.timescale) setTimescale(preferredView.timescale);
+    if (preferredView.vintage !== undefined) setSelectedVintage(preferredView.vintage || '');
+    setPage(1);
+  }, [preferredView]);
+
   // Fetch SPI Data
   const fetchSpiData = useCallback(() => {
     setLoading(true);
@@ -57,7 +77,14 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
     if (startDate) params.start_date = startDate;
     if (endDate) params.end_date = endDate;
 
-    const url = API_ENDPOINTS.SPI_DATA(params);
+    let url;
+    if (sourceMode === 'FORECAST') {
+      if (selectedVintage) params.vintage = selectedVintage;
+      url = API_ENDPOINTS.SPI_FORECAST(params);
+    } else {
+      params.source = 'OBS';
+      url = API_ENDPOINTS.SPI_DATA(params);
+    }
 
     authFetch(url)
       .then((res) => {
@@ -76,17 +103,30 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
       .finally(() => {
         setLoading(false);
       });
-  }, [periodType, timescale, page, pageSize, order, startDate, endDate]);
+  }, [sourceMode, selectedVintage, periodType, timescale, page, pageSize, order, startDate, endDate]);
 
   // Trigger fetch on parameter change or non-remounting refreshTrigger increment
   useEffect(() => {
     fetchSpiData();
   }, [fetchSpiData, refreshTrigger]);
 
+  const handleSwitchSourceMode = (nextSource) => {
+    if (nextSource === sourceMode) return;
+    setSourceMode(nextSource);
+    setSelectedVintage('');
+    if (nextSource === 'FORECAST' && periodType === 'DAILY') {
+      setPeriodType('DASARIAN');
+      setTimescale((prev) => (prev === '90D' || prev === '3M' ? '90D' : '30D'));
+    }
+    setPage(1);
+  };
+
   // Reset page when switching mode or dates
   const handleSwitchPeriodType = (newType) => {
+    if (sourceMode === 'FORECAST' && newType === 'DAILY') return;
     if (newType !== periodType) {
       setPeriodType(newType);
+      setSelectedVintage('');
       if (newType === 'BULANAN') {
         setTimescale((prev) => (prev === '90D' || prev === '3M' ? '3M' : '1M'));
       } else {
@@ -99,6 +139,7 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
   const handleSwitchTimescale = (newScale) => {
     if (newScale !== timescale) {
       setTimescale(newScale);
+      setSelectedVintage('');
       setPage(1);
     }
   };
@@ -202,28 +243,33 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
             <span>Standardized Precipitation Index</span>
           </div>
           <h2 className="spi-section-title">
-            Data SPI — {periodType === 'DASARIAN' ? 'Resolusi Dasarian' : periodType === 'DAILY' ? 'Resolusi Harian' : 'Resolusi Bulanan'}{' '}
+            {sourceMode === 'FORECAST' ? 'Prediksi SPI (ECMWF)' : 'Data SPI'} — {periodType === 'DASARIAN' ? 'Resolusi Dasarian' : periodType === 'DAILY' ? 'Resolusi Harian' : 'Resolusi Bulanan'}{' '}
             {periodType === 'BULANAN'
               ? (timescale === '3M' || timescale === '90D' ? '(Akumulasi 90 Hari / 90d)' : '(Akumulasi 30 Hari / 30d)')
               : `(${timescale === '30D' ? 'Akumulasi 30 Hari / 30d' : 'Akumulasi 90 Hari / 90d'})`}
           </h2>
           <p className="spi-section-desc">
-            {periodType === 'DASARIAN' && (
-              <>Indeks kekeringan 57 stasiun Kepri &bull; Acuan PDKM: <strong>SPI Dasarian 90d</strong>.</>
-            )}
-            {periodType === 'DAILY' && (
-              <>Indeks kekeringan harian akumulasi 30 hari &amp; 90 hari (57 stasiun).</>
-            )}
-            {periodType === 'BULANAN' && (
-              <>Indeks kekeringan bulanan klimatologis Kepulauan Riau (57 stasiun).</>
-            )}
-            {meta?.provenance?.mode === 'OBS_PLUS_FORECAST' && (
-              <span
-                className="spi-prediksi-pill ml-2"
-                title={`Observasi s.d. ${meta.provenance.obs_cutoff_dekad || '-'} · Vintage ECMWF: ${meta.provenance.forecast_vintage_date || '-'}`}
-              >
-                Prediksi (Obs+ECMWF) · Vintage {meta.provenance.forecast_vintage_date || '-'}
-              </span>
+            {sourceMode === 'FORECAST' ? (
+              <>
+                Hasil prediksi indeks kekeringan SPI berbasis sambungan observasi &amp; prakiraan ECMWF (57 stasiun Kepri).
+                {(meta?.selected_vintage || meta?.provenance?.forecast_vintage_date) && (
+                  <span className="spi-prediksi-pill ml-2">
+                    Vintage ECMWF: {meta.selected_vintage || meta.provenance.forecast_vintage_date}
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                {periodType === 'DASARIAN' && (
+                  <>Indeks kekeringan 57 stasiun Kepri &bull; Acuan PDKM: <strong>SPI Dasarian 90d</strong>.</>
+                )}
+                {periodType === 'DAILY' && (
+                  <>Indeks kekeringan harian akumulasi 30 hari &amp; 90 hari (57 stasiun).</>
+                )}
+                {periodType === 'BULANAN' && (
+                  <>Indeks kekeringan bulanan klimatologis Kepulauan Riau (57 stasiun).</>
+                )}
+              </>
             )}
           </p>
         </div>
@@ -234,7 +280,7 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
               type="button"
               className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-semibold rounded-md transition-colors"
               onClick={() => onOpenGenerator(periodType, timescale)}
-              title="Perhitungan nilai SPI manual dari data curah hujan harian MariaDB berbasis distribusi konsensus terbaik"
+              title="Hitung nilai SPI observasi maupun Prediksi SPI (ECMWF) dari data curah hujan harian"
             >
               <Cpu size={14} />
               <span>Generator SPI</span>
@@ -254,15 +300,41 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
         </div>
       </div>
 
-      {/* 2. Switch Controls Bar: Resolution & Timescale */}
+      {/* 2. Switch Controls Bar: Data Source, Resolution & Timescale */}
       <div className="spi-controls-card">
         <div className="spi-switch-group">
+          <div className="switch-item">
+            <span className="switch-label">Sumber Data:</span>
+            <div className="segmented-switch" role="group" aria-label="Sumber Data SPI">
+              <button
+                type="button"
+                className={`switch-btn ${sourceMode === 'OBS' ? 'active' : ''}`}
+                onClick={() => handleSwitchSourceMode('OBS')}
+              >
+                Analisis (Observasi)
+              </button>
+              <button
+                type="button"
+                className={`switch-btn ${sourceMode === 'FORECAST' ? 'active' : ''}`}
+                onClick={() => handleSwitchSourceMode('FORECAST')}
+              >
+                Prediksi SPI (ECMWF)
+              </button>
+            </div>
+          </div>
+
           <div className="switch-item">
             <span className="switch-label">Resolusi Waktu:</span>
             <div className="segmented-switch" role="group" aria-label="Resolusi SPI">
               <button
                 type="button"
                 className={`switch-btn ${periodType === 'DAILY' ? 'active' : ''}`}
+                disabled={sourceMode === 'FORECAST'}
+                title={
+                  sourceMode === 'FORECAST'
+                    ? 'Prediksi SPI (ECMWF) tersedia pada resolusi Dasarian dan Bulanan'
+                    : 'Tampilkan SPI Harian'
+                }
                 onClick={() => handleSwitchPeriodType('DAILY')}
               >
                 SPI HARIAN
@@ -322,6 +394,27 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
               </div>
             )}
           </div>
+
+          {sourceMode === 'FORECAST' && (meta?.available_vintages?.length || 0) > 0 && (
+            <div className="switch-item">
+              <span className="switch-label">Vintage ECMWF:</span>
+              <select
+                className="spi-filter-select font-mono"
+                value={selectedVintage || meta?.selected_vintage || ''}
+                onChange={(e) => {
+                  setSelectedVintage(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Pilih Vintage Prakiraan ECMWF"
+              >
+                {meta.available_vintages.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* Filters Row */}
@@ -425,11 +518,14 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
           </div>
         )}
 
-        {!loading && !error && meta?.status === 'NOT_GENERATED' && (
+        {!loading && !error && (meta?.status === 'NOT_GENERATED' || (sourceMode === 'FORECAST' && rows.length === 0)) && (
           <div className="p-6 text-center bg-sky-50/70 border border-sky-200 rounded-lg my-2">
             <Activity size={24} className="mx-auto text-sky-600 mb-2" />
             <p className="text-sm font-semibold text-slate-800">
-              {meta?.message || 'Data SPI Bulanan belum digenerate. Silakan jalankan SPI Generator.'}
+              {meta?.message ||
+                (sourceMode === 'FORECAST'
+                  ? 'Prediksi SPI (ECMWF) belum digenerate untuk filter ini. Silakan jalankan Generator SPI dengan opsi Gabungkan Prakiraan ECMWF.'
+                  : 'Data SPI Bulanan belum digenerate. Silakan jalankan Generator SPI.')}
             </p>
             {onOpenGenerator && (
               <button
@@ -438,13 +534,13 @@ export default function SpiDataTable({ refreshTrigger = 0, onOpenDownload, onOpe
                 onClick={() => onOpenGenerator(periodType, timescale)}
               >
                 <Cpu size={14} />
-                <span>Jalankan Generator SPI</span>
+                <span>Buka Generator SPI</span>
               </button>
             )}
           </div>
         )}
 
-        {!loading && !error && meta?.status !== 'NOT_GENERATED' && (
+        {!loading && !error && meta?.status !== 'NOT_GENERATED' && !(sourceMode === 'FORECAST' && rows.length === 0) && (
           <table className="spi-spreadsheet-table">
             <thead>
               <tr>

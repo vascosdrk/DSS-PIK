@@ -3,15 +3,12 @@ import {
   X,
   UploadCloud,
   FileSpreadsheet,
-  Keyboard,
   MapPin,
   CheckCircle2,
   AlertTriangle,
   AlertCircle,
   ArrowRight,
   ArrowLeft,
-  Plus,
-  Trash2,
   Sliders,
   ShieldCheck,
   RefreshCw,
@@ -32,42 +29,9 @@ const STATUS_BADGE_MAP = {
   TTU: 'bg-indigo-100 text-indigo-800 border-indigo-200',
 };
 
-function generateDatesForDasarian(year, month, dasarian) {
-  const y = Number(year);
-  const m = Number(month);
-  const d = Number(dasarian);
-  if (!y || !m) return [];
-  const lastDay = new Date(y, m, 0).getDate();
-  let start = 1;
-  let end = lastDay;
-  if (d === 1) { start = 1; end = 10; }
-  else if (d === 2) { start = 11; end = 20; }
-  else if (d === 3) { start = 21; end = lastDay; }
-  const out = [];
-  for (let day = start; day <= end; day += 1) {
-    out.push(`${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
-  }
-  return out;
-}
-
-function generateDatesForRange(startStr, endStr) {
-  if (!startStr || !endStr || startStr > endStr) return [];
-  const out = [];
-  const cur = new Date(`${startStr}T00:00:00`);
-  const end = new Date(`${endStr}T00:00:00`);
-  let guard = 0;
-  while (cur <= end && guard < 366) {
-    out.push(cur.toISOString().slice(0, 10));
-    cur.setDate(cur.getDate() + 1);
-    guard += 1;
-  }
-  return out;
-}
-
 export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
-  // Wizard stages: 1=Regency, 2=Method, 3=Upload|Manual, 4=Preview, 5=Result
+  // Wizard stages: 1=Regency, 2=Data & Period (Excel Upload), 3=Preview, 4=Result
   const [step, setStep] = useState(1);
-  const [method, setMethod] = useState(null); // 'FILE' | 'MANUAL'
 
   // Regencies & master stations
   const [regencies, setRegencies] = useState([]);
@@ -99,16 +63,6 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
   const [mapValueCol, setMapValueCol] = useState('2');
   const [mapSaving, setMapSaving] = useState(false);
   const [mapError, setMapError] = useState('');
-
-  // Manual Input state
-  const [manualStationId, setManualStationId] = useState('');
-  const [manualPeriodMode, setManualPeriodMode] = useState('DASARIAN'); // 'DASARIAN' | 'RANGE'
-  const [manualYear, setManualYear] = useState(String(nowYear));
-  const [manualMonth, setManualMonth] = useState(String(new Date().getMonth() + 1));
-  const [manualDasarian, setManualDasarian] = useState('1');
-  const [manualStartDate, setManualStartDate] = useState(new Date().toISOString().slice(0, 10));
-  const [manualEndDate, setManualEndDate] = useState(new Date().toISOString().slice(0, 10));
-  const [manualRows, setManualRows] = useState([]);
 
   // Preview & Commit state
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -145,7 +99,6 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
     if (isOpen) {
       loadRegencies();
       setStep(1);
-      setMethod(null);
       setSelectedRegency('');
       setSelectedFiles([]);
       setDetectSession(null);
@@ -160,46 +113,6 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
       setMappingFile(null);
     }
   }, [isOpen, loadRegencies]);
-
-  // Auto-select first station when switching to Manual mode
-  useEffect(() => {
-    if (method === 'MANUAL' && activeRegencyObj?.stations?.length > 0 && !manualStationId) {
-      setManualStationId(activeRegencyObj.stations[0].station_id);
-    }
-  }, [method, activeRegencyObj, manualStationId]);
-
-  // Auto-generate manual date rows
-  const handleGenerateManualRows = useCallback(() => {
-    const dates =
-      manualPeriodMode === 'DASARIAN'
-        ? generateDatesForDasarian(manualYear, manualMonth, manualDasarian)
-        : generateDatesForRange(manualStartDate, manualEndDate);
-    setManualRows(dates.map((d) => ({ observation_date: d, raw_value: '' })));
-  }, [manualPeriodMode, manualYear, manualMonth, manualDasarian, manualStartDate, manualEndDate]);
-
-  useEffect(() => {
-    if (step === 3 && method === 'MANUAL') {
-      handleGenerateManualRows();
-    }
-  }, [step, method, handleGenerateManualRows]);
-
-  // Multi-value Excel paste handler in manual input
-  const handleManualPaste = (rowIdx, e) => {
-    const text = e.clipboardData?.getData('text') || '';
-    const tokens = text.split(/\r?\n|\t/).map((t) => t.trim()).filter((_, i, arr) => !(i === arr.length - 1 && arr[i] === ''));
-    if (tokens.length <= 1) return;
-    e.preventDefault();
-    setManualRows((prev) => {
-      const next = [...prev];
-      tokens.forEach((val, offset) => {
-        const target = rowIdx + offset;
-        if (target < next.length) {
-          next[target] = { ...next[target], raw_value: val };
-        }
-      });
-      return next;
-    });
-  };
 
   // Detect uploaded files
   const handleDetectFiles = async () => {
@@ -306,7 +219,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
     }
   };
 
-  // Run Preview (Step 3 -> Step 4)
+  // Run Preview (Step 2 -> Step 3)
   const handleRunPreview = async () => {
     setPreviewLoading(true);
     setPreviewError('');
@@ -314,44 +227,24 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
     setCorrectionReason('');
 
     try {
-      if (method === 'FILE') {
-        const filesPayload = Object.values(fileConfigs).map((c) => ({
-          ...c,
-          year: Number(c.year),
-          month: Number(c.month),
-          dasarian: c.dasarian === 'ALL' ? null : Number(c.dasarian),
-        }));
-        const res = await authFetch(API_ENDPOINTS.RAINFALL_V2_PREVIEW, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            batch_session_id: detectSession.batch_session_id,
-            files: filesPayload,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Gagal membuat pratinjau');
-        setPreviewData(data);
-        setStep(4);
-      } else {
-        const res = await authFetch(API_ENDPOINTS.RAINFALL_V2_MANUAL_PREVIEW, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            regency_code: selectedRegency,
-            station_id: manualStationId,
-            rows: manualRows,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Gagal memvalidasi input manual');
-        setPreviewData({
-          ...data,
-          preview_rows: data.items || [],
-          total_preview_rows: (data.items || []).length,
-        });
-        setStep(4);
-      }
+      const filesPayload = Object.values(fileConfigs).map((c) => ({
+        ...c,
+        year: Number(c.year),
+        month: Number(c.month),
+        dasarian: c.dasarian === 'ALL' ? null : Number(c.dasarian),
+      }));
+      const res = await authFetch(API_ENDPOINTS.RAINFALL_V2_PREVIEW, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          batch_session_id: detectSession.batch_session_id,
+          files: filesPayload,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Gagal membuat pratinjau');
+      setPreviewData(data);
+      setStep(3);
     } catch (err) {
       setPreviewError(err.message);
     } finally {
@@ -359,39 +252,25 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
     }
   };
 
-  // Commit (Step 4 -> Step 5)
+  // Commit (Step 3 -> Step 4)
   const handleCommit = async () => {
     setCommitLoading(true);
     setCommitError('');
     try {
-      const endpoint = method === 'FILE' ? API_ENDPOINTS.RAINFALL_V2_COMMIT : API_ENDPOINTS.RAINFALL_V2_MANUAL_COMMIT;
-      const body =
-        method === 'FILE'
-          ? {
-            batch_session_id: detectSession.batch_session_id,
-            confirm_conflicts: confirmConflicts,
-            correction_reason: correctionReason,
-            operator: operatorName,
-          }
-          : {
-            regency_code: selectedRegency,
-            station_id: manualStationId,
-            rows: manualRows,
-            confirm_conflicts: confirmConflicts,
-            correction_reason: correctionReason,
-            operator: operatorName,
-            baseline_fingerprint: previewData?.baseline_fingerprint,
-          };
-
-      const res = await authFetch(endpoint, {
+      const res = await authFetch(API_ENDPOINTS.RAINFALL_V2_COMMIT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          batch_session_id: detectSession.batch_session_id,
+          confirm_conflicts: confirmConflicts,
+          correction_reason: correctionReason,
+          operator: operatorName,
+        }),
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.detail || 'Gagal menyimpan data');
       setCommitResult(result);
-      setStep(5);
+      setStep(4);
       if (onSuccess) onSuccess(result);
     } catch (err) {
       setCommitError(err.message);
@@ -426,7 +305,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
             <div>
               <h2 className="text-sm font-bold text-slate-900 tracking-tight">INPUT DATA CURAH HUJAN</h2>
               <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                <span>Tahap {step} / 5</span>
+                <span>Tahap {step} / 4</span>
                 {activeRegencyObj && (
                   <>
                     <span>&bull;</span>
@@ -447,8 +326,8 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
         </div>
 
         {/* Stepper Bar */}
-        <div className="grid grid-cols-5 border-b border-slate-100 bg-white px-5 py-2 text-[11px] font-medium">
-          {['1. Wilayah', '2. Metode', '3. Data & Periode', '4. Pratinjau', '5. Selesai'].map((lbl, idx) => {
+        <div className="grid grid-cols-4 border-b border-slate-100 bg-white px-5 py-2 text-[11px] font-medium">
+          {['1. Wilayah', '2. Data & Periode', '3. Pratinjau', '4. Selesai'].map((lbl, idx) => {
             const num = idx + 1;
             const active = step === num;
             const done = step > num;
@@ -485,7 +364,6 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                         type="button"
                         onClick={() => {
                           setSelectedRegency(reg.code);
-                          setManualStationId('');
                         }}
                         className={`text-left px-4 py-3.5 rounded-lg border transition-all duration-150 ${selected
                           ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600/40 shadow-xs'
@@ -515,47 +393,8 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
             </div>
           )}
 
-          {/* STEP 2: PILIH METODE */}
+          {/* STEP 2: UPLOAD FILE EXCEL + AUTO DETECTION + PERIODE */}
           {step === 2 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setMethod('FILE');
-                  setStep(3);
-                }}
-                className="p-6 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 text-left transition group"
-              >
-                <div className="w-10 h-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center mb-3 group-hover:scale-105 transition">
-                  <UploadCloud size={20} />
-                </div>
-                <div className="font-bold text-sm text-slate-900">Upload File Excel</div>
-                <div className="text-xs text-slate-500 mt-1">
-                  Unggah berkas .xlsx/.xlsm dengan deteksi format otomatis.
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMethod('MANUAL');
-                  setStep(3);
-                }}
-                className="p-6 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 text-left transition group"
-              >
-                <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3 group-hover:scale-105 transition">
-                  <Keyboard size={20} />
-                </div>
-                <div className="font-bold text-sm text-slate-900">Input Manual</div>
-                <div className="text-xs text-slate-500 mt-1">
-                  Input langsung per stasiun (mendukung paste Excel).
-                </div>
-              </button>
-            </div>
-          )}
-
-          {/* STEP 3A: UPLOAD FILE + AUTO DETECTION + PERIODE */}
-          {step === 3 && method === 'FILE' && (
             <div className="space-y-4">
               {/* Dropzone */}
               <div
@@ -913,171 +752,15 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
             </div>
           )}
 
-          {/* STEP 3B: INPUT MANUAL MULTI-TANGGAL */}
-          {step === 3 && method === 'MANUAL' && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Stasiun Master</label>
-                  <select
-                    value={manualStationId}
-                    onChange={(e) => setManualStationId(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
-                  >
-                    {activeRegencyObj?.component_breakdown?.length > 0
-                      ? activeRegencyObj.component_breakdown.map((comp) => (
-                        <optgroup key={comp.code} label={comp.label}>
-                          {(activeRegencyObj.stations || [])
-                            .filter((s) => (s.kabupaten || '').toLowerCase() === comp.master_regency.toLowerCase())
-                            .map((s) => (
-                              <option key={s.station_id} value={s.station_id}>
-                                {s.station_name} ({s.station_id})
-                              </option>
-                            ))}
-                        </optgroup>
-                      ))
-                      : (activeRegencyObj?.stations || []).map((s) => (
-                        <option key={s.station_id} value={s.station_id}>
-                          {s.station_name} ({s.station_id})
-                        </option>
-                      ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Mode Periode</label>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setManualPeriodMode('DASARIAN')}
-                      className={`flex-1 py-1.5 rounded border text-xs font-semibold ${manualPeriodMode === 'DASARIAN' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'
-                        }`}
-                    >
-                      Dasarian
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setManualPeriodMode('RANGE')}
-                      className={`flex-1 py-1.5 rounded border text-xs font-semibold ${manualPeriodMode === 'RANGE' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'
-                        }`}
-                    >
-                      Rentang Tanggal
-                    </button>
-                  </div>
-                </div>
-
-                {manualPeriodMode === 'DASARIAN' ? (
-                  <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
-                    <select value={manualMonth} onChange={(e) => setManualMonth(e.target.value)} className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs">
-                      {MONTHS_ID.map((m, idx) => (
-                        <option key={m} value={idx + 1}>{m}</option>
-                      ))}
-                    </select>
-                    <input type="number" value={manualYear} onChange={(e) => setManualYear(e.target.value)} className="w-24 px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs font-mono" />
-                    <select value={manualDasarian} onChange={(e) => setManualDasarian(e.target.value)} className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs">
-                      <option value="1">Dasarian I (1–10)</option>
-                      <option value="2">Dasarian II (11–20)</option>
-                      <option value="3">Dasarian III (21–Akhir)</option>
-                      <option value="0">1 Bulan Penuh</option>
-                    </select>
-                  </div>
-                ) : (
-                  <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
-                    <input type="date" value={manualStartDate} onChange={(e) => setManualStartDate(e.target.value)} className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs font-mono" />
-                    <span className="text-slate-400">s/d</span>
-                    <input type="date" value={manualEndDate} onChange={(e) => setManualEndDate(e.target.value)} className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs font-mono" />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
-                <span>Tip: Paste langsung kolom dari Excel. Kosong = tidak disimpan. Simbol: <code>0</code>, <code>TTU</code>, <code>X</code>.</span>
-                <button
-                  type="button"
-                  onClick={() => setManualRows((prev) => [...prev, { observation_date: manualEndDate, raw_value: '' }])}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold"
-                >
-                  <Plus size={12} /> Tambah Baris
-                </button>
-              </div>
-
-              <div className="max-h-64 overflow-y-auto border border-slate-200 rounded-lg">
-                <table className="w-full text-xs">
-                  <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 text-slate-600">
-                    <tr>
-                      <th className="py-2 px-3 text-left w-40">Tanggal</th>
-                      <th className="py-2 px-3 text-left">Nilai CH (mm / Simbol)</th>
-                      <th className="py-2 px-3 text-left w-36">Cepat</th>
-                      <th className="py-2 px-2 w-10"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {manualRows.map((row, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/70">
-                        <td className="py-1.5 px-3">
-                          <input
-                            type="date"
-                            value={row.observation_date}
-                            onChange={(e) =>
-                              setManualRows((prev) => prev.map((r, i) => (i === idx ? { ...r, observation_date: e.target.value } : r)))
-                            }
-                            className="px-2 py-1 rounded border border-slate-200 font-mono text-xs"
-                          />
-                        </td>
-                        <td className="py-1.5 px-3">
-                          <input
-                            type="text"
-                            value={row.raw_value}
-                            placeholder="Kosong (dilewati)"
-                            onPaste={(e) => handleManualPaste(idx, e)}
-                            onChange={(e) =>
-                              setManualRows((prev) => prev.map((r, i) => (i === idx ? { ...r, raw_value: e.target.value } : r)))
-                            }
-                            className="w-full px-2.5 py-1 rounded border border-slate-200 font-mono text-xs focus:border-emerald-500 focus:outline-none"
-                          />
-                        </td>
-                        <td className="py-1.5 px-3">
-                          <div className="flex gap-1">
-                            {['0', 'TTU', 'X'].map((sym) => (
-                              <button
-                                key={sym}
-                                type="button"
-                                onClick={() =>
-                                  setManualRows((prev) => prev.map((r, i) => (i === idx ? { ...r, raw_value: sym } : r)))
-                                }
-                                className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 text-[10px] font-mono font-semibold text-slate-700"
-                              >
-                                {sym}
-                              </button>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="py-1.5 px-2 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setManualRows((prev) => prev.filter((_, i) => i !== idx))}
-                            className="text-slate-400 hover:text-rose-600"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {previewError && step === 3 && (
+          {previewError && step === 2 && (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
               <AlertCircle size={15} />
               <span>{previewError}</span>
             </div>
           )}
 
-          {/* STEP 4: VALIDASI & PRATINJAU */}
-          {step === 4 && previewData && (
+          {/* STEP 3: VALIDASI & PRATINJAU */}
+          {step === 3 && previewData && (
             <div className="space-y-4">
               {/* Summary Metrics */}
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -1318,8 +1001,8 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
             </div>
           )}
 
-          {/* STEP 5: HASIL */}
-          {step === 5 && commitResult && (
+          {/* STEP 4: HASIL */}
+          {step === 4 && commitResult && (
             <div className="py-6 text-center space-y-4">
               <CheckCircle2 size={44} className="mx-auto text-emerald-600" />
               <div>
@@ -1350,7 +1033,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
 
         {/* Footer Actions */}
         <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 bg-slate-50/80">
-          {step > 1 && step < 5 ? (
+          {step > 1 && step < 4 ? (
             <button
               type="button"
               onClick={() => setStep((s) => s - 1)}
@@ -1363,7 +1046,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
           )}
 
           <div className="flex items-center gap-2">
-            {step < 5 && (
+            {step < 4 && (
               <button
                 type="button"
                 onClick={onClose}
@@ -1384,14 +1067,13 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
               </button>
             )}
 
-            {step === 3 && (
+            {step === 2 && (
               <button
                 type="button"
                 disabled={
                   previewLoading ||
-                  (method === 'FILE'
-                    ? !detectSession || !Object.values(fileConfigs).some((c) => c.include)
-                    : !manualStationId || manualRows.every((r) => !String(r.raw_value || '').trim()))
+                  !detectSession ||
+                  !Object.values(fileConfigs).some((c) => c.include)
                 }
                 onClick={handleRunPreview}
                 className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
@@ -1400,7 +1082,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
               </button>
             )}
 
-            {step === 4 && (
+            {step === 3 && (
               <button
                 type="button"
                 disabled={commitLoading || !canCommit}
@@ -1412,7 +1094,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
               </button>
             )}
 
-            {step === 5 && (
+            {step === 4 && (
               <button
                 type="button"
                 onClick={onClose}

@@ -278,7 +278,7 @@ export default function KamusPage() {
       term: 'Ringkasan 7 Alur Operasional DSS-PIK',
       shortDesc: 'Panduan langkah ringkas input CH, input ECMWF, Generator SPI, kelola vintage, koreksi/pembatalan, ekspor, dan Generator Output.',
       content: '1. Input Data Curah Hujan (CH):\n' +
-        '   Buka Data Center → Data Curah Hujan → Input Data CH → pilih wilayah (termasuk entri terpadu Kabupaten Bintan + Kota Tanjungpinang) → pilih metode (Upload Excel atau Input Manual) → tinjau Pratinjau & konflik → simpan.\n\n' +
+        '   Buka Pusat Data → Data Curah Hujan → Input Data CH → pilih wilayah (termasuk entri terpadu Kabupaten Bintan + Kota Tanjungpinang) → unggah file Excel & pilih periode → tinjau Pratinjau & konflik → simpan (atau gunakan Kartu Hujan untuk input harian langsung).\n\n' +
         '2. Input Data Prakiraan ECMWF:\n' +
         '   Buka Data Center → Data Probabilitas & Deterministik → Input Data ECMWF → pilih resolusi (Dasarian = 3 workbook / Bulanan = 1 workbook) → unggah berkas → tinjau ringkasan Probabilitas (%) & Deterministik (mm) beserta deteksi kolom Adjust → otorisasi & simpan atomik.\n\n' +
         '3. Generator SPI:\n' +
@@ -508,7 +508,7 @@ export default function KamusPage() {
         shortDesc: 'Pelaksanaan tugas rutin harian/dasarian: alert >150 mm, kelengkapan 6 wilayah, Sifat Hujan, Verifikasi, dan Peta GIS.',
         content:
           'Langkah penggunaan:\n' +
-          '• Sub-tab Kelengkapan & Rekap CH: Pantau rekap harian 18 pos Bintan & peringatan hujan ekstrem (>150 mm), cek kelengkapan 6 wilayah/57 pos, salin pengingat WA Grup, dan unduh Excel Pos Hujan Bintan serta Excel HTH Pusat 00. Kepulauan Riau HTH KEPRI.xlsx.\n' +
+          '• Sub-tab Kelengkapan & Rekap CH: Pantau rekap harian 18 pos Bintan & peringatan hujan ekstrem (>150 mm), cek kelengkapan 6 wilayah/57 pos, unduh Excel Pos Hujan Bintan serta Excel HTH Pusat 00. Kepulauan Riau HTH KEPRI.xlsx, dan buka draf Email HTH Pusat langsung melalui Gmail.\n' +
           '• Sub-tab Sifat Hujan (ASH / PSH): Lihat analisis observasi maupun prakiraan Sifat Hujan dan unduh laporan Excel.\n' +
           '• Sub-tab Verifikasi Prakiraan (CH & SH): Evaluasi matriks kontingensi CH 9×9, SH 3×3, dan rekap tahunan beserta unduhan Excel.\n' +
           '• Sub-tab Pemetaan Otomatis (GIS): Pratinjau dan unduh peta JPG, GeoTIFF 8-Bit, atau paket ZIP (Kepri, Per Pulau, Pulau Bintan, HTH, Harian/Kumulatif Bintan).',

@@ -265,44 +265,114 @@ def _resolve_spi_parquet_path(period_type: str, timescale: str) -> Path:
     return target
 
 
+def _normalize_spi_df(df: pd.DataFrame, source_label: str = "SPI") -> pd.DataFrame:
+    if isinstance(df.index, pd.RangeIndex):
+        if "date" in df.columns:
+            df.index = pd.to_datetime(df["date"])
+            df = df.drop(columns=["date"])
+        else:
+            logger.error(f"SPI Parquet {source_label} has RangeIndex and no date column! Rejecting.")
+            raise ValueError(f"Corrupted SPI dataset at {source_label}: Missing date index.")
+    elif not isinstance(df.index, pd.DatetimeIndex):
+        df.index = pd.to_datetime(df.index)
+
+    meta_cols_to_drop = [c for c in df.columns if str(c).strip().lower() in {
+        "station_id", "station_name", "date", "ref_date", "period_id", "target_period",
+        "year", "month", "scale", "indicator", "spi_value", "new_value", "old_value",
+        "diff", "source_sheet", "change_type"
+    }]
+    if meta_cols_to_drop:
+        df = df.drop(columns=meta_cols_to_drop)
+
+    df.columns = [str(c).strip().upper() for c in df.columns]
+    valid_mask = df.index.year > 1970
+    df = df[valid_mask]
+    df.index = df.index.strftime("%Y-%m-%d")
+    df.index.name = "date"
+    return df
+
+
+def _list_forecast_spi_snapshots(period_type: str, timescale: str) -> List[Tuple[str, Path]]:
+    """Return [(vintage_date, parquet_path), ...] sorted newest vintage first for DASARIAN/BULANAN."""
+    key = _canonical_spi_cache_key(period_type, timescale)
+    if key.startswith("DAILY"):
+        return []
+    fc_dir = SPI_RAW_DIR / "forecast"
+    if not fc_dir.exists():
+        return []
+    prefix = f"SPI_forecast_{key}_"
+    found: List[Tuple[str, Path]] = []
+    for p in fc_dir.glob(f"{prefix}*.parquet"):
+        stem = p.stem
+        v = stem[len(prefix):] if stem.startswith(prefix) else stem
+        found.append((v, p))
+    found.sort(key=lambda item: item[0], reverse=True)
+    return found
+
+
 def get_cached_spi_df(period_type: str, timescale: str) -> pd.DataFrame:
     key = _canonical_spi_cache_key(period_type, timescale)
     if key not in _SPI_PARQUET_CACHE:
         parquet_path = _resolve_spi_parquet_path(period_type, timescale)
         df = pd.read_parquet(parquet_path)
-
-        # Check if index is a RangeIndex (integer) - this happens if a dataset was dumped without index
-        if isinstance(df.index, pd.RangeIndex):
-            if "date" in df.columns:
-                df.index = pd.to_datetime(df["date"])
-                df = df.drop(columns=["date"])
-            else:
-                logger.error(f"SPI Parquet {parquet_path} has RangeIndex and no date column! Rejecting.")
-                raise ValueError(f"Corrupted SPI dataset at {parquet_path}: Missing date index.")
-        elif not isinstance(df.index, pd.DatetimeIndex):
-            df.index = pd.to_datetime(df.index)
-
-        # Drop any metadata columns that might have crept in from accidental long-format dumps
-        meta_cols_to_drop = [c for c in df.columns if str(c).strip().lower() in {
-            "station_id", "station_name", "date", "ref_date", "period_id", "target_period",
-            "year", "month", "scale", "indicator", "spi_value", "new_value", "old_value",
-            "diff", "source_sheet", "change_type"
-        }]
-        if meta_cols_to_drop:
-            df = df.drop(columns=meta_cols_to_drop)
-
-        # Normalize station_id columns to uppercase so lookups never fail on case mismatch
-        df.columns = [str(c).strip().upper() for c in df.columns]
-
-        # Filter out invalid 1970 dates (which indicate corrupt 0-epoch nanosecond conversions)
-        valid_mask = df.index.year > 1970
-        df = df[valid_mask]
-
-        # Convert index to YYYY-MM-DD strings
-        df.index = df.index.strftime("%Y-%m-%d")
-        df.index.name = "date"
-        _SPI_PARQUET_CACHE[key] = df
+        _SPI_PARQUET_CACHE[key] = _normalize_spi_df(df, str(parquet_path))
     return _SPI_PARQUET_CACHE[key]
+
+
+def _build_empty_spi_response(
+    *,
+    meta_df: pd.DataFrame,
+    period_type: str,
+    timescale: str,
+    page_size: int,
+    order: str,
+    start_date: Optional[str],
+    end_date: Optional[str],
+    station_id: Optional[str],
+    source: str,
+    empty_msg: str,
+    available_vintages: Optional[List[str]] = None,
+    selected_vintage: Optional[str] = None,
+) -> Dict[str, Any]:
+    empty_cols = []
+    for _, mr in meta_df.iterrows():
+        sid = str(mr["station_id"]).strip().upper()
+        sname = str(mr["station_name"]).strip()
+        kab = str(mr["regency"]).strip() if pd.notnull(mr["regency"]) else ""
+        is_arg = sid.endswith("B") or "ARG" in sname.upper()
+        if station_id and station_id.strip().upper() != sid:
+            continue
+        empty_cols.append({
+            "station_id": sid,
+            "station_name": sname,
+            "kabupaten": kab,
+            "is_arg": is_arg,
+            "has_spi": False,
+            "status": "ARG_UNAVAILABLE" if is_arg else "NOT_GENERATED",
+        })
+    return {
+        "status": "NOT_GENERATED",
+        "message": empty_msg,
+        "meta": {
+            "period_type": period_type.upper(),
+            "timescale": timescale.upper(),
+            "total_records": 0,
+            "page": 1,
+            "page_size": max(5, min(page_size, 100)),
+            "total_pages": 1,
+            "order": order.lower(),
+            "start_date": start_date,
+            "end_date": end_date,
+            "station_id": station_id,
+            "status": "NOT_GENERATED",
+            "message": empty_msg,
+            "source": source,
+            "available_vintages": available_vintages or [],
+            "selected_vintage": selected_vintage,
+        },
+        "columns": empty_cols,
+        "data": [],
+    }
 
 
 def get_spi_data(
@@ -314,62 +384,125 @@ def get_spi_data(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     station_id: Optional[str] = None,
+    source: str = "ALL",
+    vintage: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Returns wide-format SPI table rows matching raw workbook structure,
     properly mapping station metadata and keeping missing values as None.
+
+    source:
+      - "ALL" (default): returns full canonical SPI series (OBS + stitched PREDIKSI)
+      - "OBS": returns only observational SPI rows
+      - "FORECAST": returns Prediksi SPI (ECMWF) rows from dedicated vintage store or stitched canonical provenance
     """
+    from backend.spi_forecast_stitcher import read_spi_provenance
+
     meta_df = get_station_metadata_df()
-    try:
-        spi_df = get_cached_spi_df(period_type, timescale)
-    except FileNotFoundError:
-        if "BULAN" not in period_type.strip().upper():
-            raise
-        ts_up = timescale.strip().upper()
-        is_90d = (
-            ts_up in ("3", "3M", "90", "90D")
-            or "3M" in ts_up
-            or "90" in ts_up
-            or ("3" in ts_up and "BULAN" in ts_up and "1" not in ts_up)
-        )
-        scale_lbl = "90d" if is_90d else "30d"
-        empty_msg = f"Data SPI Bulanan {scale_lbl} belum digenerate. Silakan jalankan SPI Generator."
-        empty_cols = []
-        for _, mr in meta_df.iterrows():
-            sid = str(mr["station_id"]).strip().upper()
-            sname = str(mr["station_name"]).strip()
-            kab = str(mr["regency"]).strip() if pd.notnull(mr["regency"]) else ""
-            is_arg = sid.endswith("B") or "ARG" in sname.upper()
-            if station_id and station_id.strip().upper() != sid:
-                continue
-            empty_cols.append({
-                "station_id": sid,
-                "station_name": sname,
-                "kabupaten": kab,
-                "is_arg": is_arg,
-                "has_spi": False,
-                "status": "ARG_UNAVAILABLE" if is_arg else "NOT_GENERATED",
-            })
-        return {
-            "status": "NOT_GENERATED",
-            "message": empty_msg,
-            "meta": {
-                "period_type": period_type.upper(),
-                "timescale": timescale.upper(),
-                "total_records": 0,
-                "page": 1,
-                "page_size": max(5, min(page_size, 100)),
-                "total_pages": 1,
-                "order": order.lower(),
-                "start_date": start_date,
-                "end_date": end_date,
-                "station_id": station_id,
-                "status": "NOT_GENERATED",
-                "message": empty_msg,
-            },
-            "columns": empty_cols,
-            "data": [],
-        }
+    src_norm = str(source or "ALL").strip().upper()
+    if src_norm in ("PREDIKSI", "ECMWF"):
+        src_norm = "FORECAST"
+    elif src_norm in ("ANALISIS", "OBSERVASI"):
+        src_norm = "OBS"
+    elif src_norm not in ("ALL", "OBS", "FORECAST"):
+        src_norm = "ALL"
+
+    available_vintages: List[str] = []
+    selected_vintage: Optional[str] = None
+    provenance: Dict[str, Any] = {}
+
+    if src_norm == "FORECAST":
+        snapshots = _list_forecast_spi_snapshots(period_type, timescale)
+        snap_by_v = {v: p for v, p in snapshots}
+        available_vintages = [v for v, _ in snapshots]
+
+        # Also inspect canonical provenance sidecar in case forecast dates were stitched directly
+        canon_prov = get_cached_spi_provenance(period_type, timescale)
+        canon_fc_dates = set(str(d)[:10] for d in (canon_prov.get("forecast_dates") or []))
+        canon_v = str(canon_prov.get("forecast_vintage_date") or "").strip()
+        if canon_fc_dates and canon_v and canon_v not in available_vintages:
+            available_vintages.append(canon_v)
+            available_vintages.sort(reverse=True)
+
+        req_v = str(vintage or "").strip()
+        chosen_v = req_v if (req_v and req_v in available_vintages) else (available_vintages[0] if available_vintages else None)
+        selected_vintage = chosen_v
+
+        spi_df: Optional[pd.DataFrame] = None
+        if chosen_v and chosen_v in snap_by_v:
+            snap_path = snap_by_v[chosen_v]
+            spi_df = _normalize_spi_df(pd.read_parquet(snap_path), str(snap_path))
+            provenance = read_spi_provenance(snap_path)
+            if not provenance.get("forecast_vintage_date"):
+                provenance["forecast_vintage_date"] = chosen_v
+            if not provenance.get("forecast_dates"):
+                provenance["forecast_dates"] = list(spi_df.index)
+            provenance["mode"] = "OBS_PLUS_FORECAST"
+        elif canon_fc_dates:
+            try:
+                base_df = get_cached_spi_df(period_type, timescale)
+                spi_df = base_df[base_df.index.isin(canon_fc_dates)].copy()
+                provenance = dict(canon_prov)
+                selected_vintage = canon_v or None
+            except FileNotFoundError:
+                spi_df = None
+
+        if spi_df is None or spi_df.empty:
+            res_lbl = "Bulanan" if "BULAN" in period_type.upper() else "Dasarian"
+            ts_up = timescale.strip().upper()
+            scale_lbl = "90d" if ("90" in ts_up or "3M" in ts_up or ts_up == "3") else "30d"
+            empty_msg = (
+                f"Prediksi SPI {res_lbl} {scale_lbl} (ECMWF) belum tersedia. "
+                "Jalankan Generator SPI dengan opsi Gabungkan Prakiraan ECMWF terlebih dahulu."
+            )
+            return _build_empty_spi_response(
+                meta_df=meta_df,
+                period_type=period_type,
+                timescale=timescale,
+                page_size=page_size,
+                order=order,
+                start_date=start_date,
+                end_date=end_date,
+                station_id=station_id,
+                source="FORECAST",
+                empty_msg=empty_msg,
+                available_vintages=available_vintages,
+                selected_vintage=selected_vintage,
+            )
+        fc_dates_set = set(spi_df.index.astype(str))
+        fc_vintage = selected_vintage or provenance.get("forecast_vintage_date")
+    else:
+        try:
+            spi_df = get_cached_spi_df(period_type, timescale)
+        except FileNotFoundError:
+            if "BULAN" not in period_type.strip().upper():
+                raise
+            ts_up = timescale.strip().upper()
+            is_90d = (
+                ts_up in ("3", "3M", "90", "90D")
+                or "3M" in ts_up
+                or "90" in ts_up
+                or ("3" in ts_up and "BULAN" in ts_up and "1" not in ts_up)
+            )
+            scale_lbl = "90d" if is_90d else "30d"
+            empty_msg = f"Data SPI Bulanan {scale_lbl} belum digenerate. Silakan jalankan SPI Generator."
+            return _build_empty_spi_response(
+                meta_df=meta_df,
+                period_type=period_type,
+                timescale=timescale,
+                page_size=page_size,
+                order=order,
+                start_date=start_date,
+                end_date=end_date,
+                station_id=station_id,
+                source=src_norm,
+                empty_msg=empty_msg,
+            )
+        provenance = get_cached_spi_provenance(period_type, timescale)
+        fc_dates_set = set(str(d)[:10] for d in (provenance.get("forecast_dates") or []))
+        fc_vintage = provenance.get("forecast_vintage_date")
+        if src_norm == "OBS" and fc_dates_set:
+            spi_df = spi_df[~spi_df.index.isin(fc_dates_set)]
 
     # Filter by dates (align start_date to YYYY-MM-01 for BULANAN month-start indices)
     date_mask = pd.Series(True, index=spi_df.index)
@@ -419,10 +552,6 @@ def get_spi_data(
             "status": "AVAILABLE" if has_spi else ("ARG_UNAVAILABLE" if is_arg else "NOT_IN_SPI_SOURCE"),
         })
 
-    provenance = get_cached_spi_provenance(period_type, timescale)
-    fc_dates_set = set(str(d)[:10] for d in (provenance.get("forecast_dates") or []))
-    fc_vintage = provenance.get("forecast_vintage_date")
-
     # Build row items
     rows = []
     months_id = [
@@ -453,7 +582,7 @@ def get_spi_data(
         except Exception:
             period_label = str(dt_str)
 
-        is_prediksi = str(dt_str)[:10] in fc_dates_set
+        is_prediksi = (src_norm == "FORECAST") or (str(dt_str)[:10] in fc_dates_set)
         rows.append({
             "date": dt_str,
             "period_label": period_label,
@@ -474,7 +603,10 @@ def get_spi_data(
             "start_date": start_date,
             "end_date": end_date,
             "station_id": station_id,
+            "source": src_norm,
             "provenance": provenance,
+            "available_vintages": available_vintages,
+            "selected_vintage": selected_vintage,
         },
         "columns": columns_info,
         "data": rows,

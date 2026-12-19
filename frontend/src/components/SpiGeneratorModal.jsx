@@ -329,7 +329,12 @@ export default function SpiGeneratorModal({
       const data = await res.json();
       setCommitResult(data);
       if (onGenerationSuccess) {
-        onGenerationSuccess(data);
+        onGenerationSuccess({
+          ...data,
+          resolution,
+          timescale,
+          include_forecast: Boolean(data.include_forecast ?? includeForecast),
+        });
       }
     } catch (err) {
       alert(`Commit Gagal: ${err.message}`);

@@ -658,13 +658,13 @@ def compute_hth_as_of_cutoff(
 
 def get_hth_pusat_email_meta(year: int, month: int, dasarian: int) -> Dict[str, Any]:
     """Return official SOP D4 email helper metadata for `pdi.piper@gmail.com`."""
-    m_name = MONTH_NAMES_ID[int(month)]
+    m_name = MONTH_NAMES_ID[int(month)].upper()
     roman = ROMAN_DASARIAN[int(dasarian)]
     return {
         "to": HTH_EMAIL_TO,
-        "subject": f"Update HTH Kepri DAS {roman} {m_name} {int(year)}",
+        "subject": f"HTH Kepri DAS {roman} {m_name} {int(year)}",
         "filename": "00. Kepulauan Riau HTH KEPRI.xlsx",
-        "deadline_note": "Kirim ke pdi.piper@gmail.com sebelum pukul 10.00 WIB (H+1 akhir dasarian).",
+        "deadline_note": "Kirim ke pdi.piper@gmail.com sebelum pukul 10.00 WIB H+1 akhir dasarian.",
     }
 
 

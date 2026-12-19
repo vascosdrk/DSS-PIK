@@ -339,7 +339,7 @@ def test_sop_hth_pusat_excel_57_stations_arg_kabupaten_and_x_cutoff():
     xlsx_bytes, fname, email_meta = export_hth_pusat_excel(2026, 9, 2)
     assert fname == "00. Kepulauan Riau HTH KEPRI.xlsx"
     assert email_meta["to"] == "pdi.piper@gmail.com"
-    assert email_meta["subject"] == "Update HTH Kepri DAS II September 2026"
+    assert email_meta["subject"] == "HTH Kepri DAS II SEPTEMBER 2026"
 
     wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=True)
     assert "2026" in wb.sheetnames

@@ -176,6 +176,8 @@ class RasterProduct:
     n_stations_used: int = 0
     station_points: Optional[List[Dict[str, Any]]] = None
     metadata: Optional[Dict[str, Any]] = None
+    aux_tambelan_classified: Optional[np.ndarray] = None
+    aux_tambelan_grid: Optional[LandMaskGrid] = None
 
 
 # ==============================================================================
@@ -193,16 +195,20 @@ def load_geojson_features(kind: str = "kecamatan") -> List[Dict[str, Any]]:
     return data.get("features", [])
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=12)
 def get_domain_land_mask(domain: str, cell_size: float) -> LandMaskGrid:
-    """Rasterize Kepri or Pulau Bintan land mask once and cache land-pixel coordinates.
+    """Rasterize Kepri, Pulau Bintan, or Pulau Tambelan land mask once and cache land-pixel coordinates.
 
     domain:
       - "KEPRI": all 80 official Kepulauan Riau kecamatan polygons
       - "BINTAN": Pulau Bintan & Kota Tanjungpinang polygons (excluding distant Tambelan lon > 105.0)
+      - "TAMBELAN": Kecamatan Tambelan island cluster within inset extent (107.30..107.70 E, 0.82..1.22 N)
     """
+    from shapely.geometry import box as shapely_box
+
     dom = str(domain).upper().strip()
     feats = load_geojson_features("kecamatan")
+    tambelan_clip = shapely_box(107.30, 0.82, 107.70, 1.22) if dom == "TAMBELAN" else None
 
     geoms = []
     for f in feats:
@@ -214,6 +220,12 @@ def get_domain_land_mask(domain: str, cell_size: float) -> LandMaskGrid:
                 continue
             # Exclude distant Kecamatan Tambelan (~107.5 E) from Pulau Bintan focus grid
             if gm.bounds[2] > 105.0:
+                continue
+        elif dom == "TAMBELAN":
+            if kab != "BINTAN" or gm.bounds[2] <= 105.0:
+                continue
+            gm = gm.intersection(tambelan_clip)
+            if gm.is_empty:
                 continue
         geoms.append(gm)
 
@@ -890,6 +902,14 @@ def build_harian_bintan_raster(
     land_cls = reclassify_harian_bintan_6class(interp)
     raster = scatter_land_classes_to_raster(grid, land_cls)
 
+    # Auxiliary Tambelan inset raster using the exact same 18-station IDW model & 6-class colormap
+    tambelan_grid = get_domain_land_mask("TAMBELAN", 0.001)
+    tambelan_interp = idw_interpolate_on_mask(
+        tambelan_grid, lons, lats, vals, mode="VARIABLE", k=12, max_dist=None, power=2.0
+    )
+    tambelan_cls = reclassify_harian_bintan_6class(tambelan_interp)
+    tambelan_raster = scatter_land_classes_to_raster(tambelan_grid, tambelan_cls)
+
     ext_suffix = "_EKSTREM" if is_extreme else ""
     base_name = f"PETA_CH_HARIAN_BINTAN_{target_d.strftime('%Y%m%d')}{ext_suffix}"
     title = (
@@ -912,6 +932,8 @@ def build_harian_bintan_raster(
         n_stations_used=len(pts),
         station_points=pts,
         metadata={"date": target_d.isoformat(), "max_mm": round(max(vals), 2)},
+        aux_tambelan_classified=tambelan_raster,
+        aux_tambelan_grid=tambelan_grid,
     )
 
 
@@ -966,6 +988,14 @@ def build_kumulatif_bintan_raster(
     land_cls = reclassify_harian_bintan_6class(interp)
     raster = scatter_land_classes_to_raster(grid, land_cls)
 
+    # Auxiliary Tambelan inset raster using the exact same 18-station IDW model & 6-class colormap
+    tambelan_grid = get_domain_land_mask("TAMBELAN", 0.001)
+    tambelan_interp = idw_interpolate_on_mask(
+        tambelan_grid, lons, lats, vals, mode="VARIABLE", k=12, max_dist=None, power=2.0
+    )
+    tambelan_cls = reclassify_harian_bintan_6class(tambelan_interp)
+    tambelan_raster = scatter_land_classes_to_raster(tambelan_grid, tambelan_cls)
+
     ext_suffix = "_EKSTREM" if is_extreme else ""
     base_name = f"PETA_CH_KUMULATIF_BINTAN_{start_d.strftime('%Y%m%d')}_{end_d.strftime('%Y%m%d')}{ext_suffix}"
     title = (
@@ -988,6 +1018,8 @@ def build_kumulatif_bintan_raster(
         n_stations_used=len(pts),
         station_points=pts,
         metadata={"start_date": start_d.isoformat(), "end_date": end_d.isoformat(), "max_mm": round(max(vals), 2)},
+        aux_tambelan_classified=tambelan_raster,
+        aux_tambelan_grid=tambelan_grid,
     )
 
 

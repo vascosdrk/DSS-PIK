@@ -403,19 +403,17 @@ def _draw_kecamatan_boundaries(
         ax.add_collection(pc)
 
 
-def _imshow_raster_window(
+def _imshow_grid_window(
     ax,
-    product: RasterProduct,
+    arr: np.ndarray,
+    g,
     xlim: Tuple[float, float],
     ylim: Tuple[float, float],
     cmap: ListedColormap,
     norm: BoundaryNorm,
     max_dim: int = 1600,
 ) -> None:
-    """Slice raster to axes viewport and downsample with nearest-neighbor stride for fast rendering."""
-    g = product.grid
-    arr = product.classified
-
+    """Slice any classified raster + LandMaskGrid to axes viewport with nearest-neighbor stride."""
     c0 = max(0, int(np.floor((xlim[0] - g.minx) / g.cell_size)) - 1)
     c1 = min(g.ncols, int(np.ceil((xlim[1] - g.minx) / g.cell_size)) + 1)
     r0 = max(0, int(np.floor((g.maxy - ylim[1]) / g.cell_size)) - 1)
@@ -442,6 +440,19 @@ def _imshow_raster_window(
         aspect="auto",
         zorder=3,
     )
+
+
+def _imshow_raster_window(
+    ax,
+    product: RasterProduct,
+    xlim: Tuple[float, float],
+    ylim: Tuple[float, float],
+    cmap: ListedColormap,
+    norm: BoundaryNorm,
+    max_dim: int = 1600,
+) -> None:
+    """Slice raster to axes viewport and downsample with nearest-neighbor stride for fast rendering."""
+    _imshow_grid_window(ax, product.classified, product.grid, xlim, ylim, cmap, norm, max_dim=max_dim)
 
 
 def _fmt_dms_template(val: float, is_lat: bool, include_zero_min: bool = True) -> str:
@@ -1277,8 +1288,9 @@ def render_layout_bintan_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
                 path_effects=[path_effects.withStroke(linewidth=0.75, foreground="#ffffff", alpha=0.65)],
             )
 
-    # Bold italic waterbody labels matching exact official ArcMap Harian/Kumulatif Bintan proportions (16-17 pt)
-    ax_map.text(104.535, 1.288, "Laut Natuna", fontsize=17.0, fontweight="bold", style="italic", color="#000000", ha="center", va="center", zorder=8)
+    # Bold italic waterbody labels matching official ArcMap proportions;
+    # Laut Natuna shifted left of top-right Tambelan inset for clean breathing room
+    ax_map.text(104.455, 1.288, "Laut Natuna", fontsize=17.0, fontweight="bold", style="italic", color="#000000", ha="center", va="center", zorder=8)
     ax_map.text(104.30, 0.715, "Selat Riau", fontsize=16.0, fontweight="bold", style="italic", color="#000000", rotation=-40, ha="center", va="center", zorder=8)
     ax_map.text(104.79, 0.665, "Selat Karimata", fontsize=16.0, fontweight="bold", style="italic", color="#000000", rotation=40, ha="center", va="center", zorder=8)
 
@@ -1295,6 +1307,65 @@ def render_layout_bintan_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     for spine in ax_map.spines.values():
         spine.set_edgecolor("#000000")
         spine.set_linewidth(1.2)
+
+    # Top-right framed TAMBELAN inset box flush with ax_map corner (27.0% W x 28.5% H of ax_map)
+    map_x0, map_y0, map_w, map_h = 0.036, 0.048, 0.630, 0.922
+    in_w_frac, in_h_frac = 0.270, 0.285
+    in_w, in_h = map_w * in_w_frac, map_h * in_h_frac
+    ax_tambelan = fig.add_axes([map_x0 + map_w - in_w, map_y0 + map_h - in_h, in_w, in_h], zorder=12)
+    ax_tambelan.set_facecolor("#88C4F4")
+
+    # Aspect-matched Tambelan extent enclosing validated tight Sprint 2.10 bounds (107.350..107.645, 0.892..1.140)
+    t_ix = (107.350, 107.645)
+    t_base_iy = (0.892, 1.140)
+    phys_ratio = (in_w * 10.23) / (in_h * 7.24)
+    t_dx = t_ix[1] - t_ix[0]
+    t_dy = max(t_base_iy[1] - t_base_iy[0], t_dx / phys_ratio)
+    t_yc = 0.5 * (t_base_iy[0] + t_base_iy[1])
+    t_iy = (t_yc - 0.5 * t_dy, t_yc + 0.5 * t_dy)
+    ax_tambelan.set_xlim(t_ix)
+    ax_tambelan.set_ylim(t_iy)
+
+    tambelan_geoms = [
+        g for g in geoms
+        if g["kabkot"] == "BINTAN" and g["bounds"][2] > 105.0
+    ]
+    if is_hth:
+        _draw_kecamatan_boundaries(ax_tambelan, tambelan_geoms, facecolor="#EFECE4", edgecolor="#000000", linewidth=0.68, zorder=3)
+        _plot_hth_station_markers(ax_tambelan, product.station_points or [], t_ix, t_iy, marker_size=36)
+    else:
+        if product.aux_tambelan_classified is not None and product.aux_tambelan_grid is not None:
+            _imshow_grid_window(
+                ax_tambelan,
+                product.aux_tambelan_classified,
+                product.aux_tambelan_grid,
+                t_ix,
+                t_iy,
+                cmap,
+                norm,
+                max_dim=500,
+            )
+        else:
+            _imshow_raster_window(ax_tambelan, product, t_ix, t_iy, cmap, norm, max_dim=500)
+        _draw_kecamatan_boundaries(ax_tambelan, tambelan_geoms, facecolor="none", edgecolor="#000000", linewidth=0.68, zorder=4)
+
+    ax_tambelan.text(
+        107.498,
+        1.122,
+        "TAMBELAN",
+        fontsize=6.6,
+        fontweight="bold",
+        color="#000000",
+        ha="center",
+        va="center",
+        zorder=7,
+        path_effects=[path_effects.withStroke(linewidth=1.1, foreground="#ffffff", alpha=0.80)],
+    )
+    ax_tambelan.set_xticks([])
+    ax_tambelan.set_yticks([])
+    for spine in ax_tambelan.spines.values():
+        spine.set_edgecolor("#000000")
+        spine.set_linewidth(1.15)
 
     # Right ~31%: 3 Separate Vertically Stacked Black-Framed Boxes (widened slightly so uniform title fits cleanly)
     sb_boxes = [

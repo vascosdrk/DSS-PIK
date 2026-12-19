@@ -6,12 +6,11 @@ import {
   CheckCircle2,
   ClipboardCheck,
   CloudRain,
-  Copy,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   Mail,
   Map as MapIcon,
-  MessageSquare,
   RefreshCw,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
@@ -84,8 +83,7 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
   const [month, setMonth] = useState(initial.month);
   const [dasarian, setDasarian] = useState(initial.dasarian);
 
-  // Copy toast feedback
-  const [copyFeedback, setCopyFeedback] = useState('');
+  // Export download state
   const [downloadingKey, setDownloadingKey] = useState('');
   const [exportError, setExportError] = useState('');
 
@@ -118,32 +116,14 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
   const [matrixDisplay, setMatrixDisplay] = useState('freq'); // 'freq' | 'pct'
   const [verDetailTab, setVerDetailTab] = useState('ch'); // 'ch' | 'sh' | 'annual'
 
-  const showCopyToast = useCallback((label) => {
-    setCopyFeedback(label);
-    setTimeout(() => setCopyFeedback(''), 2500);
-  }, []);
-
-  const copyText = useCallback(
-    async (text, label) => {
-      if (!text) return;
-      try {
-        if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(text);
-        } else {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-        }
-        showCopyToast(label);
-      } catch (err) {
-        setExportError(`Gagal menyalin ke clipboard: ${err.message}`);
-      }
-    },
-    [showCopyToast]
-  );
+  const openHthGmailCompose = useCallback(() => {
+    const roman = ['I', 'II', 'III'][Number(dasarian) - 1] || 'I';
+    const monthUpper = (MONTHS_ID.find((m) => m.value === Number(month))?.label || '').toUpperCase();
+    const toAddr = compData?.hth_email_meta?.to || 'pdi.piper@gmail.com';
+    const subject = compData?.hth_email_meta?.subject || `HTH Kepri DAS ${roman} ${monthUpper} ${year}`;
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toAddr)}&su=${encodeURIComponent(subject)}`;
+    window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+  }, [compData, dasarian, month, year]);
 
   const triggerDownload = useCallback(async (url, fallbackFilename, key) => {
     setDownloadingKey(key);
@@ -347,13 +327,6 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
           </button>
         </div>
       </div>
-
-      {copyFeedback && (
-        <div className="sop-toast-banner" role="status">
-          <CheckCircle2 size={15} />
-          <span>{copyFeedback}</span>
-        </div>
-      )}
 
       {exportError && (
         <div className="sop-error-banner" role="alert">
@@ -582,15 +555,12 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
                 <button
                   type="button"
                   className="sop-btn-secondary"
-                  onClick={() =>
-                    copyText(
-                      `Kepada: ${hthEmail.to}\nSubjek: ${hthEmail.subject}`,
-                      'Tujuan & Subjek Email HTH Pusat disalin!'
-                    )
-                  }
+                  onClick={openHthGmailCompose}
+                  title="Buka draf Gmail baru untuk pengiriman Excel HTH Pusat"
                 >
                   <Mail size={14} />
-                  <span>Salin Subjek Email ({hthEmail.to})</span>
+                  <span>Kirim Email HTH ({hthEmail.to})</span>
+                  <ExternalLink size={12} />
                 </button>
               )}
             </div>
@@ -675,27 +645,6 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
                     </div>
                   </div>
                 )}
-
-                {/* WA Grup Reminder Copy Box */}
-                <div className="sop-wa-box">
-                  <div className="sop-wa-head">
-                    <div className="sop-wa-title">
-                      <MessageSquare size={15} />
-                      <strong>Pengingat WA Grup Data Pos Hujan Kepri</strong>
-                    </div>
-                    <button
-                      type="button"
-                      className="sop-btn-secondary"
-                      onClick={() =>
-                        copyText(compData.wa_reminder_text, 'Teks Reminder WA Grup berhasil disalin!')
-                      }
-                    >
-                      <Copy size={14} />
-                      <span>Salin Teks WA Grup</span>
-                    </button>
-                  </div>
-                  <pre className="sop-wa-preview">{compData.wa_reminder_text}</pre>
-                </div>
               </>
             )}
 

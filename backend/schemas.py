@@ -690,11 +690,17 @@ class SpiTableMeta(BaseModel):
     station_id: Optional[str] = None
     status: Optional[str] = None
     message: Optional[str] = None
+    source: Optional[str] = None
+    provenance: Optional[Dict[str, Any]] = None
+    available_vintages: Optional[List[str]] = None
+    selected_vintage: Optional[str] = None
 
 
 class SpiRowItem(BaseModel):
     date: str
     period_label: Optional[str] = None
+    data_source_type: Optional[str] = None
+    forecast_vintage: Optional[str] = None
     stations: Dict[str, Optional[float]]
 
 

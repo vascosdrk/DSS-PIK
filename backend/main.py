@@ -2472,11 +2472,11 @@ def get_station_info_endpoint(station_id: str):
     "/api/v1/spi/data",
     response_model=SpiTableResponse,
     tags=["SPI Data Center"],
-    summary="Get SPI Data Table across 4 modes (Dasarian/Harian, 30d/90d)",
-    description="Returns wide-format SPI observations matching raw parquet datasets.",
+    summary="Get SPI Data Table across modes (Dasarian/Harian/Bulanan, 30d/90d, OBS/FORECAST)",
+    description="Returns wide-format SPI observations or ECMWF forecast SPI rows.",
 )
 def get_spi_data_endpoint(
-    period_type: str = Query("DASARIAN", description="SPI Period Type: DASARIAN or DAILY"),
+    period_type: str = Query("DASARIAN", description="SPI Period Type: DASARIAN, DAILY, or BULANAN"),
     timescale: str = Query("30D", description="Accumulation timescale: 30D or 90D"),
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(30, ge=5, le=100, description="Page size"),
@@ -2484,6 +2484,8 @@ def get_spi_data_endpoint(
     start_date: Optional[str] = Query(None, description="Start date filter (YYYY-MM-DD)"),
     end_date: Optional[str] = Query(None, description="End date filter (YYYY-MM-DD)"),
     station_id: Optional[str] = Query(None, description="Filter single station ID"),
+    source: str = Query("ALL", description="Data source filter: ALL, OBS, or FORECAST"),
+    vintage: Optional[str] = Query(None, description="Optional ECMWF forecast vintage date (YYYY-MM-DD)"),
 ):
     try:
         return get_spi_data(
@@ -2495,6 +2497,8 @@ def get_spi_data_endpoint(
             start_date=start_date,
             end_date=end_date,
             station_id=station_id,
+            source=source,
+            vintage=vintage,
         )
     except FileNotFoundError as fe:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(fe))
@@ -2503,6 +2507,97 @@ def get_spi_data_endpoint(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Gagal memuat data SPI: {e}"
         )
+
+
+def _serve_spi_forecast(
+    period_type: str,
+    timescale: str,
+    page: int,
+    page_size: int,
+    order: str,
+    start_date: Optional[str],
+    end_date: Optional[str],
+    station_id: Optional[str],
+    vintage: Optional[str],
+):
+    try:
+        return get_spi_data(
+            period_type=period_type,
+            timescale=timescale,
+            page=page,
+            page_size=page_size,
+            order=order,
+            start_date=start_date,
+            end_date=end_date,
+            station_id=station_id,
+            source="FORECAST",
+            vintage=vintage,
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memuat tabel Prediksi SPI: {e}"
+        )
+
+
+@app.get(
+    "/api/spi/forecast",
+    response_model=SpiTableResponse,
+    tags=["SPI Data Center"],
+    summary="Get Prediksi SPI (ECMWF) table rows",
+)
+def get_spi_forecast_endpoint(
+    period_type: str = Query("DASARIAN", description="DASARIAN or BULANAN"),
+    timescale: str = Query("30D", description="30D or 90D"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(30, ge=5, le=100),
+    order: str = Query("desc"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    station_id: Optional[str] = Query(None),
+    vintage: Optional[str] = Query(None),
+):
+    return _serve_spi_forecast(
+        period_type=period_type,
+        timescale=timescale,
+        page=page,
+        page_size=page_size,
+        order=order,
+        start_date=start_date,
+        end_date=end_date,
+        station_id=station_id,
+        vintage=vintage,
+    )
+
+
+@app.get(
+    "/api/v1/spi/forecast",
+    response_model=SpiTableResponse,
+    tags=["SPI Data Center"],
+    summary="Get Prediksi SPI (ECMWF) table rows (v1 alias)",
+)
+def get_spi_forecast_v1_endpoint(
+    period_type: str = Query("DASARIAN", description="DASARIAN or BULANAN"),
+    timescale: str = Query("30D", description="30D or 90D"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(30, ge=5, le=100),
+    order: str = Query("desc"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    station_id: Optional[str] = Query(None),
+    vintage: Optional[str] = Query(None),
+):
+    return _serve_spi_forecast(
+        period_type=period_type,
+        timescale=timescale,
+        page=page,
+        page_size=page_size,
+        order=order,
+        start_date=start_date,
+        end_date=end_date,
+        station_id=station_id,
+        vintage=vintage,
+    )
 
 
 @app.get(
@@ -5384,6 +5479,11 @@ class GisMapGenerateRequest(_GisBaseModel):
     force_extreme: bool = False
 
 
+class GisBatchDownloadRequest(_GisBaseModel):
+    items: List[GisMapGenerateRequest]
+    format: str = "jpg"
+
+
 def _execute_gis_map_response(
     *,
     map_family: str,
@@ -5509,6 +5609,48 @@ def gis_maps_generate_post_endpoint(req: GisMapGenerateRequest):
         spi_scale=req.spi_scale,
         force_extreme=req.force_extreme,
     )
+
+
+def _execute_gis_batch_download(req: GisBatchDownloadRequest) -> Response:
+    from backend.gis_mapping_service import generate_gis_batch_zip
+
+    try:
+        payload_items = [item.model_dump() for item in req.items]
+        content, media_type, filename, meta = generate_gis_batch_zip(
+            payload_items,
+            output_format=req.format,
+        )
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-GIS-Batch-Files": str(meta.get("files_count", 0)),
+                "Access-Control-Expose-Headers": "Content-Disposition, X-GIS-Batch-Files",
+            },
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal membuat arsip batch peta GIS: {e}")
+
+
+@app.post(
+    "/api/gis/batch-download",
+    tags=["Automated Cartography (GIS)"],
+    summary="Batch download multiple GIS map artifacts (JPG, GeoTIFF, or both) as a single ZIP",
+)
+def gis_batch_download_endpoint(req: GisBatchDownloadRequest):
+    return _execute_gis_batch_download(req)
+
+
+@app.post(
+    "/api/v1/gis-maps/batch-download",
+    tags=["Automated Cartography (GIS)"],
+    summary="Batch download multiple GIS map artifacts (v1 alias)",
+)
+def gis_maps_batch_download_v1_endpoint(req: GisBatchDownloadRequest):
+    return _execute_gis_batch_download(req)
 
 
 # ==============================================================================

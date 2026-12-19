@@ -247,3 +247,118 @@ def generate_gis_map_artifact(
         "members": members,
     }
     return zbuf.getvalue(), "application/zip", zip_name, meta
+
+
+MAX_BATCH_GIS_ITEMS = 31
+
+
+def generate_gis_batch_zip(
+    items: List[Dict[str, Any]],
+    output_format: str = "jpg",
+) -> Tuple[bytes, str, str, Dict[str, Any]]:
+    """Generate a single ZIP archive containing multiple GIS map outputs (JPG, GeoTIFF, or both).
+
+    Supports multi-parameter Dasarian/Bulanan selections and multi-date CH Harian Bintan ranges
+    while keeping each inner file's exact official BMKG filename.
+    """
+    if not items:
+        raise ValueError("Daftar permintaan peta batch tidak boleh kosong.")
+    if len(items) > MAX_BATCH_GIS_ITEMS:
+        raise ValueError(f"Maksimal {MAX_BATCH_GIS_ITEMS} peta per unduhan batch.")
+
+    raw_fmt = str(output_format or "jpg").strip().lower()
+    if raw_fmt in ("jpg", "jpeg"):
+        fmt = "JPG"
+    elif raw_fmt in ("geotiff", "tif", "tiff"):
+        fmt = "TIF"
+    elif raw_fmt in ("zip", "all", "both", "paket"):
+        fmt = "ZIP"
+    else:
+        raise ValueError(f"Format batch tidak didukung: {output_format} (gunakan jpg, geotiff, atau zip).")
+
+    zbuf = io.BytesIO()
+    members: List[str] = []
+    used_names: set = set()
+
+    def _unique_name(fname: str) -> str:
+        if fname not in used_names:
+            used_names.add(fname)
+            return fname
+        stem, dot, ext = fname.rpartition(".")
+        idx = 2
+        while True:
+            cand = f"{stem}_{idx}.{ext}" if dot else f"{fname}_{idx}"
+            if cand not in used_names:
+                used_names.add(cand)
+                return cand
+            idx += 1
+
+    families_seen: List[str] = []
+    dates_seen: List[str] = []
+    with zipfile.ZipFile(zbuf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for req in items:
+            fam = str(req.get("map_family") or "").upper().strip()
+            lay = str(req.get("layout") or "KEPRI").upper().strip()
+            lyr = str(req.get("layer") or "CH").upper().strip()
+            mode = str(req.get("mode") or "ANALISIS").upper().strip()
+            families_seen.append(fam)
+            if req.get("date"):
+                dates_seen.append(str(req["date"])[:10])
+
+            prod = _build_single_product(
+                fam,
+                layer=lyr,
+                mode=mode,
+                year=req.get("year"),
+                month=req.get("month"),
+                dasarian=req.get("dasarian"),
+                date_str=req.get("date"),
+                start_date=req.get("start_date"),
+                end_date=req.get("end_date"),
+                vintage_date=req.get("vintage_date"),
+                spi_scale=req.get("spi_scale") or "SPI-1",
+                force_extreme=bool(req.get("force_extreme", False)),
+            )
+
+            if fmt in ("TIF", "ZIP"):
+                tif_bytes = write_geotiff_uint8_bytes(prod.classified, prod.grid)
+                tif_name = _unique_name(prod.tif_filename)
+                zf.writestr(tif_name, tif_bytes)
+                members.append(tif_name)
+
+            if fmt in ("JPG", "ZIP"):
+                jpg_bytes, jpg_name = render_product_jpg(prod, layout=lay, dpi=150)
+                jpg_u = _unique_name(jpg_name)
+                zf.writestr(jpg_u, jpg_bytes)
+                members.append(jpg_u)
+
+    fmt_tag = "JPG" if fmt == "JPG" else ("GEOTIFF" if fmt == "TIF" else "PAKET")
+    uniq_fams = set(families_seen)
+    if uniq_fams == {"HARIAN_BINTAN"} and dates_seen:
+        d_sorted = sorted(dates_seen)
+        d0 = d_sorted[0].replace("-", "")
+        d1 = d_sorted[-1].replace("-", "")
+        zip_name = f"BATCH_PETA_CH_HARIAN_BINTAN_{d0}_{d1}_{fmt_tag}.zip"
+    elif uniq_fams == {"DASARIAN_CH_SH"}:
+        first = items[0]
+        yr = first.get("year") or ""
+        mo = f"{int(first['month']):02d}" if first.get("month") else ""
+        das = first.get("dasarian") or ""
+        md = str(first.get("mode") or "ANALISIS").upper()
+        zip_name = f"BATCH_PETA_DASARIAN_{md}_{yr}{mo}_D{das}_{fmt_tag}.zip"
+    elif uniq_fams == {"BULANAN"}:
+        first = items[0]
+        yr = first.get("year") or ""
+        mo = f"{int(first['month']):02d}" if first.get("month") else ""
+        md = str(first.get("mode") or "ANALISIS").upper()
+        zip_name = f"BATCH_PETA_BULANAN_{md}_{yr}{mo}_{fmt_tag}.zip"
+    else:
+        zip_name = f"BATCH_PETA_GIS_KEPRI_{len(items)}ITEM_{fmt_tag}.zip"
+
+    meta = {
+        "batch_items": len(items),
+        "format": fmt,
+        "files_count": len(members),
+        "members": members,
+    }
+    return zbuf.getvalue(), "application/zip", zip_name, meta

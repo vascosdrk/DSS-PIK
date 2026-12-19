@@ -159,6 +159,14 @@ export const API_ENDPOINTS = {
     const qs = q.toString();
     return `${API_BASE_URL}/api/v1/spi/data${qs ? `?${qs}` : ''}`;
   },
+  SPI_FORECAST: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, v);
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/spi/forecast${qs ? `?${qs}` : ''}`;
+  },
   SPI_DOWNLOAD: (params = {}) => {
     const q = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
@@ -493,5 +501,6 @@ export const API_ENDPOINTS = {
     });
     return `${API_BASE_URL}/api/v1/gis-maps/generate?${q.toString()}`;
   },
+  GIS_MAPS_BATCH_DOWNLOAD: `${API_BASE_URL}/api/gis/batch-download`,
 };
 

@@ -46,6 +46,7 @@ export default function DataCenter({
   const [showGeneratorModal, setShowGeneratorModal] = useState(false);
   const [generatorContext, setGeneratorContext] = useState({ resolution: 'DASARIAN', timescale: 30 });
   const [spiRefreshTrigger, setSpiRefreshTrigger] = useState(0);
+  const [spiPreferredView, setSpiPreferredView] = useState(null);
   const [ingestionCategory, setIngestionCategory] = useState('AUTO_DETECT');
   const [managementInitialTab, setManagementInitialTab] = useState('STORAGE');
   const [managementCorrectionFilter, setManagementCorrectionFilter] = useState('ALL');
@@ -106,7 +107,7 @@ export default function DataCenter({
             <span className="badge-dataset-count">57 Stasiun Master Kepri</span>
           </div>
           <p className="data-center-subheading">
-            Observasi curah hujan (MariaDB), indeks SPI (Parquet), dan prakiraan ECMWF multi-vintage.
+            Observasi curah hujan, indeks kekeringan SPI, dan prakiraan ECMWF.
           </p>
         </div>
 
@@ -208,6 +209,7 @@ export default function DataCenter({
           <div className="data-panel-fade-in">
             <SpiDataTable
               refreshTrigger={spiRefreshTrigger}
+              preferredView={spiPreferredView}
               onOpenDownload={handleOpenDownload}
               onOpenManagement={handleOpenManagement}
               onOpenGenerator={handleOpenGenerator}
@@ -460,6 +462,29 @@ export default function DataCenter({
           initialTimescale={generatorContext.timescale}
           onGenerationSuccess={(data) => {
             setSpiRefreshTrigger((prev) => prev + 1);
+            if (data) {
+              const rawRes = String(data.resolution || '').toUpperCase();
+              const nextPeriod =
+                rawRes.includes('BULAN')
+                  ? 'BULANAN'
+                  : rawRes.includes('HARIAN') || rawRes.includes('DAILY')
+                  ? 'DAILY'
+                  : 'DASARIAN';
+              const rawTs = Number(data.timescale || 30);
+              const nextScale =
+                nextPeriod === 'BULANAN'
+                  ? (rawTs >= 90 ? '3M' : '1M')
+                  : (rawTs >= 90 ? '90D' : '30D');
+              const nextSource =
+                data.include_forecast && nextPeriod !== 'DAILY' ? 'FORECAST' : 'OBS';
+              setSpiPreferredView({
+                source: nextSource,
+                periodType: nextPeriod,
+                timescale: nextScale,
+                vintage: data.forecast_vintage_date || '',
+                nonce: Date.now(),
+              });
+            }
             if (onDataIngestionCommitted) {
               onDataIngestionCommitted({ data_type: 'SPI_GENERATOR', data });
             }

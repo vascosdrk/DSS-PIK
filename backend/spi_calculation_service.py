@@ -742,6 +742,24 @@ def _commit_spi_generation_session_impl(session_token: str, operator_notes: Opti
         }
         write_spi_provenance(target_path, prov_payload, committed_dates=committed_date_strs)
 
+        # Also persist dedicated Prediksi SPI forecast snapshot per ECMWF vintage (survives reloads & OBS re-commits)
+        fc_dates_list = [str(d)[:10] for d in (prov_payload.get("forecast_dates") or [])]
+        if prov_payload.get("include_forecast") and fc_dates_list:
+            fc_idx_mask = df_merged.index.strftime("%Y-%m-%d").isin(set(fc_dates_list))
+            df_fc_only = df_merged[fc_idx_mask].copy()
+            if not df_fc_only.empty:
+                res_tag = str(session["resolution"]).upper().strip()
+                ts_tag = f"{int(session['timescale'])}D"
+                v_raw = str(prov_payload.get("forecast_vintage_date") or datetime.now().strftime("%Y-%m-%d")).strip()
+                v_clean = "".join(ch for ch in v_raw if ch.isalnum() or ch in ("-", "_")) or "latest"
+                fc_dir = Path(SPI_RAW_DIR) / "forecast"
+                fc_dir.mkdir(parents=True, exist_ok=True)
+                fc_target = fc_dir / f"SPI_forecast_{res_tag}_{ts_tag}_{v_clean}.parquet"
+                fc_tmp = fc_target.with_suffix(".parquet.tmp")
+                df_fc_only.to_parquet(fc_tmp)
+                os.replace(fc_tmp, fc_target)
+                write_spi_provenance(fc_target, prov_payload, committed_dates=fc_dates_list)
+
     except Exception as e:
         if backup_path and backup_path.exists():
             shutil.copy2(backup_path, target_path)
@@ -790,6 +808,12 @@ def _commit_spi_generation_session_impl(session_token: str, operator_notes: Opti
         "scale_code": scale_label,
         "target_parquet": str(target_path.name),
         "backup_created": str(backup_path.name) if backup_path else None,
-        "committed_records": len(df_new)
+        "committed_records": len(df_new),
+        "resolution": str(session["resolution"]).upper(),
+        "timescale": int(session["timescale"]),
+        "include_forecast": bool(prov_payload.get("include_forecast")),
+        "mode": prov_payload.get("mode", "OBS_ONLY"),
+        "forecast_vintage_date": prov_payload.get("forecast_vintage_date"),
+        "forecast_dates_count": len(prov_payload.get("forecast_dates") or []),
     }
 
