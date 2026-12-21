@@ -26,6 +26,9 @@ import {
   FileText,
   Clock,
   ArrowRight,
+  Archive,
+  Download,
+  HardDrive,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 import CanonicalStorageStatusCard from './CanonicalStorageStatusCard';
@@ -146,6 +149,13 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
   // 9. Correction & Void Audit Logs State
   const [correctionLogs, setCorrectionLogs] = useState([]);
   const [loadingCorrectionLogs, setLoadingCorrectionLogs] = useState(false);
+
+  // 10. System Backup Archives State (Sprint 2.13)
+  const [backupsList, setBackupsList] = useState([]);
+  const [backupScheduler, setBackupScheduler] = useState(null);
+  const [loadingBackups, setLoadingBackups] = useState(false);
+  const [creatingBackup, setCreatingBackup] = useState(false);
+  const [downloadingBackupName, setDownloadingBackupName] = useState('');
 
   // =========================================================================
   // DATA FETCHING
@@ -282,6 +292,79 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
     }
   }, []);
 
+  // Fetch System Backups List & Scheduler Status
+  const fetchBackups = useCallback(async () => {
+    setLoadingBackups(true);
+    try {
+      const res = await authFetch(API_ENDPOINTS.SYSTEM_BACKUPS);
+      if (res.ok) {
+        const data = await res.json();
+        setBackupsList(data.backups || []);
+        setBackupScheduler(data.scheduler || null);
+      }
+    } catch (e) {
+      console.error('Failed to fetch system backups:', e);
+    } finally {
+      setLoadingBackups(false);
+    }
+  }, []);
+
+  // Trigger Immediate On-Demand Backup
+  const handleCreateBackupNow = async () => {
+    setCreatingBackup(true);
+    setActionAlert(null);
+    try {
+      const res = await authFetch(API_ENDPOINTS.SYSTEM_BACKUPS_CREATE, {
+        method: 'POST',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `HTTP ${res.status}: Gagal membuat cadangan data`);
+      }
+      setActionAlert({
+        type: 'success',
+        message: data.message || 'Cadangan data berhasil dibuat dan siap diunduh.',
+      });
+      await fetchBackups();
+    } catch (err) {
+      setActionAlert({
+        type: 'error',
+        message: err.message || 'Gagal membuat cadangan data.',
+      });
+    } finally {
+      setCreatingBackup(false);
+    }
+  };
+
+  // Authenticated Download of Backup ZIP Archive
+  const handleDownloadBackupZip = async (filename) => {
+    if (!filename) return;
+    setDownloadingBackupName(filename);
+    try {
+      const res = await authFetch(API_ENDPOINTS.SYSTEM_BACKUP_DOWNLOAD(filename));
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `HTTP ${res.status}: Gagal mengunduh arsip cadangan`);
+      }
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(objUrl);
+    } catch (err) {
+      setActionAlert({
+        type: 'error',
+        message: err.message || 'Gagal mengunduh berkas cadangan.',
+      });
+    } finally {
+      setDownloadingBackupName('');
+    }
+  };
+
   // Initial & Refresh Load
   const refreshAll = useCallback(() => {
     fetchSummary();
@@ -292,6 +375,7 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
     fetchCorrectionLogs();
     fetchDeterministicVintages();
     fetchDeterministicHistory();
+    fetchBackups();
   }, [
     fetchSummary,
     fetchStatus,
@@ -301,6 +385,7 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
     fetchCorrectionLogs,
     fetchDeterministicVintages,
     fetchDeterministicHistory,
+    fetchBackups,
   ]);
 
   useEffect(() => {
@@ -778,6 +863,19 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
           >
             <TrendingUp size={15} className={managerTab === 'VINTAGES' ? 'text-emerald-700' : 'text-slate-400'} />
             <span>4. Kelola Vintage ECMWF ({vintages.length})</span>
+          </button>
+
+          <button
+            type="button"
+            className={`px-4 py-3 text-xs font-bold border-b-2 transition flex items-center space-x-2 whitespace-nowrap ${
+              managerTab === 'BACKUPS'
+                ? 'border-emerald-600 text-emerald-900 bg-white'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+            onClick={() => setManagerTab('BACKUPS')}
+          >
+            <Archive size={15} className={managerTab === 'BACKUPS' ? 'text-emerald-700' : 'text-slate-400'} />
+            <span>5. Cadangan Data (Backup) ({backupsList.length})</span>
           </button>
         </div>
 
@@ -1675,6 +1773,149 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                   </tbody>
                 </table>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: CADANGAN DATA (BACKUP) */}
+        {managerTab === 'BACKUPS' && (
+          <div className="p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
+              <div className="flex items-start space-x-3">
+                <div className="w-10 h-10 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 flex items-center justify-center shrink-0">
+                  <HardDrive size={20} />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center flex-wrap gap-2">
+                    <h4 className="text-sm font-bold text-slate-800">
+                      Cadangan Data (Backup)
+                    </h4>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                        backupScheduler?.enabled !== false
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-slate-100 text-slate-600 border-slate-300'
+                      }`}
+                    >
+                      {backupScheduler?.enabled !== false
+                        ? `Aktif · ${backupScheduler?.schedule_label || 'Setiap pukul 02.00 WIB'} · Retensi ${backupScheduler?.retention_days ?? 14} hari`
+                        : 'Jadwal Otomatis Nonaktif'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    Arsip cadangan harian otomatis seluruh catatan observasi, prakiraan, dan referensi pos dalam berkas terkompresi siap unduh untuk pengarsipan luar kantor.
+                  </p>
+                  <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500 pt-0.5">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock size={12} />
+                      <span>
+                        Cadangan terakhir:{' '}
+                        <strong className="text-slate-700">
+                          {backupScheduler?.last_backup_wib || 'Belum ada arsip'}
+                        </strong>
+                      </span>
+                    </span>
+                    {backupScheduler?.enabled !== false && backupScheduler?.next_scheduled_wib && (
+                      <span>
+                        Jadwal berikutnya:{' '}
+                        <strong className="text-slate-700">{backupScheduler.next_scheduled_wib}</strong>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={fetchBackups}
+                  disabled={loadingBackups}
+                  className="inline-flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-slate-700 text-xs font-semibold transition"
+                >
+                  <RefreshCw size={13} className={loadingBackups ? 'animate-spin' : ''} />
+                  <span>Segarkan</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateBackupNow}
+                  disabled={creatingBackup}
+                  className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-[#1e3a5f] hover:bg-[#162d4a] text-white rounded-lg text-xs font-semibold transition disabled:opacity-60"
+                >
+                  <Archive size={14} className={creatingBackup ? 'animate-pulse' : ''} />
+                  <span>{creatingBackup ? 'Membuat Cadangan...' : 'Buat Cadangan Sekarang'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border border-slate-200 rounded-lg">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
+                  <tr>
+                    <th className="py-2.5 px-3">Tanggal / Waktu (WIB)</th>
+                    <th className="py-2.5 px-3">Nama Arsip</th>
+                    <th className="py-2.5 px-3 text-center">Jenis</th>
+                    <th className="py-2.5 px-3 text-right">Ukuran</th>
+                    <th className="py-2.5 px-3">Ringkasan Isi</th>
+                    <th className="py-2.5 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {loadingBackups ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-slate-400">
+                        Memuat daftar arsip cadangan...
+                      </td>
+                    </tr>
+                  ) : backupsList.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-slate-500">
+                        Belum ada arsip cadangan tersimpan. Klik <strong>Buat Cadangan Sekarang</strong> untuk membuat salinan arsip pertama.
+                      </td>
+                    </tr>
+                  ) : (
+                    backupsList.map((bk) => (
+                      <tr key={bk.filename} className="hover:bg-slate-50 transition">
+                        <td className="py-2.5 px-3 font-medium text-slate-800 whitespace-nowrap">
+                          {bk.created_at_wib_display || bk.created_at_wib}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">
+                          {bk.filename}
+                        </td>
+                        <td className="py-2.5 px-3 text-center">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              bk.backup_type === 'OTOMATIS'
+                                ? 'bg-sky-50 text-sky-800 border-sky-200'
+                                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            }`}
+                          >
+                            {bk.backup_type === 'OTOMATIS' ? 'Otomatis' : 'Manual'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono font-semibold text-slate-700 whitespace-nowrap">
+                          {Number(bk.size_mb ?? 0).toFixed(2)} MB
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-600">
+                          {bk.summary || 'Arsip cadangan sistem'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            disabled={downloadingBackupName === bk.filename}
+                            onClick={() => handleDownloadBackupZip(bk.filename)}
+                            className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-md text-slate-800 text-xs font-semibold transition disabled:opacity-50"
+                          >
+                            <Download size={13} />
+                            <span>
+                              {downloadingBackupName === bk.filename ? 'Mengunduh...' : 'Unduh (.ZIP)'}
+                            </span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         )}

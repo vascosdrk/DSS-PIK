@@ -274,7 +274,7 @@ export default function SpiDataTable({
           </p>
         </div>
 
-        <div className="flex items-center flex-wrap gap-2 mt-2 sm:mt-0 shrink-0">
+        <div className="spi-header-actions flex items-center flex-wrap gap-2 mt-2 sm:mt-0">
           {onOpenGenerator && (
             <button
               type="button"
@@ -503,7 +503,12 @@ export default function SpiDataTable({
       </div>
 
       {/* 4. Main Spreadsheet Table */}
-      <div className="spi-table-wrapper">
+      <div
+        className="spi-table-wrapper table-scroll-container"
+        tabIndex={0}
+        role="region"
+        aria-label="Tabel Data Indeks Kekeringan SPI"
+      >
         {loading && (
           <div className="table-loading-overlay">
             <div className="spin spinner-lg"></div>

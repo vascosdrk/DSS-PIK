@@ -30,6 +30,31 @@ function formatLocalIsoDate(offsetDays = 0) {
   return `${y}-${m}-${d}`;
 }
 
+const SHORT_MONTHS_ID = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+];
+
+function formatShortDateIndo(isoDate) {
+  if (!isoDate || typeof isoDate !== 'string') return isoDate || '';
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  const dayNum = parseInt(parts[2], 10);
+  const monthIdx = parseInt(parts[1], 10) - 1;
+  if (Number.isNaN(dayNum) || monthIdx < 0 || monthIdx > 11) return isoDate;
+  return `${dayNum} ${SHORT_MONTHS_ID[monthIdx]}`;
+}
+
+function parseNumericMm(raw) {
+  const txt = String(raw ?? '').trim().replace(',', '.');
+  if (!txt || txt === '-' || txt.toUpperCase() === 'TTU') return null;
+  const num = Number(txt);
+  return Number.isFinite(num) ? num : null;
+}
+
+const EXTREME_TYPO_THRESHOLD_MM = 150;
+const EXTREME_TOOLTIP_TEXT = 'Nilai > 150 mm — pastikan bukan salah tanda desimal';
+
 export default function KartuHujanForm({
   isModal = false,
   selectedDate,
@@ -43,6 +68,8 @@ export default function KartuHujanForm({
   const [formTitle, setFormTitle] = useState('KARTU HUJAN PULAU BINTAN');
   const [stations, setStations] = useState([]);
   const [valuesBySid, setValuesBySid] = useState({});
+  const [initialValuesBySid, setInitialValuesBySid] = useState({});
+  const [pendingExtremeItems, setPendingExtremeItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -50,6 +77,7 @@ export default function KartuHujanForm({
   const [saveResult, setSaveResult] = useState(null);
 
   const inputRefs = useRef([]);
+  const confirmDialogRef = useRef(null);
 
   useEffect(() => {
     if (selectedDate && selectedDate !== localDate) {
@@ -90,6 +118,7 @@ export default function KartuHujanForm({
         nextVals[st.station_id] = st.raw_value ?? '';
       });
       setValuesBySid(nextVals);
+      setInitialValuesBySid(nextVals);
     } catch (err) {
       setLoadError(err.message || 'Gagal memuat form Kartu Hujan');
     } finally {
@@ -117,8 +146,7 @@ export default function KartuHujanForm({
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const executeSave = useCallback(async () => {
     setSaving(true);
     setSaveError('');
     setSaveResult(null);
@@ -153,6 +181,67 @@ export default function KartuHujanForm({
     } finally {
       setSaving(false);
     }
+  }, [stations, valuesBySid, localDate, region, fetchFormData, onSaved]);
+
+  const closeExtremeConfirmDialog = useCallback((focusFirstFlagged = false) => {
+    const firstFlaggedIdx =
+      focusFirstFlagged && pendingExtremeItems.length > 0 ? pendingExtremeItems[0].rowIndex : -1;
+    const dlg = confirmDialogRef.current;
+    if (dlg && dlg.open) {
+      dlg.close();
+    }
+    setPendingExtremeItems([]);
+    if (firstFlaggedIdx >= 0) {
+      window.setTimeout(() => {
+        const el = inputRefs.current[firstFlaggedIdx];
+        if (el) {
+          el.focus();
+          el.select?.();
+        }
+      }, 30);
+    }
+  }, [pendingExtremeItems]);
+
+  const handleConfirmExtremeSave = useCallback(async () => {
+    const dlg = confirmDialogRef.current;
+    if (dlg && dlg.open) {
+      dlg.close();
+    }
+    setPendingExtremeItems([]);
+    await executeSave();
+  }, [executeSave]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const flagged = [];
+    stations.forEach((st, idx) => {
+      const curRaw = String(valuesBySid[st.station_id] ?? '').trim();
+      const prevRaw = String(initialValuesBySid[st.station_id] ?? '').trim();
+      if (curRaw === prevRaw) return;
+      const numVal = parseNumericMm(curRaw);
+      if (numVal !== null && numVal > EXTREME_TYPO_THRESHOLD_MM) {
+        flagged.push({
+          station_id: st.station_id,
+          station_name: st.station_name,
+          date: localDate,
+          date_short: formatShortDateIndo(localDate),
+          value_mm: numVal,
+          raw_value: curRaw,
+          rowIndex: idx,
+        });
+      }
+    });
+
+    if (flagged.length > 0) {
+      setPendingExtremeItems(flagged);
+      const dlg = confirmDialogRef.current;
+      if (dlg && !dlg.open && typeof dlg.showModal === 'function') {
+        dlg.showModal();
+      }
+      return;
+    }
+
+    await executeSave();
   };
 
   const filledCount = stations.reduce(
@@ -301,8 +390,8 @@ export default function KartuHujanForm({
             <div className="kh-grid-body">
               {stations.map((st, idx) => {
                 const curVal = valuesBySid[st.station_id] ?? '';
-                const parsedNum = Number(String(curVal).replace(',', '.'));
-                const isExtremeInput = !Number.isNaN(parsedNum) && parsedNum > 150;
+                const parsedNum = parseNumericMm(curVal);
+                const isExtremeInput = parsedNum !== null && parsedNum > EXTREME_TYPO_THRESHOLD_MM;
                 return (
                   <div
                     key={st.station_id}
@@ -332,6 +421,7 @@ export default function KartuHujanForm({
                         inputMode="decimal"
                         autoComplete="off"
                         className={`kh-input font-mono ${isExtremeInput ? 'kh-input-extreme' : ''}`}
+                        title={isExtremeInput ? EXTREME_TOOLTIP_TEXT : undefined}
                         placeholder="—"
                         value={curVal}
                         onChange={(e) => handleInputChange(st.station_id, e.target.value)}
@@ -359,6 +449,66 @@ export default function KartuHujanForm({
           </button>
         </div>
       </form>
+
+      {/* Soft-Warning Confirmation Modal for Extreme Rainfall (> 150 mm) */}
+      <dialog
+        ref={confirmDialogRef}
+        className="kh-confirm-dialog"
+        aria-labelledby="kh-extreme-confirm-title"
+        onCancel={() => setPendingExtremeItems([])}
+      >
+        <div className="kh-confirm-card">
+          <div className="kh-confirm-head">
+            <div className="kh-confirm-icon" aria-hidden="true">
+              <AlertTriangle size={20} />
+            </div>
+            <h1 id="kh-extreme-confirm-title" className="kh-confirm-title">
+              Konfirmasi Nilai Curah Hujan Ekstrem (&gt; 150 mm)
+            </h1>
+          </div>
+
+          <p className="kh-confirm-desc">
+            Terdapat <strong>{pendingExtremeItems.length}</strong> nilai hujan harian melebihi 150 mm (
+            {pendingExtremeItems
+              .slice(0, 3)
+              .map((it) => `${it.station_name}, ${it.date_short}: ${it.value_mm} mm`)
+              .join('; ')}
+            {pendingExtremeItems.length > 3 ? `, +${pendingExtremeItems.length - 3} pos lainnya` : ''}
+            ). Pastikan bukan kesalahan tanda desimal sebelum menyimpan.
+          </p>
+
+          {pendingExtremeItems.length > 0 && (
+            <ul className="kh-confirm-list">
+              {pendingExtremeItems.map((it) => (
+                <li key={`${it.station_id}-${it.date}`} className="kh-confirm-item">
+                  <span className="kh-confirm-stn">{it.station_name}</span>
+                  <span className="kh-confirm-date font-mono">{it.date_short}</span>
+                  <span className="kh-confirm-val font-mono">{it.value_mm} mm</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="kh-confirm-actions">
+            <button
+              type="button"
+              autoFocus
+              className="sop-btn-secondary"
+              onClick={() => closeExtremeConfirmDialog(true)}
+            >
+              Periksa Ulang
+            </button>
+            <button
+              type="button"
+              className="sop-btn-danger"
+              disabled={saving}
+              onClick={handleConfirmExtremeSave}
+            >
+              Ya, Nilai Sudah Benar — Simpan
+            </button>
+          </div>
+        </div>
+      </dialog>
     </section>
   );
 }

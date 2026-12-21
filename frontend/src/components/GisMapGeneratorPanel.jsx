@@ -125,6 +125,7 @@ export default function GisMapGeneratorPanel({
   // Preview state supports 1 or N rendered maps cleanly
   const [previewItems, setPreviewItems] = useState([]);
   const [activePreviewIdx, setActivePreviewIdx] = useState(0);
+  const [renderedSignature, setRenderedSignature] = useState('');
   const [previewProgress, setPreviewProgress] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
   const [downloadingFmt, setDownloadingFmt] = useState('');
@@ -157,18 +158,27 @@ export default function GisMapGeneratorPanel({
     [mapFamily]
   );
 
-  // Keep layout & mode valid when switching product family
-  const selectProductFamily = useCallback((nextFamily) => {
-    setMapFamily(nextFamily);
-    setErrorMsg('');
-    setPartialWarn('');
-    if (nextFamily === 'HARIAN_BINTAN' || nextFamily === 'KUMULATIF_BINTAN') {
-      setLayout('BINTAN');
-      setMode('ANALISIS');
-    } else if (nextFamily === 'HTH_DASARIAN') {
-      setMode('ANALISIS');
-    }
-  }, []);
+  // Keep layout & mode valid when switching product family, and clear stale preview immediately
+  const selectProductFamily = useCallback(
+    (nextFamily) => {
+      if (nextFamily !== mapFamily) {
+        revokePreviewUrls();
+        setPreviewItems([]);
+        setActivePreviewIdx(0);
+        setRenderedSignature('');
+      }
+      setMapFamily(nextFamily);
+      setErrorMsg('');
+      setPartialWarn('');
+      if (nextFamily === 'HARIAN_BINTAN' || nextFamily === 'KUMULATIF_BINTAN') {
+        setLayout('BINTAN');
+        setMode('ANALISIS');
+      } else if (nextFamily === 'HTH_DASARIAN') {
+        setMode('ANALISIS');
+      }
+    },
+    [mapFamily, revokePreviewUrls]
+  );
 
   const toggleDasarianParam = useCallback((paramId) => {
     setSelectedDasarianParams((prev) => {
@@ -359,8 +369,16 @@ export default function GisMapGeneratorPanel({
   );
 
   const activeMapItems = useMemo(() => buildActiveMapItems(), [buildActiveMapItems]);
+  const activeParamsSignature = useMemo(
+    () => JSON.stringify(activeMapItems.map((it) => it.payload)),
+    [activeMapItems]
+  );
   const batchCount = activeMapItems.length;
   const isBatchMode = batchCount > 1;
+  const isPreviewStale =
+    previewItems.length > 0 &&
+    Boolean(renderedSignature) &&
+    renderedSignature !== activeParamsSignature;
 
   const toQueryParams = (payload, outputFormat) => {
     const q = { ...payload, output_format: outputFormat };
@@ -435,6 +453,7 @@ export default function GisMapGeneratorPanel({
         previewUrlsRef.current = newUrls;
         setPreviewItems(rendered);
         setActivePreviewIdx(0);
+        setRenderedSignature(JSON.stringify(items.map((it) => it.payload)));
 
         if (failedLabels.length > 0) {
           setPartialWarn(
@@ -602,7 +621,7 @@ export default function GisMapGeneratorPanel({
                   checked={forceExtreme}
                   onChange={(e) => setForceExtreme(e.target.checked)}
                 />
-                <span>Mode Ekstrem (Suffix _EKSTREM)</span>
+                <span>Mode Hujan Ekstrem</span>
               </label>
             </>
           )}
@@ -633,7 +652,7 @@ export default function GisMapGeneratorPanel({
                   checked={forceExtreme}
                   onChange={(e) => setForceExtreme(e.target.checked)}
                 />
-                <span>Mode Ekstrem (_EKSTREM)</span>
+                <span>Mode Hujan Ekstrem</span>
               </label>
             </>
           )}
@@ -887,11 +906,14 @@ export default function GisMapGeneratorPanel({
               Pratinjau Peta
               {previewItems.length > 1 ? ` (${activePreviewIdx + 1} / ${previewItems.length})` : ''}
             </span>
-            {activePreview?.filename && (
+            {activePreview?.filename && !isPreviewStale && (
               <span className="gis-preview-fname font-mono">{activePreview.filename}</span>
             )}
+            {isPreviewStale && (
+              <span className="gis-preview-stale-badge">Parameter berubah</span>
+            )}
           </div>
-          {activePreview && (
+          {activePreview && !isPreviewStale && (
             <div className="gis-preview-meta font-mono">
               <span>Layout: {activePreview.layout}</span>
               {activePreview.stationsUsed && <span>• {activePreview.stationsUsed} Pos</span>}
@@ -971,11 +993,23 @@ export default function GisMapGeneratorPanel({
           )}
 
           {!previewLoading && activePreview && (
-            <img
-              src={activePreview.url}
-              alt={activePreview.filename || 'Pratinjau Peta GIS BMKG Kepri'}
-              className="gis-preview-img"
-            />
+            <div className="gis-preview-stage">
+              <img
+                src={activePreview.url}
+                alt={activePreview.filename || 'Pratinjau Peta GIS BMKG Kepri'}
+                className={`gis-preview-img ${isPreviewStale ? 'gis-preview-img-stale' : ''}`}
+              />
+              {isPreviewStale && (
+                <div className="gis-stale-overlay" role="status" aria-live="polite">
+                  <div className="gis-stale-banner">
+                    <AlertTriangle size={18} className="gis-stale-icon" />
+                    <span>
+                      Parameter telah berubah — klik &ldquo;Pratinjau Peta&rdquo; untuk memperbarui pratinjau.
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>

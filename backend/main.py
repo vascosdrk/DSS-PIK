@@ -8,7 +8,9 @@ import os
 import sys
 import copy
 import json
+import asyncio
 import threading
+from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta, timezone
 from typing import Optional, List, Dict, Any
 from pathlib import Path
@@ -463,6 +465,32 @@ COOKIE_SECURE = os.environ.get("CEWS_COOKIE_SECURE", "true" if IS_PRODUCTION els
 SERVE_FRONTEND = os.environ.get("CEWS_SERVE_FRONTEND", "true" if IS_PRODUCTION else "false").strip().lower() == "true"
 
 from backend.config import INSTITUTION_NAME
+from backend.backup_service import (
+    create_backup as create_system_backup,
+    is_auto_backup_enabled,
+    list_backups as list_system_backups,
+    resolve_backup_download_path,
+    run_daily_backup_scheduler,
+)
+
+
+@asynccontextmanager
+async def app_lifespan(_app: FastAPI):
+    stop_event = asyncio.Event()
+    scheduler_task = None
+    if is_auto_backup_enabled():
+        scheduler_task = asyncio.create_task(run_daily_backup_scheduler(stop_event))
+    try:
+        yield
+    finally:
+        stop_event.set()
+        if scheduler_task is not None:
+            scheduler_task.cancel()
+            try:
+                await scheduler_task
+            except asyncio.CancelledError:
+                pass
+
 
 app = FastAPI(
     title="Climate Early Warning System (CEWS) API",
@@ -471,6 +499,7 @@ app = FastAPI(
     docs_url="/docs" if ENABLE_DOCS else None,
     redoc_url="/redoc" if ENABLE_DOCS else None,
     openapi_url="/openapi.json" if ENABLE_DOCS else None,
+    lifespan=app_lifespan,
 )
 
 # ==============================================================================
@@ -5651,6 +5680,66 @@ def gis_batch_download_endpoint(req: GisBatchDownloadRequest):
 )
 def gis_maps_batch_download_v1_endpoint(req: GisBatchDownloadRequest):
     return _execute_gis_batch_download(req)
+
+
+# ==============================================================================
+# AUTOMATED SCHEDULED & ON-DEMAND SYSTEM BACKUPS (SPRINT 2.13)
+# ==============================================================================
+@app.get(
+    "/api/system/backups",
+    tags=["System Backup"],
+    summary="List available compressed backup archives and daily scheduler status",
+)
+def get_system_backups_endpoint(current_user: dict = Depends(get_current_user)):
+    try:
+        return list_system_backups()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal membaca daftar cadangan data: {e}")
+
+
+@app.post(
+    "/api/system/backups/create",
+    tags=["System Backup"],
+    summary="Create an immediate on-demand compressed backup archive",
+)
+def create_system_backup_endpoint(current_user: dict = Depends(get_current_user)):
+    operator = str((current_user or {}).get("username") or (current_user or {}).get("sub") or "OPERATOR_BMKG")
+    try:
+        result = create_system_backup(backup_type="MANUAL", created_by=operator)
+        return {
+            "status": "OK",
+            "message": f"Cadangan data berhasil dibuat ({result['filename']}).",
+            "backup": result,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal membuat cadangan data: {e}")
+
+
+@app.get(
+    "/api/system/backups/{filename}/download",
+    tags=["System Backup"],
+    summary="Download a verified compressed backup archive (.zip)",
+)
+def download_system_backup_endpoint(
+    filename: str,
+    current_user: dict = Depends(get_current_user),
+):
+    try:
+        target_path = resolve_backup_download_path(filename)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+
+    return FileResponse(
+        path=str(target_path),
+        media_type="application/zip",
+        filename=target_path.name,
+        headers={
+            "Content-Disposition": f'attachment; filename="{target_path.name}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
 
 
 # ==============================================================================

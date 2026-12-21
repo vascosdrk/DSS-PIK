@@ -502,5 +502,11 @@ export const API_ENDPOINTS = {
     return `${API_BASE_URL}/api/v1/gis-maps/generate?${q.toString()}`;
   },
   GIS_MAPS_BATCH_DOWNLOAD: `${API_BASE_URL}/api/gis/batch-download`,
+
+  // Sprint 2.13: Automated & On-Demand System Backups
+  SYSTEM_BACKUPS: `${API_BASE_URL}/api/system/backups`,
+  SYSTEM_BACKUPS_CREATE: `${API_BASE_URL}/api/system/backups/create`,
+  SYSTEM_BACKUP_DOWNLOAD: (filename) =>
+    `${API_BASE_URL}/api/system/backups/${encodeURIComponent(filename)}/download`,
 };
 

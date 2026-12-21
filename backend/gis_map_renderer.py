@@ -930,6 +930,25 @@ def render_layout_kepri_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
 # LAYOUT 2: PULAU / PER PULAU (PORTRAIT 7.24 x 10.23 in @ 150 DPI, WHITE BG 3x2)
 # ==============================================================================
 
+def _get_neighbor_context_geoms(
+    geoms: Sequence[Dict[str, Any]],
+    focal_kabs: Sequence[str],
+    xlim: Tuple[float, float],
+    ylim: Tuple[float, float],
+) -> List[Dict[str, Any]]:
+    """Return non-focal Kepri kecamatan polygons whose bounding box intersects the panel viewport."""
+    focal_set = {str(k).upper() for k in focal_kabs}
+    return [
+        g
+        for g in geoms
+        if str(g.get("kabkot") or "").upper() not in focal_set
+        and g["bounds"][2] >= xlim[0]
+        and g["bounds"][0] <= xlim[1]
+        and g["bounds"][3] >= ylim[0]
+        and g["bounds"][1] <= ylim[1]
+    ]
+
+
 def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
     fig = Figure(figsize=(7.24, 10.23), dpi=dpi, facecolor="#ffffff")
     geoms = _cached_kecamatan_geoms()
@@ -979,6 +998,17 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         # Render full raster within viewport + crisp solid-black 80-kecamatan boundaries (#000000)
         sub_geoms = [g for g in geoms if g["kabkot"] in kabs]
         if is_hth:
+            # Draw uncolored neighboring Kepri land polygons intersecting viewport as clean coastline context
+            neighbor_geoms = _get_neighbor_context_geoms(geoms, kabs, xlim, ylim)
+            if neighbor_geoms:
+                _draw_kecamatan_boundaries(
+                    ax,
+                    neighbor_geoms,
+                    facecolor="none",
+                    edgecolor="#94A3B8",
+                    linewidth=0.55,
+                    zorder=2,
+                )
             _draw_kecamatan_boundaries(ax, sub_geoms, facecolor="#EFECE4", edgecolor="#000000", linewidth=0.68, zorder=3)
             _plot_hth_station_markers(ax, product.station_points or [], xlim, ylim, marker_size=32)
         else:
@@ -1033,8 +1063,9 @@ def render_layout_pulau_jpg(product: RasterProduct, dpi: int = 150) -> bytes:
         if mini_inset is not None:
             in_lbl, ix, iy, iw_frac, ih_frac = mini_inset
             in_w, in_h = pw * iw_frac, ph * ih_frac
-            ax_in = fig.add_axes([left_xs[c_i] + pw - in_w, row_ys[r_i] + ph - in_h, in_w, in_h])
+            ax_in = fig.add_axes([left_xs[c_i] + pw - in_w, row_ys[r_i] + ph - in_h, in_w, in_h], zorder=12)
             ax_in.set_facecolor("#ffffff")
+            ax_in.patch.set_alpha(1.0)
             ax_in.set_xlim(ix)
             ax_in.set_ylim(iy)
             if is_hth:
