@@ -857,8 +857,17 @@ def get_probability_data(
                             "monthly_pa500": float(r["monthly_pa500"]) if r.get("monthly_pa500") is not None else None,
                         }
 
-    # 4. Canonical station master mapping (57 stations)
+    # 4. Canonical station master mapping (57 stations) + non-destructive forecaster adjustments
     from backend.ingestion_service import ARG_STATION_IDS
+    from backend.forecast_adjustment_service import get_adjustments_map
+
+    prob_adj_map = get_adjustments_map(
+        forecast_type="PROBABILITY",
+        resolution=resolution,
+        target_period=pid,
+        vintage=selected_issue,
+    )
+    adjusted_overrides_count = 0
 
     meta_df = get_station_metadata_df().copy()
     if "kabupaten" not in meta_df.columns and "regency" in meta_df.columns:
@@ -895,6 +904,58 @@ def get_probability_data(
             pm400 = p_dict.get("pa400", p_dict.get("monthly_pa400", p_dict.get("prob_month_above400")))
             pm500 = p_dict.get("pa500", p_dict.get("monthly_pa500", p_dict.get("prob_month_above500")))
 
+        prob_bn = p_dict.get("bn", p_dict.get("BN", p_dict.get("prob_bn")))
+        prob_n = p_dict.get("n", p_dict.get("N", p_dict.get("prob_n")))
+        prob_an = p_dict.get("an", p_dict.get("AN", p_dict.get("prob_an")))
+
+        raw_snapshot = {
+            "bn": prob_bn,
+            "n": prob_n,
+            "an": prob_an,
+            "pb20": pb20,
+            "pa150": pa150,
+            "pa200": pa200,
+            "pa300": pa300,
+            "pm300": pm300,
+            "pm400": pm400,
+            "pm500": pm500,
+        }
+        is_adjusted = False
+        adj_note = None
+        adj_by = None
+        adj_at = None
+
+        ov = prob_adj_map.get(sid)
+        if ov and ov.get("adjusted_payload"):
+            ap = ov["adjusted_payload"]
+            if ap.get("bn") is not None:
+                prob_bn = float(ap["bn"])
+            if ap.get("n") is not None:
+                prob_n = float(ap["n"])
+            if ap.get("an") is not None:
+                prob_an = float(ap["an"])
+            if resolution == "DASARIAN":
+                if ap.get("pb20") is not None:
+                    pb20 = float(ap["pb20"])
+                if ap.get("pa150") is not None:
+                    pa150 = float(ap["pa150"])
+                if ap.get("pa200") is not None:
+                    pa200 = float(ap["pa200"])
+                if ap.get("pa300") is not None:
+                    pa300 = float(ap["pa300"])
+            else:
+                if ap.get("pm300") is not None:
+                    pm300 = float(ap["pm300"])
+                if ap.get("pm400") is not None:
+                    pm400 = float(ap["pm400"])
+                if ap.get("pm500") is not None:
+                    pm500 = float(ap["pm500"])
+            is_adjusted = True
+            adj_note = ov.get("note")
+            adj_by = ov.get("updated_by")
+            adj_at = ov.get("updated_at")
+            adjusted_overrides_count += 1
+
         items.append({
             "period_id": pid,
             "station_id": sid,
@@ -911,6 +972,14 @@ def get_probability_data(
             "prob_month_above300": pm300,
             "prob_month_above400": pm400,
             "prob_month_above500": pm500,
+            "prob_bn": prob_bn,
+            "prob_n": prob_n,
+            "prob_an": prob_an,
+            "is_adjusted": is_adjusted,
+            "raw_value": raw_snapshot if is_adjusted else None,
+            "adjustment_note": adj_note,
+            "adjusted_by": adj_by,
+            "adjusted_at": adj_at,
             "source": "ECMWF Ensemble Probability",
         })
 
@@ -934,6 +1003,7 @@ def get_probability_data(
             "active_vintage_issue": selected_issue,
             "available_vintages": available_vintages,
             "available_stations_count": active_stations_with_data,
+            "adjusted_overrides_count": adjusted_overrides_count,
             "total_records": total_records,
             "page": page,
             "page_size": page_size,

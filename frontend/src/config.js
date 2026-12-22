@@ -508,5 +508,19 @@ export const API_ENDPOINTS = {
   SYSTEM_BACKUPS_CREATE: `${API_BASE_URL}/api/system/backups/create`,
   SYSTEM_BACKUP_DOWNLOAD: (filename) =>
     `${API_BASE_URL}/api/system/backups/${encodeURIComponent(filename)}/download`,
+
+  // Sprint 2.14: Inline Forecast Adjustments & Read-Only External API Key Management
+  FORECAST_ADJUST_DETERMINISTIC: `${API_BASE_URL}/api/forecasts/adjust/deterministic`,
+  FORECAST_ADJUST_PROBABILITY: `${API_BASE_URL}/api/forecasts/adjust/probability`,
+  FORECAST_ADJUST_RESET: (forecastType, params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null) q.append(k, v);
+    });
+    return `${API_BASE_URL}/api/forecasts/adjust/${encodeURIComponent(forecastType)}?${q.toString()}`;
+  },
+  SYSTEM_EXTERNAL_API_KEYS: `${API_BASE_URL}/api/system/external-api-keys`,
+  SYSTEM_EXTERNAL_API_KEY_REVOKE: (keyId) =>
+    `${API_BASE_URL}/api/system/external-api-keys/${encodeURIComponent(keyId)}`,
 };
 

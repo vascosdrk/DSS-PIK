@@ -728,6 +728,14 @@ class ProbabilityItem(BaseModel):
     prob_month_above300: Optional[float] = None
     prob_month_above400: Optional[float] = None
     prob_month_above500: Optional[float] = None
+    prob_bn: Optional[float] = None
+    prob_n: Optional[float] = None
+    prob_an: Optional[float] = None
+    is_adjusted: bool = False
+    raw_value: Optional[Dict[str, Any]] = None
+    adjustment_note: Optional[str] = None
+    adjusted_by: Optional[str] = None
+    adjusted_at: Optional[str] = None
     source: str = "ECMWF Ensemble Probability"
 
 
@@ -742,6 +750,7 @@ class ProbabilityTableMeta(BaseModel):
     active_vintage_issue: Optional[str] = None
     available_vintages: List[str] = Field(default_factory=list)
     available_stations_count: Optional[int] = None
+    adjusted_overrides_count: int = 0
 
 
 class ProbabilityTableResponse(BaseModel):

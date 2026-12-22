@@ -1,23 +1,33 @@
 """
 backend/backup_service.py
-Automated Scheduled & On-Demand Backup Service for DSS-PIK BMKG Kepulauan Riau.
+Automated Dasarian Scheduled & On-Demand Backup Service for DSS-PIK BMKG Kepulauan Riau.
 
 Creates self-contained compressed `.zip` archives (`dss_pik_backup_YYYYMMDD_HHMMSS.zip`) containing:
 1. Complete pure-Python logical snapshot (DDL + JSON table dumps) of all MariaDB operational tables
    (zero dependency on external `mysqldump` binaries; works identically on Windows & Linux/Docker).
 2. Canonical reference & SPI archives (`station_metadata.parquet`, `climate_normals_kepri.json`,
    canonical SPI Parquet + sidecar provenance files, and forecast snapshot files when present).
-3. `backup_manifest.json` recording WIB/UTC timestamps, DB row counts per table, included file list,
-   and SHA-256 checksums.
+3. Fresh operational outputs under `operational_outputs/` (strictly excluding rendered map files
+   `.jpg`/`.jpeg`/`.png`/`.tif`/`.tiff`):
+   - `operational_outputs/excel_pos_hujan_bintan/`
+   - `operational_outputs/excel_hth_pusat/`
+   - `operational_outputs/sifat_hujan/`
+   - `operational_outputs/verifikasi/`
+   - `operational_outputs/peringatan_dini/`
+4. `backup_manifest.json` recording WIB/UTC timestamps, DB row counts per table, included file list,
+   operational output categories, and SHA-256 checksums.
 
-Also manages retention pruning (`CEWS_BACKUP_RETENTION_DAYS`, default 14) and a lightweight
-daily background scheduler (default 02:00 WIB) safely disabled during pytest runs.
+Automated schedule: strictly days 2, 12, and 22 of each month at 02:00 WIB (configurable via
+`CEWS_BACKUP_DAYS`, default `"2,12,22"`).
+Retention: count-based via `CEWS_BACKUP_RETENTION_COUNT` (default `36` automated archives = 1 year);
+manual backups (`MANUAL`) are always preserved regardless of automated rotation.
 """
 
 from __future__ import annotations
 
 import asyncio
 import base64
+import calendar
 import datetime as dt
 import decimal
 import hashlib
@@ -27,7 +37,7 @@ import re
 import time
 import zipfile
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from backend.database import DB_NAME, get_db
 
@@ -35,9 +45,13 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 WIB_TZ = dt.timezone(dt.timedelta(hours=7))
 BACKUP_FILENAME_RE = re.compile(r"^dss_pik_backup_\d{8}_\d{6}\.zip$")
 
-DEFAULT_RETENTION_DAYS = 14
+DEFAULT_BACKUP_DAYS = (2, 12, 22)
+DEFAULT_RETENTION_COUNT = 36
 DEFAULT_SCHEDULE_HOUR_WIB = 2
 DEFAULT_SCHEDULE_MINUTE_WIB = 0
+
+# Strictly exclude rendered map artifacts from backup archives
+FORBIDDEN_MAP_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".tif", ".tiff"})
 
 
 def get_backup_dir(override_dir: Optional[Path] = None) -> Path:
@@ -50,14 +64,43 @@ def get_backup_dir(override_dir: Optional[Path] = None) -> Path:
     return p
 
 
-def get_retention_days(override: Optional[int] = None) -> int:
+def get_backup_days(override_days: Optional[Sequence[int]] = None) -> List[int]:
+    """Return sorted unique day-of-month schedule list (default [2, 12, 22])."""
+    if override_days is not None:
+        parsed = sorted({int(d) for d in override_days if 1 <= int(d) <= 31})
+        return parsed if parsed else list(DEFAULT_BACKUP_DAYS)
+
+    raw = os.environ.get("CEWS_BACKUP_DAYS", "2,12,22").strip()
+    days: set[int] = set()
+    for part in raw.split(","):
+        tok = part.strip()
+        if not tok:
+            continue
+        try:
+            d = int(tok)
+            if 1 <= d <= 31:
+                days.add(d)
+        except ValueError:
+            continue
+    return sorted(days) if days else list(DEFAULT_BACKUP_DAYS)
+
+
+def get_retention_count(override: Optional[int] = None) -> int:
+    """Return count-based retention limit for automated backups (default 36 = 12 months)."""
     if override is not None:
         return max(1, int(override))
-    raw = os.environ.get("CEWS_BACKUP_RETENTION_DAYS", str(DEFAULT_RETENTION_DAYS)).strip()
+    raw = os.environ.get("CEWS_BACKUP_RETENTION_COUNT", "").strip()
+    if not raw:
+        raw = os.environ.get("CEWS_BACKUP_RETENTION_DAYS", str(DEFAULT_RETENTION_COUNT)).strip()
     try:
         return max(1, int(raw))
     except ValueError:
-        return DEFAULT_RETENTION_DAYS
+        return DEFAULT_RETENTION_COUNT
+
+
+# Backward-compatible alias
+def get_retention_days(override: Optional[int] = None) -> int:
+    return get_retention_count(override=override)
 
 
 def is_auto_backup_enabled() -> bool:
@@ -76,6 +119,51 @@ def get_schedule_time_wib() -> Tuple[int, int]:
     except ValueError:
         pass
     return DEFAULT_SCHEDULE_HOUR_WIB, DEFAULT_SCHEDULE_MINUTE_WIB
+
+
+def compute_next_scheduled_run_wib(
+    now_wib: Optional[dt.datetime] = None,
+    backup_days: Optional[Sequence[int]] = None,
+    hour_wib: Optional[int] = None,
+    minute_wib: Optional[int] = None,
+) -> dt.datetime:
+    """
+    Compute the next scheduled automated backup datetime strictly on configured
+    days of month (default 2, 12, 22) at configured WIB hour/minute (default 02:00 WIB).
+    """
+    ref = now_wib.astimezone(WIB_TZ) if now_wib is not None else dt.datetime.now(WIB_TZ)
+    days = get_backup_days(backup_days)
+    def_h, def_m = get_schedule_time_wib()
+    h = def_h if hour_wib is None else int(hour_wib)
+    m = def_m if minute_wib is None else int(minute_wib)
+
+    year, month = ref.year, ref.month
+    for _ in range(14):  # Scan up to 14 months ahead
+        max_day = calendar.monthrange(year, month)[1]
+        for day in days:
+            if day > max_day:
+                continue
+            cand = dt.datetime(year, month, day, h, m, 0, 0, tzinfo=WIB_TZ)
+            if cand > ref:
+                return cand
+        month += 1
+        if month > 12:
+            month = 1
+            year += 1
+
+    # Fallback (should never be reached for valid day-of-month lists)
+    return ref + dt.timedelta(days=10)
+
+
+def format_backup_days_id(days: Sequence[int]) -> str:
+    clean = [str(int(d)) for d in days]
+    if not clean:
+        return "2, 12, dan 22"
+    if len(clean) == 1:
+        return clean[0]
+    if len(clean) == 2:
+        return f"{clean[0]} dan {clean[1]}"
+    return f"{', '.join(clean[:-1])}, dan {clean[-1]}"
 
 
 def _json_default(obj: Any) -> Any:
@@ -102,6 +190,31 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _assert_not_map_artifact(arcname: str) -> None:
+    ext = Path(arcname).suffix.lower()
+    if ext in FORBIDDEN_MAP_EXTENSIONS:
+        raise ValueError(f"Map artifact '{arcname}' is strictly excluded from backup archives.")
+
+
+def _write_zip_bytes(
+    zf: zipfile.ZipFile,
+    arcname: str,
+    raw_bytes: bytes,
+    category: str,
+    included: List[Dict[str, Any]],
+) -> None:
+    _assert_not_map_artifact(arcname)
+    zf.writestr(arcname, raw_bytes)
+    included.append(
+        {
+            "path": arcname,
+            "category": category,
+            "size_bytes": len(raw_bytes),
+            "sha256": _sha256_bytes(raw_bytes),
+        }
+    )
+
+
 def _format_wib_display(iso_str: Optional[str]) -> str:
     if not iso_str:
         return "-"
@@ -124,6 +237,8 @@ def _collect_canonical_asset_paths(project_root: Path = ROOT_DIR) -> List[Tuple[
     seen: set[str] = set()
 
     def _add(local_path: Path, arcname: str) -> None:
+        if Path(arcname).suffix.lower() in FORBIDDEN_MAP_EXTENSIONS:
+            return
         if local_path.is_file() and arcname not in seen:
             seen.add(arcname)
             candidates.append((local_path, arcname))
@@ -202,7 +317,6 @@ def _dump_database_tables(
 
             for tbl in table_names:
                 safe_tbl = tbl.replace("`", "``")
-                # Capture DDL if supported
                 try:
                     cur.execute(f"SHOW CREATE TABLE `{safe_tbl}`")
                     ddl_row = cur.fetchone()
@@ -217,7 +331,6 @@ def _dump_database_tables(
                 except Exception:
                     pass
 
-                # Stream table rows in batches
                 cur.execute(f"SELECT * FROM `{safe_tbl}`")
                 rows_all: List[Dict[str, Any]] = []
                 while True:
@@ -241,29 +354,237 @@ def _dump_database_tables(
                     separators=(",", ":"),
                     default=_json_default,
                 ).encode("utf-8")
-                arcname = f"database/{tbl}.json"
-                zf.writestr(arcname, raw_bytes)
+                _write_zip_bytes(zf, f"database/{tbl}.json", raw_bytes, "database", included)
                 table_counts[tbl] = len(rows_all)
-                included.append(
-                    {
-                        "path": arcname,
-                        "category": "database",
-                        "size_bytes": len(raw_bytes),
-                        "sha256": _sha256_bytes(raw_bytes),
-                    }
-                )
 
     ddl_bytes = "\n".join(ddl_chunks).encode("utf-8")
-    zf.writestr("database/schema_ddl.sql", ddl_bytes)
-    included.append(
-        {
-            "path": "database/schema_ddl.sql",
-            "category": "database_ddl",
-            "size_bytes": len(ddl_bytes),
-            "sha256": _sha256_bytes(ddl_bytes),
-        }
-    )
+    _write_zip_bytes(zf, "database/schema_ddl.sql", ddl_bytes, "database_ddl", included)
     return "OK", table_counts, included
+
+
+def _detect_latest_operational_anchor(db_context_factory: Callable = get_db) -> Tuple[int, int, int]:
+    """Return latest (year, month, dasarian) that has observed rainfall data, else current WIB date."""
+    now_wib = dt.datetime.now(WIB_TZ)
+    fallback_das = 1 if now_wib.day <= 10 else (2 if now_wib.day <= 20 else 3)
+    try:
+        with db_context_factory() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT MAX(observation_date) AS max_dt
+                    FROM cews_rainfall_daily
+                    WHERE COALESCE(obs_status, '') NOT IN ('VOID', 'DELETED')
+                    """
+                )
+                row = cur.fetchone()
+                max_dt = row.get("max_dt") if isinstance(row, dict) else (row[0] if row else None)
+                if max_dt:
+                    if isinstance(max_dt, str):
+                        parsed = dt.date.fromisoformat(max_dt[:10])
+                    elif isinstance(max_dt, dt.datetime):
+                        parsed = max_dt.date()
+                    else:
+                        parsed = max_dt
+                    das = 1 if parsed.day <= 10 else (2 if parsed.day <= 20 else 3)
+                    return parsed.year, parsed.month, das
+    except Exception:
+        pass
+    return now_wib.year, now_wib.month, fallback_das
+
+
+def _export_operational_outputs(
+    zf: zipfile.ZipFile,
+    db_context_factory: Callable = get_db,
+) -> Tuple[List[str], List[Dict[str, Any]]]:
+    """
+    Export fresh operational outputs (Excel & structured status snapshots) into
+    `operational_outputs/` inside the backup archive.
+    STRICTLY excludes map images/GeoTIFFs (.jpg/.jpeg/.png/.tif/.tiff).
+    Gracefully skips any sub-category lacking data without failing the backup.
+    """
+    included: List[Dict[str, Any]] = []
+    categories_exported: List[str] = []
+
+    year, month, dasarian = _detect_latest_operational_anchor(db_context_factory=db_context_factory)
+
+    # 1. Excel Pos Hujan Bintan (latest active month)
+    try:
+        from backend.sop_export_service import export_pos_hujan_bintan_excel
+
+        xlsx_bytes, fname = export_pos_hujan_bintan_excel(year=year, month=month)
+        if xlsx_bytes:
+            safe_name = Path(fname).name
+            _write_zip_bytes(
+                zf,
+                f"operational_outputs/excel_pos_hujan_bintan/{safe_name}",
+                xlsx_bytes,
+                "operational_output",
+                included,
+            )
+            categories_exported.append("excel_pos_hujan_bintan")
+    except Exception:
+        pass
+
+    # 2. Excel HTH Pusat (latest active dasarian — returns 3-tuple: bytes, filename, meta)
+    try:
+        from backend.sop_export_service import export_hth_pusat_excel
+
+        hth_res = export_hth_pusat_excel(year=year, month=month, dasarian=dasarian)
+        xlsx_bytes, fname = hth_res[0], hth_res[1]
+        if xlsx_bytes:
+            safe_name = Path(fname).name
+            _write_zip_bytes(
+                zf,
+                f"operational_outputs/excel_hth_pusat/{safe_name}",
+                xlsx_bytes,
+                "operational_output",
+                included,
+            )
+            categories_exported.append("excel_hth_pusat")
+    except Exception:
+        pass
+
+    # 3. Sifat Hujan (ASH & PSH summary exports for latest dasarian & month)
+    sh_added = False
+    try:
+        from backend.climate_normals_service import export_sifat_hujan_excel, get_sifat_hujan_table
+
+        for res_mode, das_arg in (("DASARIAN", dasarian), ("BULANAN", None)):
+            for src_mode in ("ANALYSIS", "FORECAST"):
+                try:
+                    tbl = get_sifat_hujan_table(
+                        year=year, month=month, dasarian=das_arg, resolution=res_mode, source=src_mode
+                    )
+                    tag = (
+                        f"{src_mode.lower()}_{year}_{month:02d}_das{dasarian}"
+                        if res_mode == "DASARIAN"
+                        else f"{src_mode.lower()}_{year}_{month:02d}_bulanan"
+                    )
+                    json_bytes = json.dumps(tbl, ensure_ascii=False, default=_json_default).encode("utf-8")
+                    _write_zip_bytes(
+                        zf,
+                        f"operational_outputs/sifat_hujan/sifat_hujan_{tag}.json",
+                        json_bytes,
+                        "operational_output",
+                        included,
+                    )
+                    sh_added = True
+                except Exception:
+                    pass
+                try:
+                    xlsx_bytes, fname = export_sifat_hujan_excel(
+                        year=year, month=month, dasarian=das_arg, resolution=res_mode, source=src_mode
+                    )
+                    if xlsx_bytes:
+                        safe_name = Path(fname).name
+                        _write_zip_bytes(
+                            zf,
+                            f"operational_outputs/sifat_hujan/{safe_name}",
+                            xlsx_bytes,
+                            "operational_output",
+                            included,
+                        )
+                        sh_added = True
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    if sh_added:
+        categories_exported.append("sifat_hujan")
+
+    # 4. Verifikasi Prakiraan (CH 9x9 & SH 3x3 summary for latest available period)
+    ver_added = False
+    try:
+        from backend.verification_service import export_verification_excel, get_verification_summary
+
+        for res_mode, das_arg in (("DASARIAN", dasarian), ("BULANAN", None)):
+            try:
+                summary = get_verification_summary(
+                    year=year, month=month, dasarian=das_arg, resolution=res_mode
+                )
+                tag = f"{year}_{month:02d}_das{dasarian}" if res_mode == "DASARIAN" else f"{year}_{month:02d}_bulanan"
+                json_bytes = json.dumps(summary, ensure_ascii=False, default=_json_default).encode("utf-8")
+                _write_zip_bytes(
+                    zf,
+                    f"operational_outputs/verifikasi/verifikasi_{tag}.json",
+                    json_bytes,
+                    "operational_output",
+                    included,
+                )
+                ver_added = True
+            except Exception:
+                pass
+            try:
+                xlsx_bytes, fname = export_verification_excel(
+                    year=year, month=month, dasarian=das_arg, resolution=res_mode
+                )
+                if xlsx_bytes:
+                    safe_name = Path(fname).name
+                    _write_zip_bytes(
+                        zf,
+                        f"operational_outputs/verifikasi/{safe_name}",
+                        xlsx_bytes,
+                        "operational_output",
+                        included,
+                    )
+                    ver_added = True
+            except Exception:
+                pass
+    except Exception:
+        pass
+    if ver_added:
+        categories_exported.append("verifikasi")
+
+    # 5. Peringatan Dini (saved 80-kecamatan PDKM/PDCHT/AMAN statuses & metadata from DB, strictly no images)
+    try:
+        pd_snapshot: Dict[str, Any] = {
+            "exported_at_wib": dt.datetime.now(WIB_TZ).isoformat(),
+            "anchor_period": {"year": year, "month": month, "dasarian": dasarian},
+            "forecaster_snapshots": [],
+            "regional_warning_decisions": [],
+            "output_archives_metadata": [],
+        }
+        with db_context_factory() as conn:
+            with conn.cursor() as cur:
+                for tbl_name, target_key, sql in [
+                    (
+                        "cews_forecaster_snapshot",
+                        "forecaster_snapshots",
+                        "SELECT * FROM cews_forecaster_snapshot ORDER BY id DESC LIMIT 200",
+                    ),
+                    (
+                        "cews_regional_warning_decisions",
+                        "regional_warning_decisions",
+                        "SELECT * FROM cews_regional_warning_decisions ORDER BY updated_at DESC LIMIT 500",
+                    ),
+                    (
+                        "cews_forecaster_output_archives",
+                        "output_archives_metadata",
+                        "SELECT id, period_id, hazard_type, version_number, snapshot_status, "
+                        "forecaster_name, created_at, notes, kecamatan_decisions_json "
+                        "FROM cews_forecaster_output_archives ORDER BY id DESC LIMIT 200",
+                    ),
+                ]:
+                    try:
+                        cur.execute(sql)
+                        rows = cur.fetchall() or []
+                        pd_snapshot[target_key] = rows
+                    except Exception:
+                        continue
+
+        pd_bytes = json.dumps(pd_snapshot, ensure_ascii=False, indent=2, default=_json_default).encode("utf-8")
+        _write_zip_bytes(
+            zf,
+            f"operational_outputs/peringatan_dini/peringatan_dini_80_kecamatan_{year}_{month:02d}_das{dasarian}.json",
+            pd_bytes,
+            "operational_output",
+            included,
+        )
+        categories_exported.append("peringatan_dini")
+    except Exception:
+        pass
+
+    return categories_exported, included
 
 
 def _unique_backup_filename(backup_dir: Path, now_wib: dt.datetime) -> str:
@@ -286,28 +607,37 @@ def _read_zip_manifest(zip_path: Path) -> Dict[str, Any]:
     return {}
 
 
-def _build_human_summary(table_count: int, total_rows: int, asset_count: int) -> str:
+def _build_human_summary(
+    table_count: int,
+    total_rows: int,
+    asset_count: int,
+    operational_output_count: int = 0,
+) -> str:
     rows_fmt = f"{total_rows:,}".replace(",", ".")
     parts = []
     if table_count > 0:
         parts.append(f"{table_count} tabel data ({rows_fmt} catatan)")
     if asset_count > 0:
-        parts.append(f"{asset_count} berkas arsip referensi")
+        parts.append(f"{asset_count} arsip SPI & referensi")
+    if operational_output_count > 0:
+        parts.append(
+            f"{operational_output_count} laporan operasional (Excel Bintan/HTH/ASH/PSH/Verifikasi/Peringatan Dini, tanpa peta)"
+        )
     return " · ".join(parts) if parts else "Arsip cadangan sistem"
 
 
 def prune_old_backups(
     backup_dir: Optional[Path] = None,
+    retention_count: Optional[int] = None,
     retention_days: Optional[int] = None,
     include_manual: bool = False,
 ) -> List[str]:
     """
-    Remove old automated backups exceeding `retention_days` (both count and age).
-    Manual operator backups are preserved unless `include_manual=True`.
+    Count-based retention pruning for automated backups (`CEWS_BACKUP_RETENTION_COUNT`, default 36).
+    Preserves manual operator backups (`MANUAL`) regardless of automated rotation unless `include_manual=True`.
     """
     bdir = get_backup_dir(backup_dir)
-    keep_limit = get_retention_days(retention_days)
-    cutoff = dt.datetime.now(WIB_TZ) - dt.timedelta(days=keep_limit)
+    keep_limit = get_retention_count(retention_count if retention_count is not None else retention_days)
 
     candidates: List[Tuple[str, Path, dt.datetime]] = []
     for p in bdir.iterdir():
@@ -317,7 +647,6 @@ def prune_old_backups(
         btype = str(manifest.get("backup_type") or "OTOMATIS").upper()
         if not include_manual and btype != "OTOMATIS":
             continue
-        # Parse timestamp from filename dss_pik_backup_YYYYMMDD_HHMMSS.zip
         ts_str = p.stem.replace("dss_pik_backup_", "")
         try:
             file_dt = dt.datetime.strptime(ts_str, "%Y%m%d_%H%M%S").replace(tzinfo=WIB_TZ)
@@ -325,14 +654,12 @@ def prune_old_backups(
             file_dt = dt.datetime.fromtimestamp(p.stat().st_mtime, tz=WIB_TZ)
         candidates.append((p.name, p, file_dt))
 
-    # Sort newest first
+    # Sort newest first; keep the newest `keep_limit` automated archives strictly by count
     candidates.sort(key=lambda item: (item[2], item[0]), reverse=True)
 
     removed: List[str] = []
-    for idx, (fname, fpath, file_dt) in enumerate(candidates):
-        exceeds_count = idx >= keep_limit
-        exceeds_age = file_dt < cutoff
-        if exceeds_count or exceeds_age:
+    for idx, (fname, fpath, _file_dt) in enumerate(candidates):
+        if idx >= keep_limit:
             try:
                 fpath.unlink(missing_ok=True)
                 removed.append(fname)
@@ -345,12 +672,14 @@ def create_backup(
     backup_type: str = "MANUAL",
     created_by: str = "OPERATOR_BMKG",
     backup_dir: Optional[Path] = None,
+    retention_count: Optional[int] = None,
     retention_days: Optional[int] = None,
     project_root: Path = ROOT_DIR,
     db_context_factory: Callable = get_db,
+    include_operational_outputs: bool = True,
 ) -> Dict[str, Any]:
     """
-    Create a compressed backup `.zip` archive atomically and enforce retention policy
+    Create a compressed backup `.zip` archive atomically and enforce count-based retention
     for automated backups.
     """
     btype = "OTOMATIS" if str(backup_type).strip().upper() == "OTOMATIS" else "MANUAL"
@@ -363,6 +692,8 @@ def create_backup(
 
     included_files: List[Dict[str, Any]] = []
     table_counts: Dict[str, int] = {}
+    operational_categories: List[str] = []
+    operational_output_count = 0
     db_status = "OK"
     db_error: Optional[str] = None
 
@@ -382,6 +713,7 @@ def create_backup(
             asset_pairs = _collect_canonical_asset_paths(project_root=project_root)
             asset_count = 0
             for local_path, arcname in asset_pairs:
+                _assert_not_map_artifact(arcname)
                 zf.write(local_path, arcname=arcname)
                 included_files.append(
                     {
@@ -393,9 +725,17 @@ def create_backup(
                 )
                 asset_count += 1
 
+            # 3. Operational Outputs (Excel Bintan, HTH Pusat, Sifat Hujan, Verifikasi, Peringatan Dini; NO maps)
+            if include_operational_outputs:
+                operational_categories, op_included = _export_operational_outputs(
+                    zf, db_context_factory=db_context_factory
+                )
+                included_files.extend(op_included)
+                operational_output_count = len(op_included)
+
             total_db_rows = sum(table_counts.values())
             manifest: Dict[str, Any] = {
-                "backup_version": "1.0",
+                "backup_version": "2.0",
                 "filename": filename,
                 "backup_type": btype,
                 "created_at_wib": now_wib.isoformat(),
@@ -408,6 +748,9 @@ def create_backup(
                 "table_count": len(table_counts),
                 "total_db_rows": total_db_rows,
                 "asset_file_count": asset_count,
+                "operational_output_count": operational_output_count,
+                "operational_categories": operational_categories,
+                "maps_excluded": True,
                 "included_files": included_files,
             }
             manifest_bytes = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
@@ -424,7 +767,8 @@ def create_backup(
 
     pruned: List[str] = []
     if btype == "OTOMATIS":
-        pruned = prune_old_backups(backup_dir=bdir, retention_days=retention_days)
+        eff_ret = retention_count if retention_count is not None else retention_days
+        pruned = prune_old_backups(backup_dir=bdir, retention_count=eff_ret)
 
     size_bytes = final_path.stat().st_size
     return {
@@ -440,8 +784,13 @@ def create_backup(
         "table_count": len(table_counts),
         "total_db_rows": sum(table_counts.values()),
         "asset_file_count": manifest["asset_file_count"],
+        "operational_output_count": operational_output_count,
+        "operational_categories": operational_categories,
         "summary": _build_human_summary(
-            len(table_counts), sum(table_counts.values()), manifest["asset_file_count"]
+            len(table_counts),
+            sum(table_counts.values()),
+            manifest["asset_file_count"],
+            operational_output_count,
         ),
         "pruned_backups": pruned,
         "manifest": manifest,
@@ -449,7 +798,7 @@ def create_backup(
 
 
 def list_backups(backup_dir: Optional[Path] = None) -> Dict[str, Any]:
-    """List available backup `.zip` archives sorted newest first, plus scheduler status."""
+    """List available backup `.zip` archives sorted newest first, plus dasarian scheduler status."""
     bdir = get_backup_dir(backup_dir)
     items: List[Dict[str, Any]] = []
 
@@ -471,6 +820,8 @@ def list_backups(backup_dir: Optional[Path] = None) -> Dict[str, Any]:
         table_count = int(manifest.get("table_count") or len(manifest.get("database_tables") or {}))
         total_rows = int(manifest.get("total_db_rows") or sum((manifest.get("database_tables") or {}).values()))
         asset_count = int(manifest.get("asset_file_count") or 0)
+        op_count = int(manifest.get("operational_output_count") or 0)
+        op_cats = list(manifest.get("operational_categories") or [])
 
         items.append(
             {
@@ -486,23 +837,30 @@ def list_backups(backup_dir: Optional[Path] = None) -> Dict[str, Any]:
                 "table_count": table_count,
                 "total_db_rows": total_rows,
                 "asset_file_count": asset_count,
-                "summary": _build_human_summary(table_count, total_rows, asset_count),
+                "operational_output_count": op_count,
+                "operational_categories": op_cats,
+                "summary": _build_human_summary(table_count, total_rows, asset_count, op_count),
             }
         )
 
     items.sort(key=lambda x: (x["created_at_wib"], x["filename"]), reverse=True)
 
+    backup_days = get_backup_days()
     hour_wib, minute_wib = get_schedule_time_wib()
-    retention_days = get_retention_days()
+    retention_count = get_retention_count()
     now_wib = dt.datetime.now(WIB_TZ)
-    next_run = now_wib.replace(hour=hour_wib, minute=minute_wib, second=0, microsecond=0)
-    if next_run <= now_wib:
-        next_run = next_run + dt.timedelta(days=1)
+    next_run = compute_next_scheduled_run_wib(
+        now_wib=now_wib,
+        backup_days=backup_days,
+        hour_wib=hour_wib,
+        minute_wib=minute_wib,
+    )
 
     last_backup_wib = items[0]["created_at_wib_display"] if items else None
     enabled = os.environ.get("CEWS_AUTO_BACKUP_ENABLED", "true").strip().lower() in {
         "1", "true", "yes", "on"
     }
+    days_label = format_backup_days_id(backup_days)
 
     return {
         "status": "OK",
@@ -510,10 +868,12 @@ def list_backups(backup_dir: Optional[Path] = None) -> Dict[str, Any]:
         "backups": items,
         "scheduler": {
             "enabled": enabled,
-            "schedule_label": f"Setiap pukul {hour_wib:02d}.{minute_wib:02d} WIB",
+            "backup_days": backup_days,
+            "schedule_label": f"Setiap tanggal {days_label} pukul {hour_wib:02d}.{minute_wib:02d} WIB",
             "hour_wib": hour_wib,
             "minute_wib": minute_wib,
-            "retention_days": retention_days,
+            "retention_count": retention_count,
+            "retention_days": retention_count,  # Backward-compatible field
             "last_backup_wib": last_backup_wib,
             "next_scheduled_wib": _format_wib_display(next_run.isoformat()),
         },
@@ -539,16 +899,23 @@ def resolve_backup_download_path(filename: str, backup_dir: Optional[Path] = Non
 
 
 async def run_daily_backup_scheduler(stop_event: asyncio.Event) -> None:
-    """Lightweight daily background scheduler running at configured WIB time (default 02:00 WIB)."""
+    """
+    Lightweight dasarian background scheduler running strictly on configured days
+    of month (default 2, 12, and 22) at configured WIB time (default 02:00 WIB).
+    """
     if not is_auto_backup_enabled():
         return
 
+    backup_days = get_backup_days()
     hour_wib, minute_wib = get_schedule_time_wib()
     while not stop_event.is_set():
         now_wib = dt.datetime.now(WIB_TZ)
-        next_run = now_wib.replace(hour=hour_wib, minute=minute_wib, second=0, microsecond=0)
-        if next_run <= now_wib:
-            next_run = next_run + dt.timedelta(days=1)
+        next_run = compute_next_scheduled_run_wib(
+            now_wib=now_wib,
+            backup_days=backup_days,
+            hour_wib=hour_wib,
+            minute_wib=minute_wib,
+        )
         wait_seconds = max(5.0, (next_run - now_wib).total_seconds())
 
         try:
@@ -567,4 +934,4 @@ async def run_daily_backup_scheduler(stop_event: asyncio.Event) -> None:
                 "SYSTEM_SCHEDULER",
             )
         except Exception as exc:
-            print(f"[BACKUP SCHEDULER WARNING] Automated backup failed: {exc}")
+            print(f"[BACKUP SCHEDULER WARNING] Automated dasarian backup failed: {exc}")

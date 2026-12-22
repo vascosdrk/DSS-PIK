@@ -29,10 +29,12 @@ import {
   Archive,
   Download,
   HardDrive,
+  Key,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 import CanonicalStorageStatusCard from './CanonicalStorageStatusCard';
 import RainfallManagementTab from './RainfallManagementTab';
+import ExternalApiTab from './ExternalApiTab';
 
 /**
  * OperationalDataManager
@@ -876,6 +878,19 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
           >
             <Archive size={15} className={managerTab === 'BACKUPS' ? 'text-emerald-700' : 'text-slate-400'} />
             <span>5. Cadangan Data (Backup) ({backupsList.length})</span>
+          </button>
+
+          <button
+            type="button"
+            className={`px-4 py-3 text-xs font-bold border-b-2 transition flex items-center space-x-2 whitespace-nowrap ${
+              managerTab === 'EXTERNAL_API'
+                ? 'border-emerald-600 text-emerald-900 bg-white'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+            onClick={() => setManagerTab('EXTERNAL_API')}
+          >
+            <Key size={15} className={managerTab === 'EXTERNAL_API' ? 'text-emerald-700' : 'text-slate-400'} />
+            <span>6. Akses API Data</span>
           </button>
         </div>
 
@@ -1798,12 +1813,12 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                       }`}
                     >
                       {backupScheduler?.enabled !== false
-                        ? `Aktif · ${backupScheduler?.schedule_label || 'Setiap pukul 02.00 WIB'} · Retensi ${backupScheduler?.retention_days ?? 14} hari`
+                        ? `Aktif · ${backupScheduler?.schedule_label || 'Setiap tanggal 2, 12, dan 22 pukul 02.00 WIB'} · Simpan ${backupScheduler?.retention_count ?? 36} arsip otomatis (1 tahun)`
                         : 'Jadwal Otomatis Nonaktif'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600">
-                    Arsip cadangan harian otomatis seluruh catatan observasi, prakiraan, dan referensi pos dalam berkas terkompresi siap unduh untuk pengarsipan luar kantor.
+                    Arsip cadangan dasarian otomatis mencakup data pengamatan, indeks SPI, prakiraan, serta laporan Excel Pos Hujan Bintan, HTH Pusat, ASH/PSH, Verifikasi, dan Peringatan Dini (tanpa berkas peta).
                   </p>
                   <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500 pt-0.5">
                     <span className="inline-flex items-center gap-1">
@@ -1918,6 +1933,11 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
               </table>
             </div>
           </div>
+        )}
+
+        {/* TAB 6: AKSES API DATA (READ-ONLY EXTERNAL RAINFALL API) */}
+        {managerTab === 'EXTERNAL_API' && (
+          <ExternalApiTab masterStations={masterStations} onAlert={setActionAlert} />
         )}
       </div>
 

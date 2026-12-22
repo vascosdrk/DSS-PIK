@@ -1929,6 +1929,17 @@ def get_deterministic_forecast_data(
                         "reactivation_count": int(r.get("reactivation_count") or 0),
                     }
 
+    # Overlay non-destructive forecaster inline adjustments (Sprint 2.14)
+    from backend.forecast_adjustment_service import get_adjustments_map
+
+    adj_map = get_adjustments_map(
+        forecast_type="DETERMINISTIC",
+        resolution=res,
+        target_period=period_id,
+        vintage=selected_issue,
+    )
+    adjusted_overrides_count = 0
+
     meta_df = get_station_metadata_df()
     all_rows: List[Dict[str, Any]] = []
     manual_total = 0
@@ -1948,7 +1959,28 @@ def get_deterministic_forecast_data(
         is_arg = sid.endswith("B") or "ARG" in sname.upper() or sid in ARG_STATION_IDS
 
         det_entry = station_det_map.get(sid)
-        has_det_val = det_entry is not None and det_entry.get("value_mm") is not None
+        override = adj_map.get(sid)
+        raw_val_mm = det_entry["value_mm"] if det_entry else None
+        eff_val_mm = raw_val_mm
+        eff_val_display = det_entry["value_mm_display"] if det_entry else None
+        is_forecaster_adjusted = False
+        adj_note = None
+        adj_by = None
+        adj_at = None
+
+        if override and override.get("adjusted_payload", {}).get("value_mm") is not None:
+            ov_dec = _normalize_deterministic_decimal(override["adjusted_payload"]["value_mm"])
+            eff_val_mm = float(ov_dec)
+            eff_val_display = _format_decimal_4(ov_dec)
+            is_forecaster_adjusted = True
+            adj_note = override.get("note")
+            adj_by = override.get("updated_by")
+            adj_at = override.get("updated_at")
+            if raw_val_mm is None and isinstance(override.get("raw_payload"), dict):
+                raw_val_mm = override["raw_payload"].get("value_mm")
+            adjusted_overrides_count += 1
+
+        has_det_val = eff_val_mm is not None
 
         if not is_arg:
             manual_total += 1
@@ -1960,7 +1992,7 @@ def get_deterministic_forecast_data(
                 arg_available += 1
 
         if has_det_val:
-            if det_entry["adjustment_status"] == "ADJUSTED":
+            if is_forecaster_adjusted or (det_entry and det_entry["adjustment_status"] == "ADJUSTED"):
                 adjusted_count += 1
             else:
                 regular_count += 1
@@ -1978,12 +2010,17 @@ def get_deterministic_forecast_data(
             "is_arg": is_arg,
             "forecast_resolution": res,
             "target_period": period_id,
-            "issue_date": selected_issue if det else None,
+            "issue_date": selected_issue if (det or is_forecaster_adjusted) else None,
             "forecast_variable": "ENSMEAN",
-            "value_mm": det["value_mm"] if det else None,
-            "value_mm_display": det["value_mm_display"] if det else None,
+            "value_mm": eff_val_mm,
+            "value_mm_display": eff_val_display,
+            "raw_value": raw_val_mm,
+            "is_adjusted": is_forecaster_adjusted,
+            "adjustment_note": adj_note,
+            "adjusted_by": adj_by,
+            "adjusted_at": adj_at,
             "unit": det["unit"] if det else "mm",
-            "adjustment_status": det["adjustment_status"] if det else None,
+            "adjustment_status": det["adjustment_status"] if det else ("ADJUSTED" if is_forecaster_adjusted else None),
             "source_column": det["source_column"] if det else None,
             "source_file": det["source_file"] if det else None,
             "release_group_id": det["release_group_id"] if det else None,
@@ -2017,6 +2054,7 @@ def get_deterministic_forecast_data(
             "cutoff_date": cutoff_date,
             "available_vintages": available_vintages,
             "eligible_vintages": eligible_vintages,
+            "adjusted_overrides_count": adjusted_overrides_count,
             "total_records": total_records,
             "page": page,
             "page_size": page_size,

@@ -513,6 +513,42 @@ def load_forecast_ch_period(
             "source_file": r.get("source_file"),
         }
 
+    # Overlay non-destructive forecaster inline adjustments so PSH, Verifikasi & GIS Prediksi use effective values
+    try:
+        from backend.forecast_adjustment_service import get_adjustments_map
+
+        t_period = (
+            f"{int(year):04d}-{int(month):02d}-das{target_das}"
+            if res == "DASARIAN"
+            else f"{int(year):04d}-{int(month):02d}"
+        )
+        adj_map = get_adjustments_map(
+            forecast_type="DETERMINISTIC",
+            resolution=res,
+            target_period=t_period,
+            vintage=chosen_vintage,
+        )
+        for sid, ov in adj_map.items():
+            ov_mm = (ov.get("adjusted_payload") or {}).get("value_mm")
+            if ov_mm is None:
+                continue
+            if sid in out:
+                out[sid]["raw_ch_mm"] = out[sid]["ch_mm"]
+                out[sid]["ch_mm"] = round(float(ov_mm), 2)
+                out[sid]["is_adjusted"] = True
+                out[sid]["adjustment_note"] = ov.get("note")
+            else:
+                out[sid] = {
+                    "ch_mm": round(float(ov_mm), 2),
+                    "adjustment_status": "ADJUSTED",
+                    "issue_date": str(chosen_vintage),
+                    "source_file": "FORECASTER_ADJUSTMENT",
+                    "is_adjusted": True,
+                    "adjustment_note": ov.get("note"),
+                }
+    except Exception:
+        pass
+
     return out, {
         "selected_vintage": chosen_vintage,
         "available_vintages": avail_vintages,

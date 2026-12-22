@@ -276,6 +276,14 @@ def load_station_dasarian_forecast_series(
     except Exception:
         return {}, {"vintage_date": v_filter, "target_dekads_available": []}
 
+    # Overlay non-destructive forecaster inline adjustments (Sprint 2.14)
+    try:
+        from backend.forecast_adjustment_service import get_deterministic_overrides_bulk
+
+        bulk_ov = get_deterministic_overrides_bulk(resolution="DASARIAN", vintage=v_filter)
+    except Exception:
+        bulk_ov = {}
+
     # Pick winning record per (station_id, anchor_ts)
     selected_by_stn: Dict[str, Dict[pd.Timestamp, float]] = {sid: {} for sid in clean_sids}
     selected_vintages: set[str] = set()
@@ -295,6 +303,12 @@ def load_station_dasarian_forecast_series(
             fval = float(val)
         except (TypeError, ValueError):
             continue
+        yr_i, mo_i = int(r["target_year"]), int(r["target_month"])
+        iss_raw = r.get("issue_date")
+        iss_str = iss_raw.strftime("%Y-%m-%d") if hasattr(iss_raw, "strftime") else str(iss_raw or "")[:10]
+        tp_key = f"{yr_i:04d}-{mo_i:02d}-das{das}"
+        if (tp_key, iss_str, sid) in bulk_ov:
+            fval = float(bulk_ov[(tp_key, iss_str, sid)])
         if np.isnan(fval) or np.isinf(fval) or fval < 0.0:
             continue
 

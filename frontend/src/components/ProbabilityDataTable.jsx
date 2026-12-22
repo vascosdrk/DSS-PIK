@@ -6,6 +6,10 @@ import {
   Percent,
   UploadCloud,
   ShieldAlert,
+  Edit3,
+  Check,
+  X,
+  Sliders,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 import './ProbabilityDataTable.css';
@@ -36,6 +40,17 @@ export default function ProbabilityDataTable({
   // Filters State
   const [searchQuery, setSearchQuery] = useState('');
   const [kabupatenFilter, setKabupatenFilter] = useState('ALL');
+
+  // Inline Adjustment State (Sprint 2.14)
+  const [editMode, setEditMode] = useState(false);
+  const [editingRow, setEditingRow] = useState(null);
+  const [editBn, setEditBn] = useState('33.3');
+  const [editN, setEditN] = useState('33.4');
+  const [editAn, setEditAn] = useState('33.3');
+  const [editNote, setEditNote] = useState('');
+  const [savingAdjust, setSavingAdjust] = useState(false);
+  const [adjustError, setAdjustError] = useState('');
+  const [adjustBanner, setAdjustBanner] = useState('');
 
   const activeVintageCatalog = useMemo(
     () => (resolutionMode === 'BULANAN' ? vintageCatalogByRes.BULANAN : vintageCatalogByRes.DASARIAN) || [],
@@ -234,6 +249,130 @@ export default function ProbabilityDataTable({
     activeVintageCatalog.length > 0
       ? activeIssue === activeVintageCatalog[0].issue_date
       : true;
+  const adjustedOverridesCount = useMemo(
+    () => probRows.filter((r) => Boolean(r.is_adjusted)).length,
+    [probRows]
+  );
+
+  const parsedProbSum = useMemo(() => {
+    const b = Number(String(editBn).replace(',', '.'));
+    const n = Number(String(editN).replace(',', '.'));
+    const a = Number(String(editAn).replace(',', '.'));
+    if (!Number.isFinite(b) || !Number.isFinite(n) || !Number.isFinite(a)) return null;
+    return Math.round((b + n + a) * 100) / 100;
+  }, [editBn, editN, editAn]);
+
+  const isProbSumValid = parsedProbSum !== null && Math.abs(parsedProbSum - 100.0) <= 0.1;
+
+  const openProbEditor = (row) => {
+    if (!editMode) return;
+    setEditingRow(row);
+    const hasTerciles = row.prob_bn !== null && row.prob_bn !== undefined;
+    setEditBn(hasTerciles ? String(row.prob_bn) : '33.3');
+    setEditN(hasTerciles ? String(row.prob_n) : '33.4');
+    setEditAn(hasTerciles ? String(row.prob_an) : '33.3');
+    setEditNote(row.adjustment_note || '');
+    setAdjustError('');
+  };
+
+  const closeProbEditor = () => {
+    setEditingRow(null);
+    setAdjustError('');
+  };
+
+  const handleNormalizeTo100 = () => {
+    const b = Math.max(0, Number(String(editBn).replace(',', '.')) || 0);
+    const n = Math.max(0, Number(String(editN).replace(',', '.')) || 0);
+    const a = Math.max(0, Number(String(editAn).replace(',', '.')) || 0);
+    const total = b + n + a;
+    if (total <= 0) {
+      setEditBn('33.3');
+      setEditN('33.4');
+      setEditAn('33.3');
+      return;
+    }
+    const nb = Math.round((b / total) * 1000) / 10;
+    const nn = Math.round((n / total) * 1000) / 10;
+    const na = Math.round((100 - nb - nn) * 10) / 10;
+    setEditBn(String(nb));
+    setEditN(String(nn));
+    setEditAn(String(Math.max(0, na)));
+  };
+
+  const handleSaveProbAdjustment = async (e) => {
+    e.preventDefault();
+    if (!editingRow) return;
+    const b = Number(String(editBn).replace(',', '.'));
+    const n = Number(String(editN).replace(',', '.'));
+    const a = Number(String(editAn).replace(',', '.'));
+    if (!Number.isFinite(b) || !Number.isFinite(n) || !Number.isFinite(a)) {
+      setAdjustError('Nilai BN, N, dan AN harus berupa angka 0–100%.');
+      return;
+    }
+    if (Math.abs(b + n + a - 100.0) > 0.1) {
+      setAdjustError('Total BN + N + AN harus 100% (±0,1%). Gunakan tombol "Normalisasi ke 100%".');
+      return;
+    }
+    setSavingAdjust(true);
+    setAdjustError('');
+    try {
+      const res = await authFetch(API_ENDPOINTS.FORECAST_ADJUST_PROBABILITY, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: [
+            {
+              resolution,
+              target_period: selectedPeriodId,
+              vintage: activeIssue || (editingRow.forecast_issue !== 'TIDAK_TERSEDIA' ? editingRow.forecast_issue : ''),
+              station_id: editingRow.station_id,
+              bn: b,
+              n,
+              an: a,
+              note: editNote.trim() || null,
+            },
+          ],
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `Gagal menyimpan penyesuaian probabilitas (HTTP ${res.status})`);
+      }
+      setAdjustBanner(`Penyesuaian probabilitas ${editingRow.station_name} berhasil disimpan.`);
+      setEditingRow(null);
+      fetchProbabilityData();
+    } catch (err) {
+      setAdjustError(err.message || 'Gagal menyimpan penyesuaian probabilitas.');
+    } finally {
+      setSavingAdjust(false);
+    }
+  };
+
+  const handleResetProbAdjustment = async () => {
+    if (!editingRow) return;
+    setSavingAdjust(true);
+    setAdjustError('');
+    try {
+      const url = API_ENDPOINTS.FORECAST_ADJUST_RESET('probability', {
+        resolution,
+        target_period: selectedPeriodId,
+        vintage: activeIssue || (editingRow.forecast_issue !== 'TIDAK_TERSEDIA' ? editingRow.forecast_issue : ''),
+        station_id: editingRow.station_id,
+      });
+      const res = await authFetch(url, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `Gagal mengembalikan ke nilai asli (HTTP ${res.status})`);
+      }
+      setAdjustBanner(`Nilai probabilitas ${editingRow.station_name} dikembalikan ke nilai asli model.`);
+      setEditingRow(null);
+      fetchProbabilityData();
+    } catch (err) {
+      setAdjustError(err.message || 'Gagal mereset nilai penyesuaian.');
+    } finally {
+      setSavingAdjust(false);
+    }
+  };
 
   // Format probability strictly in 0-100% scale (PDKM pb20 > 70%, PDCHT pa/pm > 50%)
   const formatProb = (val, threshold = 50.0, alertKind = 'pdcht') => {
@@ -365,10 +504,48 @@ export default function ProbabilityDataTable({
           </div>
           )}
 
-          <div className="prob-v2-count-summary">
-            Menampilkan <strong>{filteredRows.length}</strong> dari <strong>{probRows.length}</strong> pos
+          <div className="prob-v2-count-summary flex items-center flex-wrap gap-2">
+            {adjustedOverridesCount > 0 && (
+              <span className="fc-adj-count-pill">
+                {adjustedOverridesCount} nilai disesuaikan
+              </span>
+            )}
+            <button
+              type="button"
+              className={`fc-edit-toggle-btn ${editMode ? 'active' : ''}`}
+              onClick={() => {
+                setEditMode((prev) => !prev);
+                setEditingRow(null);
+                setAdjustBanner('');
+              }}
+              title="Aktifkan mode penyesuaian nilai probabilitas tanpa menimpa data asli model"
+            >
+              <Edit3 size={13} />
+              <span>{editMode ? 'Selesai Edit' : 'Edit / Sesuaikan'}</span>
+            </button>
+            <span>
+              Menampilkan <strong>{filteredRows.length}</strong> dari <strong>{probRows.length}</strong> pos
+            </span>
           </div>
         </div>
+
+        {editMode && (
+          <div className="fc-edit-mode-bar" role="status">
+            <span>
+              <strong>Mode Penyesuaian Aktif:</strong> Klik sel <strong>BN / N / AN (%)</strong> pada baris pos untuk menyesuaikan probabilitas (total wajib 100%) atau mengembalikan ke nilai asli model.
+            </span>
+          </div>
+        )}
+
+        {adjustBanner && (
+          <div className="fc-adjust-toast" role="status">
+            <Check size={14} />
+            <span>{adjustBanner}</span>
+            <button type="button" onClick={() => setAdjustBanner('')} aria-label="Tutup notifikasi">
+              <X size={13} />
+            </button>
+          </div>
+        )}
 
         <div className="prob-v2-filter-row">
           <div className="prob-v2-field prob-v2-field-period">
@@ -529,12 +706,16 @@ export default function ProbabilityDataTable({
                       </th>
                     </>
                   )}
+                  <th className="col-num" style={{ minWidth: '156px' }} title="Probabilitas Sifat Hujan Bawah Normal / Normal / Atas Normal (Total 100%)">
+                    BN / N / AN
+                    <span className="prob-v2-th-sub">Tersil (%)</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {filteredRows.length === 0 ? (
                   <tr>
-                    <td colSpan={resolution === 'DASARIAN' ? 9 : 8} className="py-12 text-center text-slate-400 italic">
+                    <td colSpan={resolution === 'DASARIAN' ? 10 : 9} className="py-12 text-center text-slate-400 italic">
                       Tidak ada rekaman data probabilitas untuk periode {selectedPeriodId}.
                     </td>
                   </tr>
@@ -584,6 +765,33 @@ export default function ProbabilityDataTable({
                           </td>
                         </>
                       )}
+                      <td
+                        className={`col-num ${editMode ? 'fc-cell-editable' : ''} ${r.is_adjusted ? 'fc-cell-adjusted' : ''}`}
+                        onClick={() => openProbEditor(r)}
+                        title={
+                          r.is_adjusted
+                            ? `Disesuaikan — BN ${r.prob_bn}% / N ${r.prob_n}% / AN ${r.prob_an}%${r.adjustment_note ? ` · Alasan: ${r.adjustment_note}` : ''}`
+                            : editMode
+                              ? 'Klik untuk menyesuaikan probabilitas BN / N / AN (%)'
+                              : undefined
+                        }
+                      >
+                        <div className="fc-cell-val-wrap">
+                          {r.prob_bn !== null && r.prob_bn !== undefined ? (
+                            <span className="prob-v2-val font-mono">
+                              {Number(r.prob_bn).toFixed(0)}/{Number(r.prob_n).toFixed(0)}/{Number(r.prob_an).toFixed(0)}%
+                            </span>
+                          ) : (
+                            <span className="prob-v2-val-empty">—</span>
+                          )}
+                          {r.is_adjusted && (
+                            <span className="fc-adjusted-badge">Disesuaikan</span>
+                          )}
+                          {editMode && (
+                            <Edit3 size={12} className="fc-edit-cell-icon" aria-hidden="true" />
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -616,6 +824,145 @@ export default function ProbabilityDataTable({
           </div>
         </div>
       </div>
+
+      {/* Inline Adjustment Popover Modal (Probabilitas BN/N/AN) */}
+      {editingRow && (
+        <div className="fc-adj-modal-backdrop" onClick={closeProbEditor}>
+          <div className="fc-adj-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="fc-adj-modal-head">
+              <div>
+                <h4 className="fc-adj-modal-title">Penyesuaian Probabilitas (BN / N / AN)</h4>
+                <p className="fc-adj-modal-sub">
+                  {editingRow.station_name} ({editingRow.station_id}) · Periode {selectedPeriodId}
+                </p>
+              </div>
+              <button type="button" className="fc-adj-close-btn" onClick={closeProbEditor} aria-label="Tutup">
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProbAdjustment} className="fc-adj-form">
+              <div className="fc-adj-raw-box">
+                <span>Nilai Asli Model:</span>
+                <strong className="font-mono">
+                  {editingRow.raw_value?.bn !== null && editingRow.raw_value?.bn !== undefined
+                    ? `BN ${editingRow.raw_value.bn}% / N ${editingRow.raw_value.n}% / AN ${editingRow.raw_value.an}%`
+                    : 'Mengikuti bawaan model'}
+                </strong>
+              </div>
+
+              <div className="fc-prob-grid-3">
+                <label className="fc-adj-field">
+                  <span>Bawah Normal (BN %)</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    required
+                    autoFocus
+                    className="fc-adj-input font-mono"
+                    value={editBn}
+                    onChange={(e) => setEditBn(e.target.value)}
+                  />
+                </label>
+                <label className="fc-adj-field">
+                  <span>Normal (N %)</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    required
+                    className="fc-adj-input font-mono"
+                    value={editN}
+                    onChange={(e) => setEditN(e.target.value)}
+                  />
+                </label>
+                <label className="fc-adj-field">
+                  <span>Atas Normal (AN %)</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    required
+                    className="fc-adj-input font-mono"
+                    value={editAn}
+                    onChange={(e) => setEditAn(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <div className={`fc-prob-sum-bar ${isProbSumValid ? 'valid' : 'invalid'}`}>
+                <span className="font-mono">
+                  Total: <strong>{parsedProbSum !== null ? `${parsedProbSum.toFixed(1)}%` : '—'}</strong>
+                  {!isProbSumValid && ' (Harus 100%)'}
+                </span>
+                <button
+                  type="button"
+                  className="fc-normalize-btn"
+                  onClick={handleNormalizeTo100}
+                >
+                  <Sliders size={12} />
+                  <span>Normalisasi ke 100%</span>
+                </button>
+              </div>
+
+              <label className="fc-adj-field">
+                <span>Catatan Alasan (Opsional)</span>
+                <input
+                  type="text"
+                  maxLength={300}
+                  className="fc-adj-input"
+                  placeholder="Contoh: Koreksi lokal berdasarkan analisis dinamika atmosfer"
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                />
+              </label>
+
+              {adjustError && (
+                <div className="fc-adj-error" role="alert">
+                  <AlertCircle size={14} />
+                  <span>{adjustError}</span>
+                </div>
+              )}
+
+              <div className="fc-adj-actions">
+                {editingRow.is_adjusted && (
+                  <button
+                    type="button"
+                    className="fc-adj-btn-reset"
+                    disabled={savingAdjust}
+                    onClick={handleResetProbAdjustment}
+                  >
+                    <RotateCcw size={13} />
+                    <span>Reset ke Asli</span>
+                  </button>
+                )}
+                <div className="fc-adj-actions-right">
+                  <button
+                    type="button"
+                    className="fc-adj-btn-cancel"
+                    onClick={closeProbEditor}
+                    disabled={savingAdjust}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="fc-adj-btn-save"
+                    disabled={savingAdjust || !isProbSumValid}
+                  >
+                    <Check size={14} />
+                    <span>{savingAdjust ? 'Menyimpan...' : 'Simpan'}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

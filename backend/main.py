@@ -5743,6 +5743,350 @@ def download_system_backup_endpoint(
 
 
 # ==============================================================================
+# NON-DESTRUCTIVE INLINE FORECAST ADJUSTMENTS (SPRINT 2.14)
+# ==============================================================================
+from pydantic import BaseModel as _Sprint214BaseModel
+
+
+class ForecastDeterministicAdjustItem(_Sprint214BaseModel):
+    resolution: str = "DASARIAN"
+    target_period: str
+    vintage: Optional[str] = ""
+    station_id: str
+    value_mm: float
+    raw_value_mm: Optional[float] = None
+    note: Optional[str] = None
+
+
+class ForecastDeterministicAdjustRequest(_Sprint214BaseModel):
+    items: Optional[List[ForecastDeterministicAdjustItem]] = None
+    resolution: Optional[str] = None
+    target_period: Optional[str] = None
+    vintage: Optional[str] = None
+    station_id: Optional[str] = None
+    value_mm: Optional[float] = None
+    raw_value_mm: Optional[float] = None
+    note: Optional[str] = None
+
+
+class ForecastProbabilityAdjustItem(_Sprint214BaseModel):
+    resolution: str = "DASARIAN"
+    target_period: str
+    vintage: Optional[str] = ""
+    station_id: str
+    bn: float
+    n: float
+    an: float
+    pb20: Optional[float] = None
+    pa150: Optional[float] = None
+    pa200: Optional[float] = None
+    pa300: Optional[float] = None
+    pm300: Optional[float] = None
+    pm400: Optional[float] = None
+    pm500: Optional[float] = None
+    note: Optional[str] = None
+
+
+class ForecastProbabilityAdjustRequest(_Sprint214BaseModel):
+    items: Optional[List[ForecastProbabilityAdjustItem]] = None
+    resolution: Optional[str] = None
+    target_period: Optional[str] = None
+    vintage: Optional[str] = None
+    station_id: Optional[str] = None
+    bn: Optional[float] = None
+    n: Optional[float] = None
+    an: Optional[float] = None
+    note: Optional[str] = None
+
+
+class ExternalApiKeyCreateRequest(_Sprint214BaseModel):
+    key_name: str
+
+
+@app.put(
+    "/api/forecasts/adjust/deterministic",
+    tags=["Forecast Inline Adjustments"],
+    summary="Save or update non-destructive deterministic CH (mm) forecaster adjustments",
+)
+def adjust_deterministic_forecast_endpoint(
+    req: ForecastDeterministicAdjustRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    from backend.forecast_adjustment_service import upsert_deterministic_adjustments
+
+    operator = str((current_user or {}).get("username") or (current_user or {}).get("sub") or "OPERATOR_BMKG")
+    if req.items:
+        payload_items = [it.model_dump() for it in req.items]
+    elif req.station_id and req.target_period and req.value_mm is not None:
+        payload_items = [
+            {
+                "resolution": req.resolution or "DASARIAN",
+                "target_period": req.target_period,
+                "vintage": req.vintage or "",
+                "station_id": req.station_id,
+                "value_mm": req.value_mm,
+                "raw_value_mm": req.raw_value_mm,
+                "note": req.note,
+            }
+        ]
+    else:
+        raise HTTPException(status_code=400, detail="Payload penyesuaian deterministik tidak lengkap.")
+
+    try:
+        return upsert_deterministic_adjustments(payload_items, operator=operator)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal menyimpan penyesuaian deterministik: {e}")
+
+
+@app.put(
+    "/api/forecasts/adjust/probability",
+    tags=["Forecast Inline Adjustments"],
+    summary="Save or update non-destructive probabilistic (BN/N/AN %) forecaster adjustments (sum == 100%)",
+)
+def adjust_probability_forecast_endpoint(
+    req: ForecastProbabilityAdjustRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    from backend.forecast_adjustment_service import upsert_probability_adjustments
+
+    operator = str((current_user or {}).get("username") or (current_user or {}).get("sub") or "OPERATOR_BMKG")
+    if req.items:
+        payload_items = [it.model_dump() for it in req.items]
+    elif req.station_id and req.target_period and req.bn is not None and req.n is not None and req.an is not None:
+        payload_items = [
+            {
+                "resolution": req.resolution or "DASARIAN",
+                "target_period": req.target_period,
+                "vintage": req.vintage or "",
+                "station_id": req.station_id,
+                "bn": req.bn,
+                "n": req.n,
+                "an": req.an,
+                "note": req.note,
+            }
+        ]
+    else:
+        raise HTTPException(status_code=400, detail="Payload penyesuaian probabilitas tidak lengkap.")
+
+    try:
+        return upsert_probability_adjustments(payload_items, operator=operator)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal menyimpan penyesuaian probabilitas: {e}")
+
+
+@app.delete(
+    "/api/forecasts/adjust/{forecast_type}",
+    tags=["Forecast Inline Adjustments"],
+    summary="Reset an adjusted forecast cell/row back to original raw ECMWF model value",
+)
+def reset_forecast_adjustment_endpoint(
+    forecast_type: str,
+    resolution: str = Query("DASARIAN", description="DASARIAN | BULANAN"),
+    target_period: str = Query(..., description="Target period e.g. 2026-10-das3 or 2026-10"),
+    station_id: str = Query(..., description="Canonical station ID"),
+    vintage: Optional[str] = Query("", description="Vintage issue date YYYY-MM-DD"),
+    current_user: dict = Depends(get_current_user),
+):
+    from backend.forecast_adjustment_service import delete_forecast_adjustment
+
+    try:
+        return delete_forecast_adjustment(
+            forecast_type=forecast_type,
+            resolution=resolution,
+            target_period=target_period,
+            station_id=station_id,
+            vintage=vintage,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal mengembalikan nilai asli prakiraan: {e}")
+
+
+# ==============================================================================
+# READ-ONLY EXTERNAL RAINFALL API & KEY MANAGEMENT (SPRINT 2.14)
+# ==============================================================================
+def require_external_api_key(
+    request: Request,
+    api_key: Optional[str] = Query(None, description="Read-only external API key"),
+) -> Dict[str, Any]:
+    from backend.external_api_service import verify_external_api_key
+
+    provided = request.headers.get("x-api-key") or request.headers.get("X-API-Key") or api_key
+    meta = verify_external_api_key(provided)
+    if not meta:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Kunci akses API tidak valid, kosong, atau telah dicabut.",
+            headers={"WWW-Authenticate": "ApiKey"},
+        )
+    return meta
+
+
+@app.get(
+    "/api/system/external-api-keys",
+    tags=["External API Keys"],
+    summary="List read-only external API keys (operator authenticated)",
+)
+def list_external_api_keys_endpoint(current_user: dict = Depends(get_current_user)):
+    from backend.external_api_service import list_external_api_keys
+
+    try:
+        return list_external_api_keys()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal memuat daftar kunci akses API: {e}")
+
+
+@app.post(
+    "/api/system/external-api-keys",
+    tags=["External API Keys"],
+    summary="Create a new revocable read-only external API key (plaintext shown once)",
+)
+def create_external_api_key_endpoint(
+    req: ExternalApiKeyCreateRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    from backend.external_api_service import create_external_api_key
+
+    operator = str((current_user or {}).get("username") or (current_user or {}).get("sub") or "OPERATOR_BMKG")
+    try:
+        key_data = create_external_api_key(key_name=req.key_name, created_by=operator)
+        return {"status": "OK", "key": key_data}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal membuat kunci akses API: {e}")
+
+
+@app.delete(
+    "/api/system/external-api-keys/{key_id}",
+    tags=["External API Keys"],
+    summary="Revoke a read-only external API key",
+)
+def revoke_external_api_key_endpoint(
+    key_id: int,
+    current_user: dict = Depends(get_current_user),
+):
+    from backend.external_api_service import revoke_external_api_key
+
+    try:
+        return revoke_external_api_key(key_id=key_id)
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal mencabut kunci akses API: {e}")
+
+
+_EXTERNAL_CORS_HEADERS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "X-API-Key, Content-Type",
+}
+
+
+@app.get(
+    "/api/external/v1/stations",
+    tags=["External Read-Only Rainfall API"],
+    summary="List canonical 57 Kepulauan Riau rainfall stations (JSON or CSV)",
+)
+def external_v1_stations_endpoint(
+    region: Optional[str] = Query(None, description="Optional region/kabupaten filter"),
+    station_type: Optional[str] = Query(None, description="Optional MANUAL | ARG"),
+    format: str = Query("json", description="json | csv"),
+    _api_key_meta: Dict[str, Any] = Depends(require_external_api_key),
+):
+    from backend.external_api_service import get_external_stations, rows_to_csv_bytes
+
+    fmt = str(format or "json").strip().lower()
+    if fmt not in ("json", "csv"):
+        raise HTTPException(status_code=400, detail="Parameter 'format' harus 'json' atau 'csv'.")
+
+    try:
+        result = get_external_stations(region=region, station_type=station_type)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+    if fmt == "csv":
+        csv_bytes = rows_to_csv_bytes(
+            result["data"],
+            fallback_columns=[
+                "station_id", "station_code", "station_name", "region",
+                "kabupaten_kota", "lat", "lon", "station_type", "status",
+            ],
+        )
+        headers = {
+            **_EXTERNAL_CORS_HEADERS,
+            "Content-Disposition": 'attachment; filename="dss_pik_stations_kepri.csv"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        }
+        return Response(content=csv_bytes, media_type="text/csv; charset=utf-8", headers=headers)
+
+    return JSONResponse(content=result, headers=_EXTERNAL_CORS_HEADERS)
+
+
+@app.get(
+    "/api/external/v1/rainfall",
+    tags=["External Read-Only Rainfall API"],
+    summary="Read-only rainfall observations filtered by station/region and period/full-series (JSON or CSV)",
+)
+def external_v1_rainfall_endpoint(
+    station_id: Optional[str] = Query(None, description="Single or comma-separated station IDs"),
+    region: Optional[str] = Query(None, description="Region / kabupaten name (case-insensitive)"),
+    start_date: Optional[str] = Query(None, description="YYYY-MM-DD (optional when series=all)"),
+    end_date: Optional[str] = Query(None, description="YYYY-MM-DD (optional when series=all)"),
+    series: str = Query("range", description="range | all"),
+    agg: str = Query("daily", description="daily | dekadal | monthly | sum"),
+    format: str = Query("json", description="json | csv"),
+    _api_key_meta: Dict[str, Any] = Depends(require_external_api_key),
+):
+    from backend.external_api_service import get_external_rainfall, rows_to_csv_bytes
+
+    fmt = str(format or "json").strip().lower()
+    if fmt not in ("json", "csv"):
+        raise HTTPException(status_code=400, detail="Parameter 'format' harus 'json' atau 'csv'.")
+
+    try:
+        result = get_external_rainfall(
+            station_id=station_id,
+            region=region,
+            start_date=start_date,
+            end_date=end_date,
+            series=series,
+            agg=agg,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal mengambil data curah hujan: {e}")
+
+    if fmt == "csv":
+        fallback_cols = (
+            ["station_id", "station_name", "region", "date", "rainfall_mm", "status_flag"]
+            if agg == "daily"
+            else (
+                ["station_id", "station_name", "region", "period", "rainfall_total_mm", "rain_days", "valid_days", "expected_days", "completeness_pct"]
+                if agg in ("dekadal", "monthly")
+                else ["station_id", "station_name", "region", "start_date", "end_date", "rainfall_total_mm", "max_daily_mm", "rain_days", "valid_days", "expected_days", "completeness_pct"]
+            )
+        )
+        csv_bytes = rows_to_csv_bytes(result["data"], fallback_columns=fallback_cols)
+        tag = re.sub(r"[^A-Za-z0-9_-]+", "_", (station_id or region or "kepri").strip())[:40] or "kepri"
+        fname = f"dss_pik_rainfall_{agg}_{tag}.csv"
+        headers = {
+            **_EXTERNAL_CORS_HEADERS,
+            "Content-Disposition": f'attachment; filename="{fname}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        }
+        return Response(content=csv_bytes, media_type="text/csv; charset=utf-8", headers=headers)
+
+    return JSONResponse(content=result, headers=_EXTERNAL_CORS_HEADERS)
+
+
+# ==============================================================================
 # PRODUCTION SPA STATIC SERVING (Served only when CEWS_SERVE_FRONTEND=true)
 # ==============================================================================
 if SERVE_FRONTEND:

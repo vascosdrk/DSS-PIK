@@ -528,6 +528,22 @@ def get_annual_verification_summary(
         if sid not in fc_by_period.setdefault(pkey, {}):
             fc_by_period[pkey][sid] = round(float(r["value_mm"]), 2)
 
+    # Apply non-destructive forecaster inline adjustments for this year
+    try:
+        from backend.forecast_adjustment_service import get_deterministic_overrides_bulk
+
+        bulk_ov = get_deterministic_overrides_bulk(resolution=res, target_year=y)
+        for pkey, v_str in fc_latest_vintage.items():
+            m_num, d_num = pkey
+            tp = f"{y:04d}-{m_num:02d}-das{d_num}" if res == "DASARIAN" else f"{y:04d}-{m_num:02d}"
+            v_key = str(v_str)[:10]
+            for sid in manual_ids:
+                ov_val = bulk_ov.get((tp, v_key, sid))
+                if ov_val is not None:
+                    fc_by_period.setdefault(pkey, {})[sid] = round(float(ov_val), 2)
+    except Exception:
+        pass
+
     periods: List[Dict[str, Any]] = []
     period_keys = (
         [(m, d) for m in range(1, 13) for d in (1, 2, 3)]

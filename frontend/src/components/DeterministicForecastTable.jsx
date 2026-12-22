@@ -7,6 +7,9 @@ import {
   UploadCloud,
   ShieldAlert,
   Calendar,
+  Edit3,
+  Check,
+  X,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 import './ProbabilityDataTable.css';
@@ -36,6 +39,15 @@ export default function DeterministicForecastTable({
   // Filters State
   const [searchQuery, setSearchQuery] = useState('');
   const [kabupatenFilter, setKabupatenFilter] = useState('ALL');
+
+  // Inline Adjustment State (Sprint 2.14)
+  const [editMode, setEditMode] = useState(false);
+  const [editingRow, setEditingRow] = useState(null);
+  const [editValueMm, setEditValueMm] = useState('');
+  const [editNote, setEditNote] = useState('');
+  const [savingAdjust, setSavingAdjust] = useState(false);
+  const [adjustError, setAdjustError] = useState('');
+  const [adjustBanner, setAdjustBanner] = useState('');
 
   const normalizedRes = resolutionMode === 'BULANAN' ? 'BULANAN' : 'DASARIAN';
 
@@ -223,6 +235,91 @@ export default function DeterministicForecastTable({
   };
 
   const hasData = dependentPeriodsList.length > 0 && rows.length > 0;
+  const adjustedOverridesCount = useMemo(
+    () => rows.filter((r) => Boolean(r.is_adjusted)).length,
+    [rows]
+  );
+
+  const openDetEditor = (row) => {
+    if (!editMode) return;
+    setEditingRow(row);
+    setEditValueMm(row.value_mm !== null && row.value_mm !== undefined ? String(row.value_mm) : '');
+    setEditNote(row.adjustment_note || '');
+    setAdjustError('');
+  };
+
+  const closeDetEditor = () => {
+    setEditingRow(null);
+    setAdjustError('');
+  };
+
+  const handleSaveDetAdjustment = async (e) => {
+    e.preventDefault();
+    if (!editingRow) return;
+    const numVal = Number(String(editValueMm).replace(',', '.'));
+    if (!Number.isFinite(numVal) || numVal < 0) {
+      setAdjustError('Nilai curah hujan harus berupa angka >= 0 mm.');
+      return;
+    }
+    setSavingAdjust(true);
+    setAdjustError('');
+    try {
+      const res = await authFetch(API_ENDPOINTS.FORECAST_ADJUST_DETERMINISTIC, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: [
+            {
+              resolution: normalizedRes,
+              target_period: selectedPeriodId,
+              vintage: activeIssue || editingRow.issue_date || '',
+              station_id: editingRow.station_id,
+              value_mm: numVal,
+              raw_value_mm: editingRow.raw_value ?? editingRow.value_mm,
+              note: editNote.trim() || null,
+            },
+          ],
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `Gagal menyimpan penyesuaian (HTTP ${res.status})`);
+      }
+      setAdjustBanner(`Penyesuaian untuk ${editingRow.station_name} berhasil disimpan.`);
+      setEditingRow(null);
+      fetchDeterministicData();
+    } catch (err) {
+      setAdjustError(err.message || 'Gagal menyimpan penyesuaian.');
+    } finally {
+      setSavingAdjust(false);
+    }
+  };
+
+  const handleResetDetAdjustment = async () => {
+    if (!editingRow) return;
+    setSavingAdjust(true);
+    setAdjustError('');
+    try {
+      const url = API_ENDPOINTS.FORECAST_ADJUST_RESET('deterministic', {
+        resolution: normalizedRes,
+        target_period: selectedPeriodId,
+        vintage: activeIssue || editingRow.issue_date || '',
+        station_id: editingRow.station_id,
+      });
+      const res = await authFetch(url, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `Gagal mengembalikan ke nilai asli (HTTP ${res.status})`);
+      }
+      setAdjustBanner(`Nilai ${editingRow.station_name} dikembalikan ke nilai asli model.`);
+      setEditingRow(null);
+      fetchDeterministicData();
+    } catch (err) {
+      setAdjustError(err.message || 'Gagal mereset nilai penyesuaian.');
+    } finally {
+      setSavingAdjust(false);
+    }
+  };
 
   return (
     <div className="prob-v2-page">
@@ -345,10 +442,48 @@ export default function DeterministicForecastTable({
           </div>
           )}
 
-          <div className="prob-v2-count-summary">
-            Menampilkan <strong>{filteredRows.length}</strong> dari <strong>{rows.length}</strong> pos
+          <div className="prob-v2-count-summary flex items-center flex-wrap gap-2">
+            {adjustedOverridesCount > 0 && (
+              <span className="fc-adj-count-pill">
+                {adjustedOverridesCount} nilai disesuaikan
+              </span>
+            )}
+            <button
+              type="button"
+              className={`fc-edit-toggle-btn ${editMode ? 'active' : ''}`}
+              onClick={() => {
+                setEditMode((prev) => !prev);
+                setEditingRow(null);
+                setAdjustBanner('');
+              }}
+              title="Aktifkan mode penyesuaian nilai prakiraan tanpa menimpa data asli model"
+            >
+              <Edit3 size={13} />
+              <span>{editMode ? 'Selesai Edit' : 'Edit / Sesuaikan'}</span>
+            </button>
+            <span>
+              Menampilkan <strong>{filteredRows.length}</strong> dari <strong>{rows.length}</strong> pos
+            </span>
           </div>
         </div>
+
+        {editMode && (
+          <div className="fc-edit-mode-bar" role="status">
+            <span>
+              <strong>Mode Penyesuaian Aktif:</strong> Klik sel <strong>Curah Hujan (mm)</strong> pada baris pos untuk menyesuaikan nilai atau mengembalikan ke nilai asli model.
+            </span>
+          </div>
+        )}
+
+        {adjustBanner && (
+          <div className="fc-adjust-toast" role="status">
+            <Check size={14} />
+            <span>{adjustBanner}</span>
+            <button type="button" onClick={() => setAdjustBanner('')} aria-label="Tutup notifikasi">
+              <X size={13} />
+            </button>
+          </div>
+        )}
 
         <div className="prob-v2-filter-row">
           <div className="prob-v2-field prob-v2-field-period">
@@ -555,15 +690,33 @@ export default function DeterministicForecastTable({
                         )}
                       </td>
                       <td>{r.kabupaten || '—'}</td>
-                      <td className="col-num">
-                        {r.value_mm !== null && r.value_mm !== undefined ? (
-                          <span className="ensmean-val-mm">
-                            {r.value_mm_display ?? Number(r.value_mm).toFixed(4)}
-                            <span className="ensmean-val-unit">{r.unit || 'mm'}</span>
-                          </span>
-                        ) : (
-                          <span className="prob-v2-val-empty">—</span>
-                        )}
+                      <td
+                        className={`col-num ${editMode ? 'fc-cell-editable' : ''} ${r.is_adjusted ? 'fc-cell-adjusted' : ''}`}
+                        onClick={() => openDetEditor(r)}
+                        title={
+                          r.is_adjusted
+                            ? `Nilai Asli Model: ${r.raw_value !== null && r.raw_value !== undefined ? Number(r.raw_value).toFixed(2) : '—'} mm · Penyesuaian: ${Number(r.value_mm).toFixed(2)} mm${r.adjustment_note ? ` · Alasan: ${r.adjustment_note}` : ''}`
+                            : editMode
+                              ? 'Klik untuk menyesuaikan nilai curah hujan (mm)'
+                              : undefined
+                        }
+                      >
+                        <div className="fc-cell-val-wrap">
+                          {r.value_mm !== null && r.value_mm !== undefined ? (
+                            <span className="ensmean-val-mm">
+                              {r.value_mm_display ?? Number(r.value_mm).toFixed(4)}
+                              <span className="ensmean-val-unit">{r.unit || 'mm'}</span>
+                            </span>
+                          ) : (
+                            <span className="prob-v2-val-empty">—</span>
+                          )}
+                          {r.is_adjusted && (
+                            <span className="fc-adjusted-badge">Disesuaikan</span>
+                          )}
+                          {editMode && (
+                            <Edit3 size={12} className="fc-edit-cell-icon" aria-hidden="true" />
+                          )}
+                        </div>
                       </td>
                       <td className="col-center">
                         {r.adjustment_status === 'ADJUSTED' ? (
@@ -628,6 +781,102 @@ export default function DeterministicForecastTable({
           </div>
         </div>
       </div>
+
+      {/* Inline Adjustment Popover Modal (Deterministik) */}
+      {editingRow && (
+        <div className="fc-adj-modal-backdrop" onClick={closeDetEditor}>
+          <div className="fc-adj-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="fc-adj-modal-head">
+              <div>
+                <h4 className="fc-adj-modal-title">Penyesuaian Prakiraan Deterministik</h4>
+                <p className="fc-adj-modal-sub">
+                  {editingRow.station_name} ({editingRow.station_id}) · Periode {selectedPeriodId}
+                </p>
+              </div>
+              <button type="button" className="fc-adj-close-btn" onClick={closeDetEditor} aria-label="Tutup">
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveDetAdjustment} className="fc-adj-form">
+              <div className="fc-adj-raw-box">
+                <span>Nilai Asli Model:</span>
+                <strong className="font-mono">
+                  {(editingRow.raw_value ?? editingRow.value_mm) !== null &&
+                  (editingRow.raw_value ?? editingRow.value_mm) !== undefined
+                    ? `${Number(editingRow.raw_value ?? editingRow.value_mm).toFixed(2)} mm`
+                    : 'Tidak tersedia'}
+                </strong>
+              </div>
+
+              <label className="fc-adj-field">
+                <span>Nilai Penyesuaian (mm)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  autoFocus
+                  className="fc-adj-input font-mono"
+                  value={editValueMm}
+                  onChange={(e) => setEditValueMm(e.target.value)}
+                />
+              </label>
+
+              <label className="fc-adj-field">
+                <span>Catatan Alasan (Opsional)</span>
+                <input
+                  type="text"
+                  maxLength={300}
+                  className="fc-adj-input"
+                  placeholder="Contoh: Koreksi lokal berdasarkan tren observasi"
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                />
+              </label>
+
+              {adjustError && (
+                <div className="fc-adj-error" role="alert">
+                  <AlertCircle size={14} />
+                  <span>{adjustError}</span>
+                </div>
+              )}
+
+              <div className="fc-adj-actions">
+                {editingRow.is_adjusted && (
+                  <button
+                    type="button"
+                    className="fc-adj-btn-reset"
+                    disabled={savingAdjust}
+                    onClick={handleResetDetAdjustment}
+                  >
+                    <RotateCcw size={13} />
+                    <span>Reset ke Asli</span>
+                  </button>
+                )}
+                <div className="fc-adj-actions-right">
+                  <button
+                    type="button"
+                    className="fc-adj-btn-cancel"
+                    onClick={closeDetEditor}
+                    disabled={savingAdjust}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="fc-adj-btn-save"
+                    disabled={savingAdjust}
+                  >
+                    <Check size={14} />
+                    <span>{savingAdjust ? 'Menyimpan...' : 'Simpan'}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
