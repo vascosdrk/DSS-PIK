@@ -6,13 +6,15 @@ useDefault = true
 [[rules]]
 id = "dsspik-external-api-key"
 description = "DSS-PIK Read-Only External API Key"
-regex = '''dsspik_[A-Za-z0-9_\-]{20,}'''
+regex = '''(dsspik_[A-Za-z0-9_\-]{20,})'''
+secretGroup = 1
 keywords = ["dsspik_"]
 
 [[rules]]
-id = "dsspik-hardcoded-jwt-or-db-password"
-description = "Hardcoded DSS-PIK JWT/Session Secret, Database Password, Admin Password, or External API Key"
-regex = '''(?im)\b(?:CEWS_JWT_SECRET|CEWS_DB_PASSWORD|CEWS_ADMIN_PASSWORD|CEWS_EXTERNAL_API_KEY|DSS_PIK_SESSION_SECRET|DSS_PIK_PASSWORD)(?:[ \t]*[:=][ \t]*["']([A-Za-z0-9!@#$%^&*_\-+=./]{8,})["']|=[A-Za-z0-9!@#$%^&*_\-+=./]{8,}(?:[ \t]*$|[ \t]+#))'''
+id = "dsspik-hardcoded-quoted-secret"
+description = "Hardcoded Quoted DSS-PIK JWT/Session Secret, Database Password, Admin Password, or External API Key"
+regex = '''(?i)\b(?:CEWS_JWT_SECRET|CEWS_DB_PASSWORD|CEWS_ADMIN_PASSWORD|CEWS_EXTERNAL_API_KEY|DSS_PIK_SESSION_SECRET|DSS_PIK_PASSWORD)[ \t]*[:=][ \t]*["']([A-Za-z0-9!@#$%^&*_\-+=./]{8,})["']'''
+secretGroup = 1
 keywords = [
   "cews_jwt_secret",
   "cews_db_password",
@@ -23,7 +25,30 @@ keywords = [
 ]
 
   [[rules.allowlists]]
-  description = "Ignore Python runtime env lookups, CSPRNG generators, and variable assignments"
+  description = "Ignore Python runtime env lookups and CSPRNG generators"
+  regexTarget = "line"
+  regexes = [
+    '''os\.getenv\(''',
+    '''os\.environ\.get\(''',
+    '''secrets\.token_(?:hex|urlsafe|bytes)\(''',
+  ]
+
+[[rules]]
+id = "dsspik-hardcoded-env-secret"
+description = "Hardcoded Unquoted .env DSS-PIK JWT/Session Secret, Database Password, Admin Password, or External API Key"
+regex = '''(?im)\b(?:CEWS_JWT_SECRET|CEWS_DB_PASSWORD|CEWS_ADMIN_PASSWORD|CEWS_EXTERNAL_API_KEY|DSS_PIK_SESSION_SECRET|DSS_PIK_PASSWORD)=([A-Za-z0-9!@#$%^&*_\-+=./]{8,})(?:[ \t]*$|[ \t]+#)'''
+secretGroup = 1
+keywords = [
+  "cews_jwt_secret",
+  "cews_db_password",
+  "cews_admin_password",
+  "cews_external_api_key",
+  "dss_pik_session_secret",
+  "dss_pik_password",
+]
+
+  [[rules.allowlists]]
+  description = "Ignore Python runtime env lookups and CSPRNG generators"
   regexTarget = "line"
   regexes = [
     '''os\.getenv\(''',
@@ -41,9 +66,8 @@ paths = [
   '''package-lock\.json$''',
 ]
 regexes = [
+  '''(?i)^your_[a-z0-9_]+$''',
   '''MASUKKAN_KUNCI_API_ANDA''',
-  '''your_[A-Za-z0-9_]*_here''',
-  '''your_own_strong_password''',
   '''REPLACE_WITH_[A-Z0-9_]+''',
   '''generate_unique_random_secret''',
   '''changeme''',
