@@ -46,9 +46,23 @@ def test_gitleaks_toml_syntax_extend_and_custom_rules():
     assert "dsspik-hardcoded-jwt-or-db-password" in by_id
     pwd_rule = by_id["dsspik-hardcoded-jwt-or-db-password"]
     pwd_re = re.compile(pwd_rule["regex"])
-    synthetic_assign = "CEWS_DB_PASSWORD=" + "".join(["Pr0d", "S3cr3t", "Key99"])
-    assert pwd_re.search(synthetic_assign) is not None
+
+    # Synthetic hardcoded literals MUST still match (.env unquoted & quoted literal)
+    synthetic_env_assign = "CEWS_DB_PASSWORD=" + "".join(["Pr0d", "S3cr3t", "Key99"])
+    synthetic_quoted_assign = 'CEWS_DB_PASSWORD = "' + "".join(["Pr0d", "S3cr3t", "Key99"]) + '"'
+    assert pwd_re.search(synthetic_env_assign) is not None
+    assert pwd_re.search(synthetic_quoted_assign) is not None
     assert pwd_re.search("CEWS_DB_PASSWORD=") is None
+
+    # Runtime Python expressions and variable references MUST NOT trigger false positives
+    for safe_runtime_line in (
+        "DSS_PIK_SESSION_SECRET = session_secret",
+        "DSS_PIK_SESSION_SECRET = secrets.token_hex(32)",
+        'DSS_PIK_SESSION_SECRET = secrets.token_urlsafe(32)',
+        'CEWS_DB_PASSWORD = os.getenv("CEWS_DB_PASSWORD", "")',
+        'DSS_PIK_PASSWORD = os.environ.get("DSS_PIK_PASSWORD", "")',
+    ):
+        assert pwd_re.search(safe_runtime_line) is None, f"Runtime line should not match: {safe_runtime_line}"
 
 
 def test_gitleaks_allowlist_precision_without_blanket_test_exclusion():

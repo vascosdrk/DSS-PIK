@@ -336,7 +336,7 @@ def test_external_api_key_auth_lifecycle_and_401_enforcement():
     assert exc_missing.value.status_code == 401
 
     with pytest.raises(HTTPException) as exc_bad:
-        require_external_api_key(_make_fake_request({"X-API-Key": "invalid_key_123"}), api_key=None)
+        require_external_api_key(_make_fake_request({"X-API-Key": "mock_invalid_key"}), api_key=None)
     assert exc_bad.value.status_code == 401
 
     # Create a revocable read-only key

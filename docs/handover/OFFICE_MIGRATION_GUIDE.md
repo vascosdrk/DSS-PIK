@@ -126,7 +126,7 @@ Pastikan perintah `npm run build` selesai dengan status sukses (`Exit Code: 0`).
    CEWS_DB_PORT=3306
    CEWS_DB_NAME=cews_db
    CEWS_DB_USER=root
-   CEWS_DB_PASSWORD=password_mariadb_kantor
+   CEWS_DB_PASSWORD=your_db_password_here
    ```
 
 ### Pemeriksaan Path Hardcoded
