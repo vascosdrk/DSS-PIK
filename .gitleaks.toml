@@ -1,0 +1,52 @@
+title = "DSS-PIK BMKG Kepulauan Riau — Gitleaks Secret Scanning Config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "dsspik-external-api-key"
+description = "DSS-PIK Read-Only External API Key"
+regex = '''dsspik_[A-Za-z0-9_\-]{20,}'''
+keywords = ["dsspik_"]
+
+[[rules]]
+id = "dsspik-hardcoded-jwt-or-db-password"
+description = "Hardcoded DSS-PIK JWT/Session Secret, Database Password, Admin Password, or External API Key"
+regex = '''(?i)\b(?:CEWS_JWT_SECRET|CEWS_DB_PASSWORD|CEWS_ADMIN_PASSWORD|CEWS_EXTERNAL_API_KEY|DSS_PIK_SESSION_SECRET|DSS_PIK_PASSWORD)\s*[:=]\s*["']?([A-Za-z0-9!@#$%^&*_\-+=./]{8,})["']?'''
+secretGroup = 1
+keywords = [
+  "cews_jwt_secret",
+  "cews_db_password",
+  "cews_admin_password",
+  "cews_external_api_key",
+  "dss_pik_session_secret",
+  "dss_pik_password",
+]
+
+[allowlist]
+description = "Allow template environment examples, lockfiles, and explicit mock/placeholder tokens"
+paths = [
+  '''deploy/env/\.env(\.[a-z0-9_-]+)?\.example$''',
+  '''deploy/\.env(\.[a-z0-9_-]+)?\.example$''',
+  '''frontend/\.env\.example$''',
+  '''\.env\.example$''',
+  '''package-lock\.json$''',
+]
+regexes = [
+  '''MASUKKAN_KUNCI_API_ANDA''',
+  '''your_[A-Za-z0-9_]*_here''',
+  '''your_own_strong_password''',
+  '''REPLACE_WITH_[A-Z0-9_]+''',
+  '''generate_unique_random_secret''',
+  '''changeme''',
+  '''dummy_[A-Za-z0-9_\-]+''',
+  '''mock_[A-Za-z0-9_\-]+''',
+  '''test_secret[A-Za-z0-9_\-]*''',
+  '''test_pass[A-Za-z0-9_\-]*''',
+  '''test_admin[A-Za-z0-9_\-]*''',
+  '''test_root[A-Za-z0-9_\-]*''',
+  '''dsspik_test_[A-Za-z0-9_\-]*''',
+  '''dsspik_dummy_[A-Za-z0-9_\-]*''',
+  '''dsspik_example_[A-Za-z0-9_\-]*''',
+  '''\$\{[A-Z0-9_]+(?::[-?][^}]*)?\}''',
+]

@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+# ==============================================================================
+# DSS-PIK BMKG Kepulauan Riau — Local Pre-Commit Secret Scanning Hook (Gitleaks)
+# Activate once per clone: git config core.hooksPath .githooks
+# ==============================================================================
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --config=.gitleaks.toml --redact
+  STATUS=$?
+  if [ "$STATUS" -ne 0 ]; then
+    echo ""
+    echo "[BLOKIR KEAMANAN / SECURITY BLOCK] Gitleaks mendeteksi potensi secret/kunci API pada berkas yang di-stage!"
+    echo "Periksa dan hapus kredensial (mis. .env, password, atau kunci dsspik_...) sebelum melakukan commit."
+    echo "Jika kredensial sempat terekspos, segera cabut/rotasi kunci tersebut."
+    echo ""
+    exit "$STATUS"
+  fi
+else
+  echo "[INFO KEAMANAN] Binary 'gitleaks' belum terpasang pada PATH (pemindaian pre-commit dilewati)."
+  echo "  Pasang Gitleaks agar pemeriksaan secret otomatis aktif sebelum commit:"
+  echo "  - Windows : winget install Gitleaks.Gitleaks"
+  echo "  - macOS   : brew install gitleaks"
+  echo "  - Linux/WSL: https://github.com/gitleaks/gitleaks/releases"
+fi
+
+exit 0
