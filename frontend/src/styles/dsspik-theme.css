@@ -1,0 +1,1607 @@
+/* ============================================================================
+   DSS-PIK Theme Integration Layer — Dozen Skin "nordic-slate" & "light"
+   ----------------------------------------------------------------------------
+   Maps DSS-PIK institutional components onto vendored Dozen Skin tokens
+   (frontend/src/styles/dozen-skin/tokens.css) under [data-theme="nordic-slate"]
+   while preserving the original Light appearance under [data-theme="light"].
+
+   Design Invariants:
+   1. Solid opaque content planes (--surface / --surface-2) for all data tables,
+      KPI cards, forms, modals, and drawers.
+   2. Optical chrome (.ds-lens) ONLY on top header & floating date popover;
+      NEVER applied to Leaflet maps or scrolling tables.
+   3. BMKG meteorological semantic colors (PDCHT/PDKM AMAN/Waspada/Siaga/Awas,
+      HTH, ASH/PSH, SPI dry/wet scales, Leaflet tiles/polygons/markers, and GIS
+      preview imagery) remain strictly untouched.
+   ========================================================================== */
+
+/* ----------------------------------------------------------------------------
+   0. SHARED THEME TOGGLE BUTTON (LIGHT & NORDIC SLATE)
+   -------------------------------------------------------------------------- */
+.btn-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.btn-theme-toggle:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+}
+
+.btn-theme-toggle:focus-visible {
+  outline: 2px solid #7ab3e0;
+  outline-offset: 2px;
+}
+
+@media (max-width: 1440px) {
+  .btn-theme-toggle {
+    padding: 5px 9px;
+    font-size: 0.72rem;
+  }
+}
+
+/* ============================================================================
+   NORDIC SLATE THEME ([data-theme="nordic-slate"])
+   ========================================================================== */
+:root[data-theme="nordic-slate"] {
+  /* Rebind legacy DSS-PIK tokens to Dozen Skin Nordic Slate palette */
+  --color-paper: var(--ground);
+  --color-paper-2: var(--surface-2);
+  --color-paper-3: var(--surface);
+  --color-paper-4: #313d4f;
+
+  --bmkg-header-bg: var(--lens-solid);
+  --bmkg-header-border-color: var(--separator);
+  --bmkg-primary: var(--tint);
+  --bmkg-primary-hover: var(--tint-hover);
+
+  --color-ink: var(--label);
+  --color-ink-2: var(--label-2);
+  --color-muted: var(--label-3);
+
+  --color-rule: var(--separator);
+  --color-rule-2: rgba(214, 228, 244, 0.22);
+
+  --color-accent: var(--tint);
+  --color-accent-2: var(--tint-hover);
+  --color-accent-wash: var(--tint-soft);
+  --color-accent-ink: var(--on-tint);
+  --color-focus: var(--tint);
+
+  --color-graphite: var(--ground-2);
+  --color-graphite-ink: var(--label);
+
+  --bg-app: var(--ground);
+  --bg-card: var(--surface);
+  --text-primary: var(--label);
+  --text-secondary: var(--label-2);
+  --text-muted: var(--label-3);
+  --border-light: var(--separator);
+  --border-subtle: rgba(214, 228, 244, 0.22);
+  --border-sage: var(--separator);
+
+  --green-forest: var(--tint);
+  --green-deep: var(--label);
+  --green-sage: var(--label-3);
+  --green-light: var(--tint-soft);
+  --green-subtle: var(--surface-2);
+
+  /* Preserve BMKG Meteorological Warning Hue Family with Dark-Surface AA Legibility */
+  --color-normal-bg: rgba(22, 163, 74, 0.16);
+  --color-normal-border: rgba(74, 222, 128, 0.36);
+  --color-normal-text: #86efac;
+
+  --color-waspada-bg: rgba(202, 138, 4, 0.18);
+  --color-waspada-border: rgba(250, 204, 21, 0.42);
+  --color-waspada-text: #fde047;
+
+  --color-siaga-bg: rgba(234, 88, 12, 0.2);
+  --color-siaga-border: rgba(251, 146, 60, 0.45);
+  --color-siaga-text: #fdba74;
+
+  --color-awas-bg: rgba(220, 38, 38, 0.2);
+  --color-awas-border: rgba(248, 113, 113, 0.46);
+  --color-awas-text: #fca5a5;
+
+  --color-incomplete-bg: rgba(148, 168, 194, 0.14);
+  --color-incomplete-border: rgba(148, 168, 194, 0.32);
+  --color-incomplete-text: var(--label-2);
+
+  --shadow-card: var(--card-shadow);
+  --shadow-sm: var(--card-shadow);
+  --shadow-md: var(--card-shadow-h);
+}
+
+/* ----------------------------------------------------------------------------
+   1. GLOBAL CANVAS, TYPOGRAPHY & SCROLLBARS
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"],
+:root[data-theme="nordic-slate"] body {
+  background-color: var(--ground) !important;
+  background-image:
+    radial-gradient(ellipse 68% 48% at 10% 0%, var(--ambient-1), transparent 72%),
+    radial-gradient(ellipse 56% 44% at 92% 6%, var(--ambient-2), transparent 74%) !important;
+  background-attachment: fixed;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .app-container,
+:root[data-theme="nordic-slate"] .app-shell-body,
+:root[data-theme="nordic-slate"] .app-shell-main,
+:root[data-theme="nordic-slate"] .main-content,
+:root[data-theme="nordic-slate"] .data-tab-main,
+:root[data-theme="nordic-slate"] .data-center-wrapper,
+:root[data-theme="nordic-slate"] .rainfall-tab-main {
+  background-color: transparent;
+  color: var(--label);
+}
+
+:root[data-theme="nordic-slate"] ::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+:root[data-theme="nordic-slate"] ::-webkit-scrollbar-track {
+  background: var(--ground-2);
+}
+
+:root[data-theme="nordic-slate"] ::-webkit-scrollbar-thumb {
+  background: rgba(148, 168, 194, 0.3);
+  border-radius: 999px;
+  border: 2px solid var(--ground-2);
+}
+
+:root[data-theme="nordic-slate"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 168, 194, 0.48);
+}
+
+/* ----------------------------------------------------------------------------
+   2. TOP HEADER (OPTICAL CHROME .ds-lens) & LEFT SIDEBAR ICON RAIL
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .header-container.ds-lens {
+  background: var(--lens-bg) !important;
+  border-bottom: 1px solid var(--lens-rim-2) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .header-brand-title {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .header-subtitle,
+:root[data-theme="nordic-slate"] .meta-label,
+:root[data-theme="nordic-slate"] .meta-icon {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .meta-value {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .operator-badge-pill {
+  background: rgba(148, 168, 194, 0.14) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-theme-toggle {
+  background: rgba(122, 179, 224, 0.14);
+  border-color: rgba(122, 179, 224, 0.34);
+  color: var(--tint-text);
+}
+
+:root[data-theme="nordic-slate"] .btn-theme-toggle:hover {
+  background: rgba(122, 179, 224, 0.24);
+  border-color: var(--tint);
+  color: var(--label);
+}
+
+/* Single tinted primary CTA in the top header */
+:root[data-theme="nordic-slate"] .btn-refresh {
+  background: var(--tint) !important;
+  border-color: var(--tint) !important;
+  color: var(--on-tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-refresh:hover:not(:disabled) {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-logout {
+  background: transparent !important;
+  border-color: var(--separator) !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-logout:hover {
+  background: var(--fill) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .sidebar-icon-rail,
+:root[data-theme="nordic-slate"] .sidebar-rail-inner {
+  background: var(--ground-2) !important;
+  border-right-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .sidebar-rail-btn,
+:root[data-theme="nordic-slate"] .sidebar-rail-item {
+  color: var(--label-3);
+}
+
+:root[data-theme="nordic-slate"] .sidebar-rail-btn:hover,
+:root[data-theme="nordic-slate"] .sidebar-rail-item:hover {
+  background: var(--fill);
+  color: var(--label);
+}
+
+:root[data-theme="nordic-slate"] .sidebar-rail-btn.active,
+:root[data-theme="nordic-slate"] .sidebar-rail-item.active {
+  background: var(--tint-soft);
+  color: var(--tint-text);
+  box-shadow: inset 0 0 0 1px rgba(122, 179, 224, 0.34);
+}
+
+:root[data-theme="nordic-slate"] .sidebar-rail-item::after {
+  background: var(--surface-2);
+  color: var(--label);
+  border-color: var(--separator);
+}
+
+/* ----------------------------------------------------------------------------
+   3. LOGIN PAGE
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .login-page-container {
+  background:
+    radial-gradient(ellipse 68% 54% at 15% 15%, rgba(122, 179, 224, 0.14), transparent 65%),
+    radial-gradient(ellipse 56% 48% at 88% 85%, rgba(227, 169, 75, 0.08), transparent 68%),
+    var(--ground-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .login-card-surface {
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  border-top: 3px solid var(--tint) !important;
+  border-image: none !important;
+  box-shadow: var(--card-shadow-h) !important;
+  color: var(--label) !important;
+}
+
+/* Keep the official black DSS-PIK logo crisp and true-color on a clean badge plate */
+:root[data-theme="nordic-slate"] .login-logo-wrapper {
+  background: rgba(236, 241, 246, 0.95);
+  border: 1px solid rgba(214, 228, 244, 0.35);
+  border-radius: 14px;
+  padding: 12px 20px;
+}
+
+:root[data-theme="nordic-slate"] .login-brand-title {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .login-app-title {
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .login-institution-subtitle,
+:root[data-theme="nordic-slate"] .login-label,
+:root[data-theme="nordic-slate"] .login-input-icon,
+:root[data-theme="nordic-slate"] .btn-toggle-password {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .login-input {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .login-input::placeholder {
+  color: var(--label-4) !important;
+}
+
+:root[data-theme="nordic-slate"] .login-input:focus {
+  border-color: var(--tint) !important;
+  box-shadow: 0 0 0 3px rgba(122, 179, 224, 0.2) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-login-submit {
+  background: var(--tint) !important;
+  border-color: var(--tint) !important;
+  color: var(--on-tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-login-submit:hover:not(:disabled) {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root[data-theme="nordic-slate"] .login-error-banner {
+  background: rgba(255, 122, 125, 0.14) !important;
+  border-color: rgba(255, 122, 125, 0.42) !important;
+  color: #ffb3b5 !important;
+}
+
+/* ----------------------------------------------------------------------------
+   4. INSTITUTIONAL BANNER, PERIOD SELECTOR & FILTER TOOLBARS
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .institutional-banner {
+  background: var(--surface) !important;
+  border-bottom-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .banner-tag,
+:root[data-theme="nordic-slate"] .period-selector-container,
+:root[data-theme="nordic-slate"] .period-meta-card,
+:root[data-theme="nordic-slate"] .period-meta-card.highlight-target,
+:root[data-theme="nordic-slate"] .period-mode-badge,
+:root[data-theme="nordic-slate"] .period-mode-badge.badge-manual,
+:root[data-theme="nordic-slate"] .period-mode-badge.badge-auto,
+:root[data-theme="nordic-slate"] .period-status-badge.badge-partial,
+:root[data-theme="nordic-slate"] .period-status-badge.badge-forecast,
+:root[data-theme="nordic-slate"] .period-loading-badge,
+:root[data-theme="nordic-slate"] .badge-dataset-count,
+:root[data-theme="nordic-slate"] .spi-badge-pill,
+:root[data-theme="nordic-slate"] .badge-count-pill,
+:root[data-theme="nordic-slate"] .kamus-group-badge.badge-umum,
+:root[data-theme="nordic-slate"] .kamus-group-badge.badge-operasional {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .period-status-badge.badge-verified {
+  background: var(--color-normal-bg) !important;
+  border-color: var(--color-normal-border) !important;
+  color: var(--color-normal-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .banner-desc,
+:root[data-theme="nordic-slate"] .period-selector-label,
+:root[data-theme="nordic-slate"] .period-meta-label {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .period-meta-val,
+:root[data-theme="nordic-slate"] .period-meta-card.highlight-target .period-meta-val {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .filter-bar {
+  background: var(--surface) !important;
+  border-color: var(--separator) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root[data-theme="nordic-slate"] .view-switch-box,
+:root[data-theme="nordic-slate"] .data-subtabs-bar,
+:root[data-theme="nordic-slate"] .segmented-switch,
+:root[data-theme="nordic-slate"] .segmented-switch-sm,
+:root[data-theme="nordic-slate"] .station-mode-segmented,
+:root[data-theme="nordic-slate"] .prob-v2-segmented,
+:root[data-theme="nordic-slate"] .ecmwf-level-seg,
+:root[data-theme="nordic-slate"] .ecmwf-unified-tabs,
+:root[data-theme="nordic-slate"] .spi-mode-segmented,
+:root[data-theme="nordic-slate"] .kabkot-nav-tabs {
+  background: var(--ground-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-view-pill,
+:root[data-theme="nordic-slate"] .data-subtab-btn,
+:root[data-theme="nordic-slate"] .segmented-switch .switch-btn,
+:root[data-theme="nordic-slate"] .prob-v2-seg-btn,
+:root[data-theme="nordic-slate"] .ecmwf-level-btn,
+:root[data-theme="nordic-slate"] .ecmwf-unified-tab-btn,
+:root[data-theme="nordic-slate"] .spi-mode-btn {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-view-pill:hover:not(.active),
+:root[data-theme="nordic-slate"] .data-subtab-btn:hover:not(.active),
+:root[data-theme="nordic-slate"] .prob-v2-seg-btn:hover:not(.active),
+:root[data-theme="nordic-slate"] .ecmwf-level-btn:hover:not(.active),
+:root[data-theme="nordic-slate"] .ecmwf-unified-tab-btn:hover:not(.active),
+:root[data-theme="nordic-slate"] .spi-mode-btn:hover:not(:disabled):not(.active) {
+  background: var(--fill-2) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .data-subtab-btn.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  box-shadow: inset 0 0 0 1px rgba(122, 179, 224, 0.32) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-view-pill.active,
+:root[data-theme="nordic-slate"] .segmented-switch .switch-btn.active,
+:root[data-theme="nordic-slate"] .switch-btn-sm.active,
+:root[data-theme="nordic-slate"] .prob-v2-seg-btn.active,
+:root[data-theme="nordic-slate"] .ecmwf-level-btn.active,
+:root[data-theme="nordic-slate"] .ecmwf-unified-tab-btn.active,
+:root[data-theme="nordic-slate"] .spi-mode-btn.active,
+:root[data-theme="nordic-slate"] .kabkot-tab-btn.active,
+:root[data-theme="nordic-slate"] .sop-subtab-btn.active,
+:root[data-theme="nordic-slate"] .sop-seg-btn.active,
+:root[data-theme="nordic-slate"] .gis-multi-pill.active,
+:root[data-theme="nordic-slate"] .gis-batch-pill.active,
+:root[data-theme="nordic-slate"] .kh-region-pill.active,
+:root[data-theme="nordic-slate"] .fc-edit-toggle-btn.active {
+  background: var(--tint) !important;
+  border-color: var(--tint) !important;
+  color: var(--on-tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .segmented-switch .switch-btn:disabled,
+:root[data-theme="nordic-slate"] .gis-multi-pill:disabled {
+  background: var(--ground-2) !important;
+  color: var(--label-4) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   5. SOLID BUTTONS & FORM CONTROLS (OPAQUE CONTENT LAYER)
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .btn-primary,
+:root[data-theme="nordic-slate"] .btn-official-map,
+:root[data-theme="nordic-slate"] .btn-official-map.btn-pdkm,
+:root[data-theme="nordic-slate"] .btn-action-download-global,
+:root[data-theme="nordic-slate"] .btn-input-rainfall-cta,
+:root[data-theme="nordic-slate"] .prob-v2-btn-primary,
+:root[data-theme="nordic-slate"] .sop-btn-primary,
+:root[data-theme="nordic-slate"] .fc-adj-btn-save,
+:root[data-theme="nordic-slate"] .btn-load-saved-snapshot,
+:root[data-theme="nordic-slate"] .drcp-done-btn {
+  background: var(--tint) !important;
+  border-color: var(--tint) !important;
+  color: var(--on-tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-primary:hover:not(:disabled),
+:root[data-theme="nordic-slate"] .btn-official-map:hover,
+:root[data-theme="nordic-slate"] .btn-official-map.btn-pdkm:hover,
+:root[data-theme="nordic-slate"] .btn-action-download-global:hover,
+:root[data-theme="nordic-slate"] .btn-input-rainfall-cta:hover,
+:root[data-theme="nordic-slate"] .prob-v2-btn-primary:hover,
+:root[data-theme="nordic-slate"] .sop-btn-primary:hover:not(:disabled),
+:root[data-theme="nordic-slate"] .fc-adj-btn-save:hover:not(:disabled),
+:root[data-theme="nordic-slate"] .btn-load-saved-snapshot:hover:not(:disabled),
+:root[data-theme="nordic-slate"] .drcp-done-btn:hover {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root[data-theme="nordic-slate"] .sop-btn-primary.sop-btn-teal {
+  background: var(--sys-teal) !important;
+  border-color: var(--sys-teal) !important;
+  color: #072226 !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-secondary,
+:root[data-theme="nordic-slate"] .btn-dual-generate-json,
+:root[data-theme="nordic-slate"] .btn-action-info-pos,
+:root[data-theme="nordic-slate"] .btn-switch-realtime,
+:root[data-theme="nordic-slate"] .prob-v2-btn-secondary,
+:root[data-theme="nordic-slate"] .prob-v2-btn-reset,
+:root[data-theme="nordic-slate"] .sop-btn-secondary,
+:root[data-theme="nordic-slate"] .sop-subtab-btn,
+:root[data-theme="nordic-slate"] .sop-seg-btn,
+:root[data-theme="nordic-slate"] .kabkot-tab-btn,
+:root[data-theme="nordic-slate"] .mat-override-toggle,
+:root[data-theme="nordic-slate"] .gis-multi-pill,
+:root[data-theme="nordic-slate"] .gis-batch-pill,
+:root[data-theme="nordic-slate"] .gis-batch-nav-btn,
+:root[data-theme="nordic-slate"] .kh-region-pill,
+:root[data-theme="nordic-slate"] .fc-edit-toggle-btn,
+:root[data-theme="nordic-slate"] .fc-normalize-btn,
+:root[data-theme="nordic-slate"] .fc-adj-btn-cancel,
+:root[data-theme="nordic-slate"] .fc-adj-close-btn,
+:root[data-theme="nordic-slate"] .kh-modal-close-btn,
+:root[data-theme="nordic-slate"] .btn-reset-to-rec,
+:root[data-theme="nordic-slate"] .drcp-trigger,
+:root[data-theme="nordic-slate"] .drcp-nav-btn,
+:root[data-theme="nordic-slate"] .drcp-reset-btn,
+:root[data-theme="nordic-slate"] .btn-map-control,
+:root[data-theme="nordic-slate"] .btn-reset-filter,
+:root[data-theme="nordic-slate"] .btn-reset-spi,
+:root[data-theme="nordic-slate"] .btn-reset-prob,
+:root[data-theme="nordic-slate"] .btn-reset-range,
+:root[data-theme="nordic-slate"] .btn-page-nav,
+:root[data-theme="nordic-slate"] .btn-sort-toggle,
+:root[data-theme="nordic-slate"] .btn-table-action,
+:root[data-theme="nordic-slate"] .btn-quick-action,
+:root[data-theme="nordic-slate"] .btn-cancel-modal,
+:root[data-theme="nordic-slate"] .btn-wizard-cancel,
+:root[data-theme="nordic-slate"] .btn-json-action,
+:root[data-theme="nordic-slate"] .btn-ch-history-toggle,
+:root[data-theme="nordic-slate"] .btn-toggle-additional-stats,
+:root[data-theme="nordic-slate"] .btn-toggle-subtable,
+:root[data-theme="nordic-slate"] .btn-apply-recommendation,
+:root[data-theme="nordic-slate"] .btn-apply-recommendation-clean,
+:root[data-theme="nordic-slate"] .compact-pill-btn,
+:root[data-theme="nordic-slate"] .filter-pill-btn,
+:root[data-theme="nordic-slate"] .kamus-cat-pill,
+:root[data-theme="nordic-slate"] .btn-kartu-hujan-cta {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-secondary:hover:not(:disabled),
+:root[data-theme="nordic-slate"] .btn-dual-generate-json:hover:not(:disabled),
+:root[data-theme="nordic-slate"] .btn-action-info-pos:hover,
+:root[data-theme="nordic-slate"] .btn-switch-realtime:hover,
+:root[data-theme="nordic-slate"] .prob-v2-btn-secondary:hover,
+:root[data-theme="nordic-slate"] .prob-v2-btn-reset:hover,
+:root[data-theme="nordic-slate"] .sop-btn-secondary:hover,
+:root[data-theme="nordic-slate"] .sop-subtab-btn:hover:not(.active),
+:root[data-theme="nordic-slate"] .kabkot-tab-btn:hover:not(.active),
+:root[data-theme="nordic-slate"] .gis-multi-pill:hover:not(:disabled):not(.active),
+:root[data-theme="nordic-slate"] .gis-batch-pill:hover:not(.active),
+:root[data-theme="nordic-slate"] .kh-region-pill:hover:not(.active),
+:root[data-theme="nordic-slate"] .fc-edit-toggle-btn:hover:not(.active),
+:root[data-theme="nordic-slate"] .fc-normalize-btn:hover,
+:root[data-theme="nordic-slate"] .fc-adj-btn-cancel:hover,
+:root[data-theme="nordic-slate"] .btn-map-control:hover,
+:root[data-theme="nordic-slate"] .btn-page-nav:hover:not(:disabled),
+:root[data-theme="nordic-slate"] .btn-kartu-hujan-cta:hover,
+:root[data-theme="nordic-slate"] .kamus-cat-pill:hover {
+  background: #2f3a4b !important;
+  border-color: rgba(122, 179, 224, 0.45) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-kartu-hujan-cta {
+  border-color: rgba(122, 179, 224, 0.45) !important;
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .gis-single-dl-btn {
+  background: var(--tint-soft) !important;
+  border-color: rgba(122, 179, 224, 0.36) !important;
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+:root[data-theme="nordic-slate"] select,
+:root[data-theme="nordic-slate"] textarea,
+:root[data-theme="nordic-slate"] .period-dropdown-select,
+:root[data-theme="nordic-slate"] .filter-select,
+:root[data-theme="nordic-slate"] .filter-input,
+:root[data-theme="nordic-slate"] .search-input,
+:root[data-theme="nordic-slate"] .prob-v2-select,
+:root[data-theme="nordic-slate"] .prob-v2-input,
+:root[data-theme="nordic-slate"] .sop-input,
+:root[data-theme="nordic-slate"] .sop-select,
+:root[data-theme="nordic-slate"] .kh-input,
+:root[data-theme="nordic-slate"] .fc-adj-input,
+:root[data-theme="nordic-slate"] .spi-filter-date,
+:root[data-theme="nordic-slate"] .spi-filter-select,
+:root[data-theme="nordic-slate"] .spi-search-input,
+:root[data-theme="nordic-slate"] .spi-trend-select-months,
+:root[data-theme="nordic-slate"] .prob-dropdown-select,
+:root[data-theme="nordic-slate"] .prob-search-input,
+:root[data-theme="nordic-slate"] .toolbar-input-date,
+:root[data-theme="nordic-slate"] .toolbar-select,
+:root[data-theme="nordic-slate"] .page-size-select,
+:root[data-theme="nordic-slate"] .kamus-search-input,
+:root[data-theme="nordic-slate"] .input-date-custom,
+:root[data-theme="nordic-slate"] .input-date-styled,
+:root[data-theme="nordic-slate"] .input-select-styled,
+:root[data-theme="nordic-slate"] .input-text-reason,
+:root[data-theme="nordic-slate"] .input-cell-daily,
+:root[data-theme="nordic-slate"] .station-info-dropdown,
+:root[data-theme="nordic-slate"] .json-scope-select,
+:root[data-theme="nordic-slate"] .bulk-select,
+:root[data-theme="nordic-slate"] .fast-bulk-select {
+  background-color: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] select option {
+  background-color: var(--surface);
+  color: var(--label);
+}
+
+:root[data-theme="nordic-slate"] input::placeholder,
+:root[data-theme="nordic-slate"] textarea::placeholder {
+  color: var(--label-4) !important;
+}
+
+:root[data-theme="nordic-slate"] input:focus:not([type="checkbox"]):not([type="radio"]),
+:root[data-theme="nordic-slate"] select:focus,
+:root[data-theme="nordic-slate"] textarea:focus {
+  border-color: var(--tint) !important;
+  box-shadow: 0 0 0 2px rgba(122, 179, 224, 0.22) !important;
+}
+
+:root[data-theme="nordic-slate"] input:disabled,
+:root[data-theme="nordic-slate"] select:disabled,
+:root[data-theme="nordic-slate"] textarea:disabled {
+  background-color: var(--ground-2) !important;
+  color: var(--label-4) !important;
+  opacity: 0.72;
+}
+
+/* ----------------------------------------------------------------------------
+   6. KPI SUMMARY CARDS (SOLID PLANES + PROTECTED BMKG SEMANTIC SIGNALS)
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .kpi-card {
+  background: var(--surface) !important;
+  border-color: var(--separator) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-card:hover {
+  border-color: rgba(122, 179, 224, 0.36) !important;
+  background: #202835 !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-card.active {
+  border-color: var(--tint) !important;
+  box-shadow: 0 0 0 2px rgba(122, 179, 224, 0.26) !important;
+  background: var(--surface-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-card-title,
+:root[data-theme="nordic-slate"] .kpi-desc {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-count {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-card-footer {
+  border-top-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-icon-wrapper {
+  background: var(--surface-2) !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-normal .kpi-icon-wrapper {
+  background: var(--color-normal-bg) !important;
+  color: var(--color-normal-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-waspada .kpi-icon-wrapper {
+  background: var(--color-waspada-bg) !important;
+  color: var(--color-waspada-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-siaga .kpi-icon-wrapper {
+  background: var(--color-siaga-bg) !important;
+  color: var(--color-siaga-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-awas .kpi-icon-wrapper {
+  background: var(--color-awas-bg) !important;
+  color: var(--color-awas-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-incomplete .kpi-icon-wrapper {
+  background: var(--color-incomplete-bg) !important;
+  color: var(--label-2) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   7. SOLID CONTENT PANELS, CARDS, DRAWERS & MODALS
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .priority-overview-panel,
+:root[data-theme="nordic-slate"] .map-column-pane,
+:root[data-theme="nordic-slate"] .context-column-pane,
+:root[data-theme="nordic-slate"] .early-warning-table-wrapper,
+:root[data-theme="nordic-slate"] .data-center-table-wrapper,
+:root[data-theme="nordic-slate"] .rainfall-table-wrapper,
+:root[data-theme="nordic-slate"] .spi-table-wrapper,
+:root[data-theme="nordic-slate"] .dashboard-table-layout,
+:root[data-theme="nordic-slate"] .loading-state-container,
+:root[data-theme="nordic-slate"] .auth-checking-card,
+:root[data-theme="nordic-slate"] .error-boundary-card,
+:root[data-theme="nordic-slate"] .connection-probe-card,
+:root[data-theme="nordic-slate"] .rainfall-page-header,
+:root[data-theme="nordic-slate"] .rainfall-range-controls-panel,
+:root[data-theme="nordic-slate"] .rainfall-stat-card,
+:root[data-theme="nordic-slate"] .rainfall-history-panel,
+:root[data-theme="nordic-slate"] .spi-controls-card,
+:root[data-theme="nordic-slate"] .spi-data-table-container,
+:root[data-theme="nordic-slate"] .spi-trend-chart-card,
+:root[data-theme="nordic-slate"] .prob-controls-card,
+:root[data-theme="nordic-slate"] .prob-v2-header,
+:root[data-theme="nordic-slate"] .prob-v2-controls-card,
+:root[data-theme="nordic-slate"] .prob-v2-table-card,
+:root[data-theme="nordic-slate"] .ecmwf-hierarchy-card,
+:root[data-theme="nordic-slate"] .sop-header-bar,
+:root[data-theme="nordic-slate"] .sop-panel,
+:root[data-theme="nordic-slate"] .gis-preview-box,
+:root[data-theme="nordic-slate"] .kh-grid-wrap,
+:root[data-theme="nordic-slate"] .kamus-search-card,
+:root[data-theme="nordic-slate"] .kamus-card-item,
+:root[data-theme="nordic-slate"] .info-section-card,
+:root[data-theme="nordic-slate"] .eval-section,
+:root[data-theme="nordic-slate"] .eval-metric-card,
+:root[data-theme="nordic-slate"] .eval-disclaimer-card,
+:root[data-theme="nordic-slate"] .metric-card,
+:root[data-theme="nordic-slate"] .dataset-option-card,
+:root[data-theme="nordic-slate"] .format-radio-card,
+:root[data-theme="nordic-slate"] .type-select-card,
+:root[data-theme="nordic-slate"] .preview-kpi-card,
+:root[data-theme="nordic-slate"] .preview-scope-card,
+:root[data-theme="nordic-slate"] .preview-anomalies-card,
+:root[data-theme="nordic-slate"] .generated-map-result-card,
+:root[data-theme="nordic-slate"] .daily-input-table-wrapper,
+:root[data-theme="nordic-slate"] .obs-counts-table-wrapper,
+:root[data-theme="nordic-slate"] .diff-table-container {
+  background: var(--surface) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+  box-shadow: var(--card-shadow);
+}
+
+:root[data-theme="nordic-slate"] .priority-header,
+:root[data-theme="nordic-slate"] .drawer-header,
+:root[data-theme="nordic-slate"] .drawer-header-compact,
+:root[data-theme="nordic-slate"] .modal-header,
+:root[data-theme="nordic-slate"] .modal-footer,
+:root[data-theme="nordic-slate"] .official-map-header,
+:root[data-theme="nordic-slate"] .official-map-footer,
+:root[data-theme="nordic-slate"] .mat-upload-header,
+:root[data-theme="nordic-slate"] .mat-upload-footer,
+:root[data-theme="nordic-slate"] .mat-files-preview-head,
+:root[data-theme="nordic-slate"] .mat-overrides-panel,
+:root[data-theme="nordic-slate"] .mat-dropzone,
+:root[data-theme="nordic-slate"] .kh-modal-header,
+:root[data-theme="nordic-slate"] .fc-adj-modal-head,
+:root[data-theme="nordic-slate"] .fc-adj-raw-box,
+:root[data-theme="nordic-slate"] .prob-v2-meta-card,
+:root[data-theme="nordic-slate"] .prob-v2-icon-box,
+:root[data-theme="nordic-slate"] .prob-v2-res-pill,
+:root[data-theme="nordic-slate"] .prob-v2-footer,
+:root[data-theme="nordic-slate"] .ecmwf-inline-meta,
+:root[data-theme="nordic-slate"] .spi-forecast-mode-panel,
+:root[data-theme="nordic-slate"] .spi-stitch-preview-pill,
+:root[data-theme="nordic-slate"] .sop-region-card,
+:root[data-theme="nordic-slate"] .sop-arg-strip,
+:root[data-theme="nordic-slate"] .sop-wa-box,
+:root[data-theme="nordic-slate"] .sop-kpi-card,
+:root[data-theme="nordic-slate"] .sop-email-hint,
+:root[data-theme="nordic-slate"] .sop-sh-summary-box,
+:root[data-theme="nordic-slate"] .gis-controls-card,
+:root[data-theme="nordic-slate"] .gis-preview-head,
+:root[data-theme="nordic-slate"] .gis-batch-switcher,
+:root[data-theme="nordic-slate"] .kh-hint-bar,
+:root[data-theme="nordic-slate"] .kh-grid-header,
+:root[data-theme="nordic-slate"] .drawer-tabs,
+:root[data-theme="nordic-slate"] .input-controls-bar,
+:root[data-theme="nordic-slate"] .input-modal-footer,
+:root[data-theme="nordic-slate"] .ingestion-modal-header,
+:root[data-theme="nordic-slate"] .json-preview-header,
+:root[data-theme="nordic-slate"] .json-preview-footer,
+:root[data-theme="nordic-slate"] .json-summary-strip,
+:root[data-theme="nordic-slate"] .station-info-selector-bar,
+:root[data-theme="nordic-slate"] .download-form-section.bg-light-panel,
+:root[data-theme="nordic-slate"] .dual-output-action-strip,
+:root[data-theme="nordic-slate"] .kecamatan-status-summary-strip,
+:root[data-theme="nordic-slate"] .info-footnote-box,
+:root[data-theme="nordic-slate"] .info-meta-cell,
+:root[data-theme="nordic-slate"] .add-stat-item,
+:root[data-theme="nordic-slate"] .additional-stats-content,
+:root[data-theme="nordic-slate"] .result-metric-item,
+:root[data-theme="nordic-slate"] .fast-bulk-set-box,
+:root[data-theme="nordic-slate"] .override-reason-field,
+:root[data-theme="nordic-slate"] .metric-box.bg-slate {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .detail-drawer,
+:root[data-theme="nordic-slate"] .station-info-drawer,
+:root[data-theme="nordic-slate"] .modal-content,
+:root[data-theme="nordic-slate"] .modal-dialog,
+:root[data-theme="nordic-slate"] .modal-dialog-content,
+:root[data-theme="nordic-slate"] .official-map-modal,
+:root[data-theme="nordic-slate"] .mat-upload-modal,
+:root[data-theme="nordic-slate"] .kh-modal-shell,
+:root[data-theme="nordic-slate"] .kh-confirm-card,
+:root[data-theme="nordic-slate"] .fc-adj-modal-card,
+:root[data-theme="nordic-slate"] .download-modal-card,
+:root[data-theme="nordic-slate"] .custom-period-modal-card,
+:root[data-theme="nordic-slate"] .json-preview-modal {
+  background: var(--surface) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+  box-shadow: var(--card-shadow-h) !important;
+}
+
+:root[data-theme="nordic-slate"] .drawer-card,
+:root[data-theme="nordic-slate"] .status-hero-card,
+:root[data-theme="nordic-slate"] .priority-card,
+:root[data-theme="nordic-slate"] .streamlined-kecamatan-row,
+:root[data-theme="nordic-slate"] .regency-status-row,
+:root[data-theme="nordic-slate"] .mat-summary-item,
+:root[data-theme="nordic-slate"] .kamus-card-body,
+:root[data-theme="nordic-slate"] .sop-wa-preview,
+:root[data-theme="nordic-slate"] .stn-checkbox-item {
+  background: var(--surface) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .priority-card:hover,
+:root[data-theme="nordic-slate"] .streamlined-kecamatan-row:hover,
+:root[data-theme="nordic-slate"] .stn-checkbox-item:hover,
+:root[data-theme="nordic-slate"] .dataset-option-card:hover,
+:root[data-theme="nordic-slate"] .type-select-card:hover {
+  background: var(--surface-2) !important;
+  border-color: rgba(122, 179, 224, 0.36) !important;
+}
+
+:root[data-theme="nordic-slate"] .modal-overlay,
+:root[data-theme="nordic-slate"] .modal-backdrop,
+:root[data-theme="nordic-slate"] .modal-backdrop-custom,
+:root[data-theme="nordic-slate"] .kh-modal-overlay,
+:root[data-theme="nordic-slate"] .fc-adj-modal-backdrop,
+:root[data-theme="nordic-slate"] .kh-confirm-dialog::backdrop {
+  background: rgba(8, 13, 21, 0.68) !important;
+}
+
+/* Text hierarchy inside cards/modals/headers */
+:root[data-theme="nordic-slate"] .priority-title,
+:root[data-theme="nordic-slate"] .priority-card-name,
+:root[data-theme="nordic-slate"] .drawer-title,
+:root[data-theme="nordic-slate"] .drawer-title-compact,
+:root[data-theme="nordic-slate"] .modal-title,
+:root[data-theme="nordic-slate"] .modal-title-compact,
+:root[data-theme="nordic-slate"] .official-map-title,
+:root[data-theme="nordic-slate"] .ingestion-modal-title,
+:root[data-theme="nordic-slate"] .json-preview-title,
+:root[data-theme="nordic-slate"] .json-export-title,
+:root[data-theme="nordic-slate"] .format-title,
+:root[data-theme="nordic-slate"] .type-card-title,
+:root[data-theme="nordic-slate"] .info-station-name,
+:root[data-theme="nordic-slate"] .info-section-title,
+:root[data-theme="nordic-slate"] .info-meta-value,
+:root[data-theme="nordic-slate"] .kamus-main-title,
+:root[data-theme="nordic-slate"] .kamus-group-title,
+:root[data-theme="nordic-slate"] .kamus-term-title,
+:root[data-theme="nordic-slate"] .spi-section-title,
+:root[data-theme="nordic-slate"] .spi-trend-title,
+:root[data-theme="nordic-slate"] .prob-section-title,
+:root[data-theme="nordic-slate"] .kecamatan-name-text,
+:root[data-theme="nordic-slate"] .regency-name,
+:root[data-theme="nordic-slate"] .th-stn-name,
+:root[data-theme="nordic-slate"] .diag-val,
+:root[data-theme="nordic-slate"] .pill-val,
+:root[data-theme="nordic-slate"] .summary-title-label,
+:root[data-theme="nordic-slate"] .map-assistant-label,
+:root[data-theme="nordic-slate"] .mat-upload-title,
+:root[data-theme="nordic-slate"] .mat-dropzone-title,
+:root[data-theme="nordic-slate"] .mat-fname-cell,
+:root[data-theme="nordic-slate"] .mat-summary-fname,
+:root[data-theme="nordic-slate"] .prob-v2-title,
+:root[data-theme="nordic-slate"] .prob-v2-meta-value,
+:root[data-theme="nordic-slate"] .prob-v2-count-summary strong,
+:root[data-theme="nordic-slate"] .ecmwf-inline-title,
+:root[data-theme="nordic-slate"] .ensmean-val-mm,
+:root[data-theme="nordic-slate"] .ensmean-empty-title,
+:root[data-theme="nordic-slate"] .sop-header-title h2,
+:root[data-theme="nordic-slate"] .sop-panel-head h3,
+:root[data-theme="nordic-slate"] .sop-kpi-card strong,
+:root[data-theme="nordic-slate"] .gis-preview-title,
+:root[data-theme="nordic-slate"] .kh-title,
+:root[data-theme="nordic-slate"] .kh-station-name,
+:root[data-theme="nordic-slate"] .kh-modal-title,
+:root[data-theme="nordic-slate"] .kh-confirm-title,
+:root[data-theme="nordic-slate"] .fc-adj-modal-title,
+:root[data-theme="nordic-slate"] .drcp-month-title,
+:root[data-theme="nordic-slate"] .drcp-day {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .section-heading,
+:root[data-theme="nordic-slate"] .spi-section-desc,
+:root[data-theme="nordic-slate"] .spi-legend-title,
+:root[data-theme="nordic-slate"] .spi-trend-subtitle,
+:root[data-theme="nordic-slate"] .priority-count-badge,
+:root[data-theme="nordic-slate"] .kecamatan-grid-basis-line,
+:root[data-theme="nordic-slate"] .mat-upload-subtitle,
+:root[data-theme="nordic-slate"] .mat-dropzone-hint,
+:root[data-theme="nordic-slate"] .mat-control-field label,
+:root[data-theme="nordic-slate"] .mat-summary-metrics,
+:root[data-theme="nordic-slate"] .prob-v2-desc,
+:root[data-theme="nordic-slate"] .prob-v2-meta-label,
+:root[data-theme="nordic-slate"] .prob-v2-seg-label,
+:root[data-theme="nordic-slate"] .prob-v2-count-summary,
+:root[data-theme="nordic-slate"] .prob-v2-label,
+:root[data-theme="nordic-slate"] .prob-v2-footer,
+:root[data-theme="nordic-slate"] .prob-v2-legend,
+:root[data-theme="nordic-slate"] .prob-v2-loading,
+:root[data-theme="nordic-slate"] .ecmwf-level-label,
+:root[data-theme="nordic-slate"] .ensmean-val-unit,
+:root[data-theme="nordic-slate"] .ensmean-empty-desc,
+:root[data-theme="nordic-slate"] .sop-header-title p,
+:root[data-theme="nordic-slate"] .sop-panel-sub,
+:root[data-theme="nordic-slate"] .sop-inline-label,
+:root[data-theme="nordic-slate"] .sop-region-meta,
+:root[data-theme="nordic-slate"] .sop-region-sub,
+:root[data-theme="nordic-slate"] .sop-kpi-card span,
+:root[data-theme="nordic-slate"] .sop-th-sub,
+:root[data-theme="nordic-slate"] .sop-empty-cell,
+:root[data-theme="nordic-slate"] .sop-loading,
+:root[data-theme="nordic-slate"] .gis-preview-meta,
+:root[data-theme="nordic-slate"] .gis-preview-placeholder,
+:root[data-theme="nordic-slate"] .gis-preview-hint,
+:root[data-theme="nordic-slate"] .kh-filled-meta,
+:root[data-theme="nordic-slate"] .kh-row-num,
+:root[data-theme="nordic-slate"] .kh-station-id,
+:root[data-theme="nordic-slate"] .kh-footer-note,
+:root[data-theme="nordic-slate"] .kh-modal-sub,
+:root[data-theme="nordic-slate"] .kh-confirm-desc,
+:root[data-theme="nordic-slate"] .fc-adj-modal-sub,
+:root[data-theme="nordic-slate"] .fc-adj-field,
+:root[data-theme="nordic-slate"] .drcp-label,
+:root[data-theme="nordic-slate"] .drcp-weekday,
+:root[data-theme="nordic-slate"] .drcp-hint {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .sop-eyebrow,
+:root[data-theme="nordic-slate"] .kh-eyebrow,
+:root[data-theme="nordic-slate"] .sop-link-btn,
+:root[data-theme="nordic-slate"] .drcp-trigger-icon,
+:root[data-theme="nordic-slate"] .fc-edit-cell-icon,
+:root[data-theme="nordic-slate"] .mat-dropzone-icon {
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .mat-dropzone code,
+:root[data-theme="nordic-slate"] .kh-hint-bar code {
+  background: var(--ground-2);
+  color: var(--tint-text);
+  border: 1px solid var(--separator);
+}
+
+:root[data-theme="nordic-slate"] .ecmwf-unified-tabs-bar,
+:root[data-theme="nordic-slate"] .prob-v2-controls-top {
+  background: var(--surface) !important;
+  border-bottom-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .ecmwf-level-divider {
+  background: var(--separator) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   8. DATA TABLES (OPAQUE PLANES, CRISP STICKY COLUMNS, ZERO GLASS)
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] table thead th,
+:root[data-theme="nordic-slate"] .prob-v2-table thead th,
+:root[data-theme="nordic-slate"] .prob-v2-table thead th.prob-v2-col-no,
+:root[data-theme="nordic-slate"] .prob-v2-table thead th.prob-v2-col-id,
+:root[data-theme="nordic-slate"] .prob-v2-table thead th.prob-v2-col-name,
+:root[data-theme="nordic-slate"] .sop-table thead th,
+:root[data-theme="nordic-slate"] .mat-files-table th,
+:root[data-theme="nordic-slate"] .th-group-row,
+:root[data-theme="nordic-slate"] .th-columns-row,
+:root[data-theme="nordic-slate"] .th-prob-group-row,
+:root[data-theme="nordic-slate"] .th-prob-sub-row,
+:root[data-theme="nordic-slate"] .th-sticky-col,
+:root[data-theme="nordic-slate"] .th-sticky-date,
+:root[data-theme="nordic-slate"] .th-sticky-id,
+:root[data-theme="nordic-slate"] .th-sticky-name,
+:root[data-theme="nordic-slate"] .sop-row-head {
+  background: var(--surface-2) !important;
+  color: var(--label-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .prob-v2-table thead th.col-pdkm {
+  background: rgba(227, 169, 75, 0.16) !important;
+  color: #f3c978 !important;
+}
+
+:root[data-theme="nordic-slate"] .prob-v2-table thead th.col-pdcht {
+  background: rgba(122, 179, 224, 0.16) !important;
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] table tbody tr,
+:root[data-theme="nordic-slate"] .prob-v2-table tbody td,
+:root[data-theme="nordic-slate"] .sop-table td,
+:root[data-theme="nordic-slate"] .mat-files-table td,
+:root[data-theme="nordic-slate"] .spi-spreadsheet-table,
+:root[data-theme="nordic-slate"] .daily-input-table,
+:root[data-theme="nordic-slate"] .hth-table,
+:root[data-theme="nordic-slate"] .evidence-table,
+:root[data-theme="nordic-slate"] .obs-counts-table,
+:root[data-theme="nordic-slate"] .ingestion-history-table,
+:root[data-theme="nordic-slate"] .indicator-structured-table,
+:root[data-theme="nordic-slate"] .drawer-nearest-table,
+:root[data-theme="nordic-slate"] .eval-nearest-table,
+:root[data-theme="nordic-slate"] .rainfall-daily-subtable {
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] table tbody td,
+:root[data-theme="nordic-slate"] .prob-v2-table tbody td {
+  background: var(--surface);
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .prob-v2-table tbody tr:nth-child(even) td,
+:root[data-theme="nordic-slate"] .kh-row:nth-child(even) {
+  background: #202835;
+}
+
+:root[data-theme="nordic-slate"] table tbody tr:hover,
+:root[data-theme="nordic-slate"] table tbody tr:hover td,
+:root[data-theme="nordic-slate"] .prob-v2-table tbody tr:hover td,
+:root[data-theme="nordic-slate"] .early-warning-row:hover,
+:root[data-theme="nordic-slate"] .hth-table-row:hover,
+:root[data-theme="nordic-slate"] .spreadsheet-row:hover {
+  background-color: #273244 !important;
+}
+
+:root[data-theme="nordic-slate"] tbody tr.selected-row,
+:root[data-theme="nordic-slate"] tbody tr.selected-row td {
+  background-color: rgba(122, 179, 224, 0.14) !important;
+  border-left-color: var(--tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .td-sticky-col,
+:root[data-theme="nordic-slate"] .td-sticky-date,
+:root[data-theme="nordic-slate"] .td-sticky-id,
+:root[data-theme="nordic-slate"] .td-sticky-name,
+:root[data-theme="nordic-slate"] .col-stn-info {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border-right-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] tbody tr:hover .td-sticky-col,
+:root[data-theme="nordic-slate"] tbody tr:hover .td-sticky-date,
+:root[data-theme="nordic-slate"] tbody tr:hover .td-sticky-id,
+:root[data-theme="nordic-slate"] tbody tr:hover .td-sticky-name {
+  background: #273244 !important;
+}
+
+/* Keep BMKG SPI semantic classification cells (.spi-extreme-dry .. .spi-extreme-wet)
+   untouched; only adapt neutral/normal/missing cells for dark surface legibility */
+:root[data-theme="nordic-slate"] .spi-cell.spi-normal,
+:root[data-theme="nordic-slate"] .spi-chip.chip-norm {
+  background-color: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .spi-chip.chip-miss,
+:root[data-theme="nordic-slate"] .sample-cell.missing-cell,
+:root[data-theme="nordic-slate"] .sample-cell.zero-cell,
+:root[data-theme="nordic-slate"] .row-dry-day {
+  background-color: var(--ground-2) !important;
+  color: var(--label-3) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .spi-row-prediksi td {
+  background-color: rgba(122, 179, 224, 0.1) !important;
+}
+
+:root[data-theme="nordic-slate"] .spi-prediksi-pill,
+:root[data-theme="nordic-slate"] .spi-prov-tag.prediksi {
+  background: rgba(122, 179, 224, 0.18) !important;
+  color: var(--tint-text) !important;
+  border-color: rgba(122, 179, 224, 0.36) !important;
+}
+
+:root[data-theme="nordic-slate"] .spi-prov-tag.obs {
+  background: var(--surface-2) !important;
+  color: var(--label-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .prob-v2-val:not(.prob-v2-val-alert-pdkm):not(.prob-v2-val-alert-pdcht) {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .prob-v2-val-empty {
+  color: var(--label-4) !important;
+}
+
+:root[data-theme="nordic-slate"] .prob-v2-vintage-tag {
+  background: rgba(88, 196, 138, 0.16);
+  color: #7ee0ac;
+  border-color: rgba(88, 196, 138, 0.36);
+}
+
+:root[data-theme="nordic-slate"] .prob-v2-vintage-tag.historic {
+  background: var(--surface-2);
+  color: var(--label-2);
+  border-color: var(--separator);
+}
+
+:root[data-theme="nordic-slate"] .sop-row-arg td {
+  background: rgba(148, 168, 194, 0.08) !important;
+  color: var(--label-3) !important;
+}
+
+/* Inline Forecast Adjustment & Kartu Hujan Warnings */
+:root[data-theme="nordic-slate"] .fc-edit-mode-bar,
+:root[data-theme="nordic-slate"] .saved-revision-banner.has-saved,
+:root[data-theme="nordic-slate"] .mat-loading-banner {
+  background: rgba(122, 179, 224, 0.15) !important;
+  border-color: rgba(122, 179, 224, 0.36) !important;
+  color: #b9dcf7 !important;
+}
+
+:root[data-theme="nordic-slate"] .saved-revision-banner.no-saved {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .fc-adjust-toast,
+:root[data-theme="nordic-slate"] .sop-toast-banner,
+:root[data-theme="nordic-slate"] .saved-loaded-toast,
+:root[data-theme="nordic-slate"] .fc-prob-sum-bar.valid,
+:root[data-theme="nordic-slate"] .mat-summary-card,
+:root[data-theme="nordic-slate"] .sop-alert-banner.sop-alert-ok {
+  background: rgba(88, 196, 138, 0.14) !important;
+  border-color: rgba(88, 196, 138, 0.38) !important;
+  color: #8be6b4 !important;
+}
+
+:root[data-theme="nordic-slate"] .mat-summary-title,
+:root[data-theme="nordic-slate"] .mat-summary-sub {
+  color: #8be6b4 !important;
+}
+
+:root[data-theme="nordic-slate"] .fc-cell-editable:hover {
+  background: rgba(122, 179, 224, 0.18) !important;
+}
+
+:root[data-theme="nordic-slate"] .fc-cell-adjusted,
+:root[data-theme="nordic-slate"] .row-saved-diff,
+:root[data-theme="nordic-slate"] .kh-row-extreme {
+  background: rgba(227, 169, 75, 0.16) !important;
+}
+
+:root[data-theme="nordic-slate"] .fc-adjusted-badge,
+:root[data-theme="nordic-slate"] .fc-adj-count-pill,
+:root[data-theme="nordic-slate"] .gis-preview-stale-badge,
+:root[data-theme="nordic-slate"] .pill-saved-status.saved-diff,
+:root[data-theme="nordic-slate"] .kh-confirm-icon {
+  background: rgba(227, 169, 75, 0.2) !important;
+  border-color: rgba(227, 169, 75, 0.48) !important;
+  color: #f6cf84 !important;
+}
+
+:root[data-theme="nordic-slate"] .kh-confirm-list {
+  background: rgba(227, 169, 75, 0.12) !important;
+  border-color: rgba(227, 169, 75, 0.35) !important;
+}
+
+:root[data-theme="nordic-slate"] .kh-confirm-item,
+:root[data-theme="nordic-slate"] .kh-confirm-date {
+  color: #f6cf84 !important;
+}
+
+:root[data-theme="nordic-slate"] .kh-confirm-val,
+:root[data-theme="nordic-slate"] .fc-adj-btn-reset,
+:root[data-theme="nordic-slate"] .fc-adj-error,
+:root[data-theme="nordic-slate"] .fc-prob-sum-bar.invalid,
+:root[data-theme="nordic-slate"] .sop-error-banner,
+:root[data-theme="nordic-slate"] .mat-error-banner,
+:root[data-theme="nordic-slate"] .prob-v2-error,
+:root[data-theme="nordic-slate"] .error-banner,
+:root[data-theme="nordic-slate"] .drcp-warn,
+:root[data-theme="nordic-slate"] .gis-checkbox-label {
+  background: rgba(255, 122, 125, 0.16) !important;
+  border-color: rgba(255, 122, 125, 0.45) !important;
+  color: #ffb3b5 !important;
+}
+
+:root[data-theme="nordic-slate"] .kh-input-extreme {
+  border-color: var(--accent-2) !important;
+  background: rgba(227, 169, 75, 0.14) !important;
+  color: #ffb3b5 !important;
+}
+
+:root[data-theme="nordic-slate"] .gis-stale-banner {
+  background: rgba(28, 35, 46, 0.96) !important;
+  border-color: var(--accent-2) !important;
+  color: #f6cf84 !important;
+}
+
+/* ----------------------------------------------------------------------------
+   9. GIS PREVIEW WORKSPACE & FLOATING DATE RANGE POPOVER
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .gis-product-pill {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .gis-product-pill:hover {
+  border-color: rgba(122, 179, 224, 0.5) !important;
+  background: #2b3647 !important;
+}
+
+:root[data-theme="nordic-slate"] .gis-product-pill.active {
+  border-color: var(--tint) !important;
+  background: var(--tint-soft) !important;
+  box-shadow: inset 0 -2px 0 var(--tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .gis-pill-title {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .gis-product-pill.active .gis-pill-title {
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .gis-preview-fname {
+  background: var(--tint-soft) !important;
+  border-color: rgba(122, 179, 224, 0.35) !important;
+  color: var(--tint-text) !important;
+}
+
+/* Keep rendered 150 DPI GIS map imagery untouched on a neutral dark stage */
+:root[data-theme="nordic-slate"] .gis-preview-canvas {
+  background: var(--ground-2) !important;
+}
+
+/* Date Range Picker Popover: optical chrome surface */
+:root[data-theme="nordic-slate"] .drcp-popover {
+  background: var(--lens-solid) !important;
+  border-color: var(--lens-rim-2) !important;
+  box-shadow: var(--lens-shadow) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .drcp-count-badge {
+  background: var(--ground-2) !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .drcp-count-badge.range {
+  background: var(--tint-soft) !important;
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .drcp-day:hover {
+  background: var(--fill) !important;
+}
+
+:root[data-theme="nordic-slate"] .drcp-day.is-single,
+:root[data-theme="nordic-slate"] .drcp-day.is-start,
+:root[data-theme="nordic-slate"] .drcp-day.is-end {
+  background: var(--tint) !important;
+  color: var(--on-tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .drcp-day.is-in-range {
+  background: rgba(122, 179, 224, 0.28) !important;
+  color: var(--label) !important;
+}
+
+/* Verification Matrix & SOP Badges */
+:root[data-theme="nordic-slate"] .mat-diag {
+  background: rgba(22, 163, 74, 0.22) !important;
+  color: #86efac !important;
+}
+
+:root[data-theme="nordic-slate"] .mat-near {
+  background: rgba(202, 138, 4, 0.22) !important;
+  color: #fde047 !important;
+}
+
+:root[data-theme="nordic-slate"] .mat-miss {
+  background: rgba(220, 38, 38, 0.22) !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="nordic-slate"] .sop-badge-ok,
+:root[data-theme="nordic-slate"] .sop-sh-n,
+:root[data-theme="nordic-slate"] .ensmean-badge-adjusted {
+  background: rgba(88, 196, 138, 0.18) !important;
+  color: #86efac !important;
+  border-color: rgba(88, 196, 138, 0.36) !important;
+}
+
+:root[data-theme="nordic-slate"] .sop-badge-warn,
+:root[data-theme="nordic-slate"] .sop-sh-bn {
+  background: rgba(227, 169, 75, 0.2) !important;
+  color: #fcd34d !important;
+  border-color: rgba(227, 169, 75, 0.4) !important;
+}
+
+:root[data-theme="nordic-slate"] .sop-badge-danger {
+  background: rgba(255, 122, 125, 0.2) !important;
+  color: #fca5a5 !important;
+  border-color: rgba(255, 122, 125, 0.42) !important;
+}
+
+:root[data-theme="nordic-slate"] .sop-sh-an,
+:root[data-theme="nordic-slate"] .ensmean-badge-regular,
+:root[data-theme="nordic-slate"] .mat-res-tag {
+  background: rgba(122, 179, 224, 0.2) !important;
+  color: #9ad0f5 !important;
+  border-color: rgba(122, 179, 224, 0.4) !important;
+}
+
+:root[data-theme="nordic-slate"] .sop-badge-muted,
+:root[data-theme="nordic-slate"] .ensmean-badge-arg,
+:root[data-theme="nordic-slate"] .mat-count-pill {
+  background: var(--surface-2) !important;
+  color: var(--label-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .sop-txt-bn { color: #fcd34d !important; }
+:root[data-theme="nordic-slate"] .sop-txt-n { color: #86efac !important; }
+:root[data-theme="nordic-slate"] .sop-txt-an { color: #9ad0f5 !important; }
+
+/* ----------------------------------------------------------------------------
+   10. LEAFLET CONTROLS & POPUPS (ZERO FILTER ON MAP TILES / POLYGONS / MARKERS)
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .leaflet-bar {
+  border-color: var(--separator) !important;
+  box-shadow: var(--card-shadow-h) !important;
+}
+
+:root[data-theme="nordic-slate"] .leaflet-bar a,
+:root[data-theme="nordic-slate"] .leaflet-bar a:hover {
+  background-color: var(--surface) !important;
+  color: var(--label) !important;
+  border-bottom-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .leaflet-bar a:hover {
+  background-color: var(--surface-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .leaflet-popup-content-wrapper,
+:root[data-theme="nordic-slate"] .leaflet-popup-tip,
+:root[data-theme="nordic-slate"] .dsspik-final-kec-popup .leaflet-popup-content-wrapper {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .leaflet-container a.leaflet-popup-close-button {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .leaflet-container a.leaflet-popup-close-button:hover {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .final-kec-popup-card,
+:root[data-theme="nordic-slate"] .final-popup-kec,
+:root[data-theme="nordic-slate"] .final-popup-meta-value {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .final-popup-kab,
+:root[data-theme="nordic-slate"] .final-popup-meta-label,
+:root[data-theme="nordic-slate"] .final-popup-note,
+:root[data-theme="nordic-slate"] .final-popup-footer {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .final-popup-meta {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .final-popup-note,
+:root[data-theme="nordic-slate"] .final-popup-footer {
+  border-top-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .popup-arg-badge,
+:root[data-theme="nordic-slate"] .popup-arg-note {
+  background: rgba(122, 179, 224, 0.16) !important;
+  border-color: rgba(122, 179, 224, 0.36) !important;
+  color: #9ad0f5 !important;
+}
+
+/* ----------------------------------------------------------------------------
+   11. TAILWIND UTILITY MAPPING FOR OPERATIONAL DATA MANAGER, BACKUP,
+       EXTERNAL API TAB & FLOATING MAP OVERLAYS
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .bg-white {
+  background-color: var(--surface) !important;
+}
+
+:root[data-theme="nordic-slate"] .bg-white\/95,
+:root[data-theme="nordic-slate"] .bg-white\/70 {
+  background-color: rgba(28, 35, 46, 0.94) !important;
+}
+
+:root[data-theme="nordic-slate"] .bg-slate-50,
+:root[data-theme="nordic-slate"] .bg-slate-50\/50,
+:root[data-theme="nordic-slate"] .bg-slate-50\/60,
+:root[data-theme="nordic-slate"] .bg-slate-50\/70,
+:root[data-theme="nordic-slate"] .bg-slate-50\/80 {
+  background-color: var(--surface-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .bg-slate-100,
+:root[data-theme="nordic-slate"] .bg-slate-100\/90 {
+  background-color: #293444 !important;
+}
+
+:root[data-theme="nordic-slate"] .bg-slate-200,
+:root[data-theme="nordic-slate"] .bg-slate-200\/60,
+:root[data-theme="nordic-slate"] .bg-slate-200\/70 {
+  background-color: #313d4f !important;
+}
+
+:root[data-theme="nordic-slate"] .hover\:bg-slate-50:hover,
+:root[data-theme="nordic-slate"] .hover\:bg-slate-100:hover,
+:root[data-theme="nordic-slate"] .hover\:bg-slate-200:hover {
+  background-color: #2e3a4c !important;
+}
+
+:root[data-theme="nordic-slate"] .text-slate-900,
+:root[data-theme="nordic-slate"] .text-slate-800 {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .text-slate-700,
+:root[data-theme="nordic-slate"] .text-slate-600 {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .text-slate-500,
+:root[data-theme="nordic-slate"] .text-slate-400 {
+  color: var(--label-3) !important;
+}
+
+:root[data-theme="nordic-slate"] .hover\:text-slate-900:hover {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .border-slate-100,
+:root[data-theme="nordic-slate"] .border-slate-200,
+:root[data-theme="nordic-slate"] .border-slate-300,
+:root[data-theme="nordic-slate"] .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+:root[data-theme="nordic-slate"] .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--separator) !important;
+}
+
+/* Tinted status & info pills inside Tailwind-styled operational panels */
+:root[data-theme="nordic-slate"] .bg-emerald-50,
+:root[data-theme="nordic-slate"] .bg-emerald-50\/50,
+:root[data-theme="nordic-slate"] .bg-emerald-50\/60,
+:root[data-theme="nordic-slate"] .bg-emerald-50\/70,
+:root[data-theme="nordic-slate"] .bg-emerald-50\/80,
+:root[data-theme="nordic-slate"] .bg-emerald-100,
+:root[data-theme="nordic-slate"] .bg-emerald-100\/70,
+:root[data-theme="nordic-slate"] .bg-emerald-100\/80 {
+  background-color: rgba(88, 196, 138, 0.14) !important;
+}
+
+:root[data-theme="nordic-slate"] .text-emerald-950,
+:root[data-theme="nordic-slate"] .text-emerald-900,
+:root[data-theme="nordic-slate"] .text-emerald-800,
+:root[data-theme="nordic-slate"] .text-emerald-700,
+:root[data-theme="nordic-slate"] .text-emerald-600 {
+  color: #7ee0ac !important;
+}
+
+:root[data-theme="nordic-slate"] .border-emerald-200,
+:root[data-theme="nordic-slate"] .border-emerald-300 {
+  border-color: rgba(88, 196, 138, 0.36) !important;
+}
+
+:root[data-theme="nordic-slate"] .bg-blue-50,
+:root[data-theme="nordic-slate"] .bg-blue-50\/30,
+:root[data-theme="nordic-slate"] .bg-blue-50\/40,
+:root[data-theme="nordic-slate"] .bg-blue-50\/50,
+:root[data-theme="nordic-slate"] .bg-blue-50\/60,
+:root[data-theme="nordic-slate"] .bg-blue-50\/70,
+:root[data-theme="nordic-slate"] .bg-blue-50\/80,
+:root[data-theme="nordic-slate"] .bg-blue-100,
+:root[data-theme="nordic-slate"] .bg-sky-50,
+:root[data-theme="nordic-slate"] .bg-sky-50\/70,
+:root[data-theme="nordic-slate"] .bg-sky-100,
+:root[data-theme="nordic-slate"] .bg-indigo-50,
+:root[data-theme="nordic-slate"] .bg-indigo-50\/50,
+:root[data-theme="nordic-slate"] .bg-indigo-50\/80,
+:root[data-theme="nordic-slate"] .bg-indigo-100,
+:root[data-theme="nordic-slate"] .bg-indigo-100\/70 {
+  background-color: rgba(122, 179, 224, 0.15) !important;
+}
+
+:root[data-theme="nordic-slate"] .text-blue-950,
+:root[data-theme="nordic-slate"] .text-blue-900,
+:root[data-theme="nordic-slate"] .text-blue-800,
+:root[data-theme="nordic-slate"] .text-blue-700,
+:root[data-theme="nordic-slate"] .text-blue-600,
+:root[data-theme="nordic-slate"] .text-sky-900,
+:root[data-theme="nordic-slate"] .text-sky-800,
+:root[data-theme="nordic-slate"] .text-sky-700,
+:root[data-theme="nordic-slate"] .text-sky-600,
+:root[data-theme="nordic-slate"] .text-indigo-950,
+:root[data-theme="nordic-slate"] .text-indigo-900,
+:root[data-theme="nordic-slate"] .text-indigo-800,
+:root[data-theme="nordic-slate"] .text-indigo-700,
+:root[data-theme="nordic-slate"] .text-indigo-600 {
+  color: #9ad0f5 !important;
+}
+
+:root[data-theme="nordic-slate"] .border-blue-200,
+:root[data-theme="nordic-slate"] .border-blue-200\/80,
+:root[data-theme="nordic-slate"] .border-blue-300,
+:root[data-theme="nordic-slate"] .border-sky-200,
+:root[data-theme="nordic-slate"] .border-sky-300,
+:root[data-theme="nordic-slate"] .border-indigo-200,
+:root[data-theme="nordic-slate"] .border-indigo-200\/80 {
+  border-color: rgba(122, 179, 224, 0.36) !important;
+}
+
+:root[data-theme="nordic-slate"] .bg-amber-50,
+:root[data-theme="nordic-slate"] .bg-amber-50\/30,
+:root[data-theme="nordic-slate"] .bg-amber-50\/40,
+:root[data-theme="nordic-slate"] .bg-amber-50\/70,
+:root[data-theme="nordic-slate"] .bg-amber-100 {
+  background-color: rgba(227, 169, 75, 0.16) !important;
+}
+
+:root[data-theme="nordic-slate"] .text-amber-950,
+:root[data-theme="nordic-slate"] .text-amber-900,
+:root[data-theme="nordic-slate"] .text-amber-800,
+:root[data-theme="nordic-slate"] .text-amber-700,
+:root[data-theme="nordic-slate"] .text-amber-600 {
+  color: #f6cf84 !important;
+}
+
+:root[data-theme="nordic-slate"] .border-amber-200,
+:root[data-theme="nordic-slate"] .border-amber-200\/80,
+:root[data-theme="nordic-slate"] .border-amber-300 {
+  border-color: rgba(227, 169, 75, 0.42) !important;
+}
+
+:root[data-theme="nordic-slate"] .bg-rose-50,
+:root[data-theme="nordic-slate"] .bg-rose-50\/50,
+:root[data-theme="nordic-slate"] .bg-rose-100,
+:root[data-theme="nordic-slate"] .bg-red-100 {
+  background-color: rgba(255, 122, 125, 0.16) !important;
+}
+
+:root[data-theme="nordic-slate"] .text-rose-900,
+:root[data-theme="nordic-slate"] .text-rose-800,
+:root[data-theme="nordic-slate"] .text-rose-700,
+:root[data-theme="nordic-slate"] .text-rose-600,
+:root[data-theme="nordic-slate"] .text-red-900 {
+  color: #ffb3b5 !important;
+}
+
+:root[data-theme="nordic-slate"] .border-rose-200,
+:root[data-theme="nordic-slate"] .border-rose-300,
+:root[data-theme="nordic-slate"] .border-red-300 {
+  border-color: rgba(255, 122, 125, 0.42) !important;
+}

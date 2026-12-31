@@ -4,6 +4,8 @@ import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import './App.css';
 import './cobalt-theme.css';
+import './styles/dozen-skin/tokens.css';
+import './styles/dsspik-theme.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

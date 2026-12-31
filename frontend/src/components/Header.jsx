@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { RefreshCw, MapPin, User, LogOut, Clock } from 'lucide-react';
+import { RefreshCw, MapPin, User, LogOut, Clock, Moon, Sun } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
+import { useTheme } from '../utils/theme';
 
 function formatClockParts(epochMs) {
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -25,6 +26,7 @@ export default function Header({
   const offsetMsRef = useRef(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [timeSource, setTimeSource] = useState('server_fallback');
+  const { isNordicSlate, toggleTheme } = useTheme();
 
   useEffect(() => {
     let isMounted = true;
@@ -66,7 +68,7 @@ export default function Header({
       : 'Sumber: jam server lokal (fallback offline ntp.bmkg.go.id)';
 
   return (
-    <header className="header-container">
+    <header className="header-container ds-lens">
       <div className="header-left">
         <div className="header-wordmark-container">
           <div className="header-logo-slot">
@@ -117,6 +119,18 @@ export default function Header({
             <span className="font-mono">{currentUser.username || 'klimatkepri'}</span>
           </div>
         )}
+
+        <button
+          type="button"
+          className="btn-theme-toggle"
+          onClick={toggleTheme}
+          aria-pressed={isNordicSlate}
+          aria-label={isNordicSlate ? 'Beralih ke tema Terang' : 'Beralih ke tema Nordic Slate'}
+          title={isNordicSlate ? 'Tema aktif: Nordic Slate (klik untuk beralih ke Terang)' : 'Tema aktif: Terang (klik untuk beralih ke Nordic Slate)'}
+        >
+          {isNordicSlate ? <Moon size={13} /> : <Sun size={13} />}
+          <span>{isNordicSlate ? 'Nordic Slate' : 'Terang'}</span>
+        </button>
 
         <button
           className="btn-refresh"

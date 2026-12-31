@@ -1,0 +1,228 @@
+/* ============================================================================
+   Dozen Skin (dozen-skin) — Vendored Token Layer (light & nordic-slate)
+   ----------------------------------------------------------------------------
+   Source:  https://github.com/vascosdrk/dozen-skin
+   Demo:    https://vascosdrk.github.io/dozen-skin/demos/nordic-slate.html
+   License: MIT License (c) vascosdrk
+
+   Dual-Layer Optics guarantees:
+   1. Content layer (--ground, --surface, --surface-2) is ALWAYS opaque.
+   2. Optical Chrome (.ds-lens) is exclusively for controls & navigation chrome.
+   3. Refractive fill saturation stays strictly < 10% (both HSL and HSV).
+   4. Maximum one tinted primary action per toolbar (--tint / --on-tint).
+   5. WCAG AA contrast (>= 4.5:1) in standard mode AND Reduce Transparency mode.
+   ========================================================================== */
+
+/* ----------------------------------------------------------------------------
+   01. BASE LIGHT ([data-theme="light"])
+   Clean neutral light baseline with grouped grey canvas and white solid cards
+   -------------------------------------------------------------------------- */
+:root,
+:root[data-theme="light"],
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Solid content layer */
+  --ground:          #F2F2F7;
+  --ground-2:        #E8E8EF;
+  --surface:         #FFFFFF;
+  --surface-2:       #F5F5F8;
+
+  /* Subtle low-alpha ambient ground */
+  --ambient-1:       rgba(20, 99, 224, 0.06);
+  --ambient-2:       rgba(92, 118, 156, 0.06);
+
+  /* Typography hierarchy (WCAG AA >= 4.5:1) */
+  --label:           #1D1D1F;
+  --label-2:         #58585E;
+  --label-3:         #6C6C72;
+  --label-4:         #8E8E94;
+
+  /* Hairlines & subtle neutral fills */
+  --separator:       rgba(60, 60, 67, 0.14);
+  --fill:            rgba(120, 120, 128, 0.13);
+  --fill-2:          rgba(120, 120, 128, 0.08);
+
+  /* Rationed primary accent */
+  --tint:            #1463E0;
+  --tint-hover:      #0F52BD;
+  --tint-soft:       rgba(20, 99, 224, 0.12);
+  --tint-text:       #1463E0;
+  --on-tint:         #FFFFFF;
+  --accent-2:        #2C6E63;
+
+  /* Destructive & categorical roles (AA-verified) */
+  --destructive:     #C41C24;
+  --sys-red:         #D7262D;
+  --sys-orange:      #C85A00;
+  --sys-yellow:      #A67400;
+  --sys-green:       #228B44;
+  --sys-teal:        #0E7C86;
+  --sys-blue:        #1463E0;
+
+  /* Standard Lens optical chrome (< 10% HSL & HSV saturation) */
+  --lens-bg:         rgba(248, 248, 249, 0.75);
+  --lens-solid:      rgba(248, 248, 249, 0.96);
+  --lens-refract:    rgba(248, 248, 249, 0.44);
+  --lens-rim:        rgba(255, 255, 255, 0.88);
+  --lens-rim-2:      rgba(255, 255, 255, 0.36);
+  --lens-edge:       rgba(29, 29, 31, 0.08);
+  --lens-shadow:     0 8px 24px rgba(15, 20, 30, 0.09), 0 1px 3px rgba(15, 20, 30, 0.06);
+  --lens-blur:       saturate(175%) blur(26px);
+  --lens-sheen:      0.28;
+  --rim-1:           rgba(255, 255, 255, 0.92);
+  --rim-2:           rgba(255, 255, 255, 0.18);
+  --rim-3:           rgba(255, 255, 255, 0.58);
+
+  /* Content-layer elevation (calibrated shadows, never blur) */
+  --card-shadow:     0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 18px rgba(0, 0, 0, 0.045);
+  --card-shadow-h:   0 2px 6px rgba(0, 0, 0, 0.07), 0 14px 32px rgba(0, 0, 0, 0.08);
+  --hairline-w:      0.5px;
+
+  /* Purposeful motion curves */
+  --ease-out:        cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring:     cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast:        120ms;
+  --dur-normal:      200ms;
+  --dur-slow:        320ms;
+}
+
+/* ----------------------------------------------------------------------------
+   04. NORDIC SLATE ([data-theme="nordic-slate"])
+   Cool twilight blue-grey, cool smoked chrome, ice-blue rim, steel blue & amber
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"],
+[data-theme="nordic-slate"] {
+  color-scheme: dark;
+
+  /* Solid opaque twilight slate-blue content layer */
+  --ground:          #131820;
+  --ground-2:        #0D1118;
+  --surface:         #1C232E;
+  --surface-2:       #252E3C;
+  --ambient-1:       rgba(122, 179, 224, 0.06);
+  --ambient-2:       rgba(227, 169, 75, 0.04);
+
+  /* Typography hierarchy (WCAG AA >= 4.5:1) */
+  --label:           #ECF1F6;
+  --label-2:         #A3B1C2;
+  --label-3:         #8696AA;
+  --label-4:         #617185;
+
+  /* Hairlines & subtle neutral fills */
+  --separator:       rgba(214, 228, 244, 0.13);
+  --fill:            rgba(148, 168, 194, 0.20);
+  --fill-2:          rgba(148, 168, 194, 0.13);
+
+  /* Rationed steel-blue primary accent & restrained amber secondary */
+  --tint:            #7AB3E0;
+  --tint-hover:      #96C5EA;
+  --tint-soft:       rgba(122, 179, 224, 0.17);
+  --tint-text:       #87BFE9;
+  --on-tint:         #0C1B2B;
+  --accent-2:        #E3A94B;
+
+  /* Destructive & categorical roles (AA-verified) */
+  --destructive:     #FF7A7D;
+  --sys-red:         #FF7A7D;
+  --sys-orange:      #E3A94B;
+  --sys-yellow:      #E8C666;
+  --sys-green:       #58C48A;
+  --sys-teal:        #5FC3CE;
+  --sys-blue:        #7AB3E0;
+
+  /* Cool smoked optical chrome (< 10% sat) + ice-blue 135deg bevel rim */
+  --lens-bg:         rgba(39, 41, 43, 0.76);
+  --lens-solid:      rgba(32, 34, 35, 0.96);
+  --lens-refract:    rgba(36, 38, 40, 0.49);
+  --lens-rim:        rgba(216, 236, 255, 0.24);
+  --lens-rim-2:      rgba(186, 216, 245, 0.09);
+  --lens-edge:       rgba(4, 10, 18, 0.46);
+  --lens-shadow:     0 8px 24px rgba(5, 10, 18, 0.36), 0 1px 2px rgba(5, 10, 18, 0.24);
+  --lens-sheen:      0.15;
+  --rim-1:           rgba(216, 236, 255, 0.40);
+  --rim-2:           rgba(186, 216, 245, 0.07);
+  --rim-3:           rgba(210, 232, 252, 0.22);
+
+  --lens-dim-color:  rgba(8, 14, 22, 0.35);
+  --card-shadow:     0 1px 2px rgba(4, 9, 16, 0.28), 0 5px 14px rgba(4, 9, 16, 0.22);
+  --card-shadow-h:   0 2px 4px rgba(4, 9, 16, 0.34), 0 10px 24px rgba(4, 9, 16, 0.28);
+}
+
+/* ============================================================================
+   Optical Chrome Primitive — Top Navbar & Floating Popovers ONLY
+   (Never applied to content cards, tables, or Leaflet/GIS maps)
+   ========================================================================== */
+:root[data-theme="nordic-slate"] .ds-lens {
+  position: relative;
+  isolation: isolate;
+  background: var(--lens-bg);
+  -webkit-backdrop-filter: var(--lens-blur);
+  backdrop-filter: var(--lens-blur);
+  box-shadow:
+    inset 0 0.5px 0 var(--lens-rim),
+    inset 0 0 0 0.5px var(--lens-rim-2),
+    var(--lens-shadow);
+}
+
+:root[data-theme="nordic-slate"] .ds-lens::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, var(--lens-sheen)) 0%,
+    rgba(255, 255, 255, calc(var(--lens-sheen) * 0.22)) 34%,
+    transparent 62%
+  );
+}
+
+:root[data-theme="nordic-slate"] .ds-lens::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(135deg, var(--rim-1) 0%, var(--rim-2) 45%, var(--rim-3) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* ============================================================================
+   Accessibility Fallbacks (Mandatory)
+   ========================================================================== */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-theme="nordic-slate"] .ds-lens {
+    background: var(--lens-solid);
+    background-image: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="nordic-slate"] .ds-lens {
+    background: var(--lens-solid) !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  :root[data-theme="nordic-slate"] .ds-lens::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

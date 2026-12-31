@@ -3,6 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('dsspik_theme') || 'nordic-slate';
+          if (t !== 'light' && t !== 'nordic-slate') t = 'nordic-slate';
+          document.documentElement.setAttribute('data-theme', t);
+          var m = document.querySelector('meta[name="color-scheme"]');
+          if (m) m.setAttribute('content', t === 'nordic-slate' ? 'dark' : 'light');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'nordic-slate');
+        }
+      })();
+    </script>
     <meta name="description" content="DSS-PIK — Decision Support System Peringatan Iklim Kepri | BMKG Stasiun Meteorologi Kelas II Raja Haji Fisabilillah Tanjungpinang" />
     <title>DSS-PIK BMKG — Stasiun Meteorologi Kelas II Raja Haji Fisabilillah Tanjungpinang</title>
     <link rel="icon" type="image/png" href="/bmkg-logo.png" />
