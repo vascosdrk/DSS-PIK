@@ -1025,12 +1025,12 @@ export default function MapLeaflet({
       {/* Top Map Control Overlay */}
       <div className="map-floating-controls">
         {/* Primary 2-Mode Switcher: Pos Hujan | Peta Final */}
-        <div className="map-hazard-mode-selector bg-white/95 backdrop-blur-xs p-1 rounded-md border border-slate-200 shadow-xs flex items-center space-x-1">
+        <div className="map-hazard-mode-selector map-floating-capsule ds-lens bg-white/95 backdrop-blur-xs p-1 rounded-md border border-slate-200 shadow-xs flex items-center space-x-1">
           <button
             type="button"
-            className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors flex items-center space-x-1.5 ${
+            className={`map-seg-btn px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors flex items-center space-x-1.5 ${
               mapViewMode === 'stations'
-                ? 'bg-[#1e3a5f] text-white'
+                ? 'active bg-[#1e3a5f] text-white'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
             onClick={() => setMapViewMode('stations')}
@@ -1041,9 +1041,9 @@ export default function MapLeaflet({
           </button>
           <button
             type="button"
-            className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors flex items-center space-x-1.5 ${
+            className={`map-seg-btn px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors flex items-center space-x-1.5 ${
               mapViewMode === 'warning_map'
-                ? 'bg-[#1e3a5f] text-white'
+                ? 'active bg-[#1e3a5f] text-white'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
             onClick={() => setMapViewMode('warning_map')}
@@ -1055,7 +1055,7 @@ export default function MapLeaflet({
         </div>
 
         {/* Boundary Overlays: Always available in BOTH Pos Hujan and Peta Final modes */}
-        <div className="map-layer-toggles">
+        <div className="map-layer-toggles map-floating-capsule ds-lens">
           <label className="layer-toggle-label" title="Tampilkan batas administratif Kabupaten/Kota (turunan resmi BATASWILAYAH_KECAMATAN.gdb)">
             <input
               type="checkbox"
@@ -1084,14 +1084,14 @@ export default function MapLeaflet({
 
         {/* Peta Final: Dynamic PDKM / PDCHT / AMAN selector strictly based on saved FINAL availability */}
         {mapViewMode === 'warning_map' && !historicalLoading && availableSavedHazards.length > 0 && (
-          <div className="bg-white/95 backdrop-blur-xs p-1 rounded-md border border-slate-200 shadow-xs flex items-center space-x-1">
+          <div className="map-saved-hazard-switcher map-floating-capsule ds-lens bg-white/95 backdrop-blur-xs p-1 rounded-md border border-slate-200 shadow-xs flex items-center space-x-1">
             {availableSavedHazards.includes('PDKM') && (
               <button
                 type="button"
                 onClick={() => setSelectedSavedHazard('PDKM')}
-                className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
+                className={`map-seg-btn map-seg-pdkm px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
                   selectedSavedHazard === 'PDKM'
-                    ? 'bg-[#b45309] text-white'
+                    ? 'active bg-[#b45309] text-white'
                     : 'text-slate-700 hover:bg-amber-50 hover:text-[#92400e]'
                 }`}
               >
@@ -1102,9 +1102,9 @@ export default function MapLeaflet({
               <button
                 type="button"
                 onClick={() => setSelectedSavedHazard('PDCHT')}
-                className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
+                className={`map-seg-btn map-seg-pdcht px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
                   selectedSavedHazard === 'PDCHT'
-                    ? 'bg-[#1d4ed8] text-white'
+                    ? 'active bg-[#1d4ed8] text-white'
                     : 'text-slate-700 hover:bg-blue-50 hover:text-[#1e40af]'
                 }`}
               >
@@ -1115,9 +1115,9 @@ export default function MapLeaflet({
               <button
                 type="button"
                 onClick={() => setSelectedSavedHazard('AMAN')}
-                className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
+                className={`map-seg-btn map-seg-aman px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
                   selectedSavedHazard === 'AMAN'
-                    ? 'bg-[#15803d] text-white'
+                    ? 'active bg-[#15803d] text-white'
                     : 'text-slate-700 hover:bg-emerald-50 hover:text-[#15803d]'
                 }`}
               >
@@ -1129,7 +1129,7 @@ export default function MapLeaflet({
 
         <button
           type="button"
-          className="btn-map-control"
+          className="btn-map-control map-floating-capsule ds-lens"
           onClick={handleRecenter}
           title="Fokuskan kembali ke seluruh wilayah Kepulauan Riau"
         >
@@ -1176,7 +1176,7 @@ export default function MapLeaflet({
       {/* Bottom Floating Metadata & Legend Pill when viewing saved FINAL warning map */}
       {mapViewMode === 'warning_map' && !historicalLoading && activeSavedMeta && (
         <div className="absolute bottom-3 left-3 right-3 z-[450] pointer-events-none flex flex-wrap items-end justify-between gap-2">
-          <div className="bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg shadow-md px-3 py-1.5 text-[11px] text-slate-700 pointer-events-auto">
+          <div className="map-bottom-pill ds-lens bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg shadow-md px-3 py-1.5 text-[11px] text-slate-700 pointer-events-auto">
             <strong className="text-slate-900">
               Peta Final {activeSavedMeta.hazard_type}
             </strong>
@@ -1184,7 +1184,7 @@ export default function MapLeaflet({
             <span className="font-mono">{formatPopupTimestampWib(activeSavedMeta.saved_at)}</span>
           </div>
 
-          <div className="bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg shadow-md px-2.5 py-1.5 flex items-center gap-2.5 text-[10px] font-semibold text-slate-700 pointer-events-auto">
+          <div className="map-bottom-pill ds-lens bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg shadow-md px-2.5 py-1.5 flex items-center gap-2.5 text-[10px] font-semibold text-slate-700 pointer-events-auto">
             <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: '#FF0000' }} />Awas</span>
             <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: '#E69138' }} />Siaga</span>
             <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: '#FFFF00', border: '1px solid #cbd5e1' }} />Waspada</span>

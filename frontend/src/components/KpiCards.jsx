@@ -62,7 +62,7 @@ export default function KpiCards({
   const cards = [
     {
       id: 'ALL',
-      title: 'TOTAL STASIUN',
+      title: 'Total Stasiun',
       count: activeCounts.total || 57,
       icon: Layers,
       colorClass: 'kpi-total',
@@ -71,7 +71,7 @@ export default function KpiCards({
     },
     {
       id: 'AMAN',
-      title: 'AMAN / NORMAL',
+      title: 'Aman / Normal',
       count: (activeCounts.AMAN || activeCounts.NORMAL || 0),
       icon: CheckCircle2,
       colorClass: 'kpi-normal',
@@ -80,7 +80,7 @@ export default function KpiCards({
     },
     {
       id: 'WASPADA',
-      title: 'WASPADA',
+      title: 'Waspada',
       count: activeCounts.WASPADA || 0,
       icon: AlertCircle,
       colorClass: 'kpi-waspada',
@@ -89,7 +89,7 @@ export default function KpiCards({
     },
     {
       id: 'SIAGA',
-      title: 'SIAGA',
+      title: 'Siaga',
       count: activeCounts.SIAGA || 0,
       icon: AlertTriangle,
       colorClass: 'kpi-siaga',
@@ -98,7 +98,7 @@ export default function KpiCards({
     },
     {
       id: 'AWAS',
-      title: 'AWAS',
+      title: 'Awas',
       count: activeCounts.AWAS || 0,
       icon: Flame,
       colorClass: 'kpi-awas',
@@ -107,7 +107,7 @@ export default function KpiCards({
     },
     {
       id: 'INSUFFICIENT',
-      title: 'DATA TIDAK CUKUP',
+      title: 'Data Tidak Cukup',
       count: (activeCounts.INSUFFICIENT || activeCounts.INCOMPLETE || 0),
       icon: HelpCircle,
       colorClass: 'kpi-incomplete',
@@ -118,32 +118,32 @@ export default function KpiCards({
 
   return (
     <div className="dual-hazard-kpi-container mb-3">
-      {/* 1. Institutional Flat Hazard Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-2.5 bg-white px-3.5 py-2.5 rounded-lg border border-slate-200">
+      {/* 1. Hazard Summary Header & Capsule Segmented Mode Switcher */}
+      <div className="hazard-summary-bar ds-card flex flex-wrap items-center justify-between gap-3 mb-2.5 bg-white px-3.5 py-2.5 rounded-lg border border-slate-200">
         <div className="flex items-center space-x-2">
-          <span className="text-xs font-semibold text-slate-700 tracking-wide uppercase">
+          <span className="hazard-summary-heading text-xs font-semibold text-slate-700 tracking-wide uppercase">
             Ringkasan Status Bahaya
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5" role="tablist" aria-label="Mode Bahaya">
+          <div className="hazard-mode-segmented ds-segmented inline-flex items-center gap-1.5" role="tablist" aria-label="Mode Bahaya">
             <button
               type="button"
               role="tab"
               aria-selected={activeHazardTab === 'PDKM'}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
+              className={`hazard-tab-btn hazard-tab-pdkm ds-segmented-btn flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
                 activeHazardTab === 'PDKM'
-                  ? 'bg-[#b45309] border-[#b45309] text-white'
+                  ? 'active bg-[#b45309] border-[#b45309] text-white'
                   : 'bg-white border-[#fed7aa] text-slate-700 hover:bg-[#fffbeb] hover:border-[#f59e0b] hover:text-[#92400e]'
               }`}
               onClick={() => onSelectHazardTab && onSelectHazardTab('PDKM')}
               title="Tampilkan statistik Peringatan Dini Kekeringan Meteorologis"
             >
-              <Sun size={14} className={activeHazardTab === 'PDKM' ? 'text-white' : 'text-[#b45309]'} />
+              <Sun size={14} className={activeHazardTab === 'PDKM' ? 'hazard-tab-icon text-white' : 'hazard-tab-icon text-[#b45309]'} />
               <span>PDKM (Kekeringan)</span>
               <span
-                className={`ml-1 px-1.5 py-0.2 rounded font-mono text-[11px] ${
+                className={`hazard-tab-count ml-1 px-1.5 py-0.2 rounded font-mono text-[11px] ${
                   activeHazardTab === 'PDKM'
                     ? 'bg-white/20 text-white'
                     : 'bg-amber-50 text-[#92400e] border border-amber-200/80'
@@ -157,18 +157,18 @@ export default function KpiCards({
               type="button"
               role="tab"
               aria-selected={activeHazardTab === 'PDCHT'}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
+              className={`hazard-tab-btn hazard-tab-pdcht ds-segmented-btn flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
                 activeHazardTab === 'PDCHT'
-                  ? 'bg-[#1d4ed8] border-[#1d4ed8] text-white'
+                  ? 'active bg-[#1d4ed8] border-[#1d4ed8] text-white'
                   : 'bg-white border-[#bfdbfe] text-slate-700 hover:bg-[#eff6ff] hover:border-[#60a5fa] hover:text-[#1e40af]'
               }`}
               onClick={() => onSelectHazardTab && onSelectHazardTab('PDCHT')}
               title="Tampilkan statistik Peringatan Dini Curah Hujan Tinggi"
             >
-              <CloudRain size={14} className={activeHazardTab === 'PDCHT' ? 'text-white' : 'text-[#1d4ed8]'} />
+              <CloudRain size={14} className={activeHazardTab === 'PDCHT' ? 'hazard-tab-icon text-white' : 'hazard-tab-icon text-[#1d4ed8]'} />
               <span>PDCHT (Hujan Tinggi)</span>
               <span
-                className={`ml-1 px-1.5 py-0.2 rounded font-mono text-[11px] ${
+                className={`hazard-tab-count ml-1 px-1.5 py-0.2 rounded font-mono text-[11px] ${
                   activeHazardTab === 'PDCHT'
                     ? 'bg-white/20 text-white'
                     : 'bg-blue-50 text-[#1e40af] border border-blue-200/80'
@@ -181,7 +181,7 @@ export default function KpiCards({
 
           {activeHazardTab === 'PDCHT' && (
             <div
-              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1 py-0.5"
+              className="pdcht-resolution-group inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1 py-0.5"
               role="group"
               aria-label="Resolusi Evaluasi PDCHT (Multi-Select)"
             >
@@ -199,14 +199,14 @@ export default function KpiCards({
                         ? `${opt.title} (Minimal satu resolusi harus tetap aktif)`
                         : opt.title
                     }
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors ${
+                    className={`pdcht-res-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors ${
                       isSelected
-                        ? 'bg-white text-slate-900 border border-slate-300'
+                        ? 'active bg-white text-slate-900 border border-slate-300'
                         : 'text-slate-500 hover:text-slate-900 border border-transparent'
                     }`}
                   >
                     <span
-                      className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-[3px] border text-[9px] ${
+                      className={`pdcht-res-check inline-flex items-center justify-center w-3.5 h-3.5 rounded-[3px] border text-[9px] ${
                         isSelected
                           ? 'bg-[#1d4ed8] border-[#1d4ed8] text-white'
                           : 'border-slate-300 bg-white text-transparent'

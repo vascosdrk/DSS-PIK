@@ -195,21 +195,21 @@ export default function SavedKecamatanStatusPanel({
         <div className="flex flex-col flex-1 min-h-0 px-3 pb-3 pt-2 gap-2">
           {/* Compact hazard switcher (only when multiple hazards saved for the period) */}
           {availableHazards.length > 1 && onSelectHazard && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+            <div className="saved-hazard-bar flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
               <span className="font-semibold text-slate-500">Arsip Bahaya:</span>
-              <div className="inline-flex items-center gap-1">
+              <div className="saved-hazard-segmented ds-segmented inline-flex items-center gap-1">
                 {availableHazards.map((hz) => (
                   <button
                     key={hz}
                     type="button"
                     onClick={() => onSelectHazard(hz)}
-                    className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold transition ${
+                    className={`saved-hazard-btn ds-segmented-btn px-2.5 py-0.5 rounded-md text-[11px] font-bold transition ${
                       selectedHazard === hz
                         ? hz === 'PDCHT'
-                          ? 'bg-blue-600 text-white'
+                          ? 'active saved-hz-pdcht bg-blue-600 text-white'
                           : hz === 'AMAN'
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-amber-600 text-white'
+                          ? 'active saved-hz-aman bg-emerald-600 text-white'
+                          : 'active saved-hz-pdkm bg-amber-600 text-white'
                         : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
@@ -286,17 +286,17 @@ export default function SavedKecamatanStatusPanel({
           </div>
 
           {/* Grouped Kecamatan List */}
-          <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[430px]">
+          <div className="saved-kec-groups flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[430px]">
             {totalFiltered === 0 ? (
               <div className="text-center text-xs text-slate-500 py-6">
                 Tidak ada kecamatan yang sesuai filter saat ini.
               </div>
             ) : (
               groupedKecamatan.map((group) => (
-                <div key={group.kabName} className="rounded-lg border border-slate-200 bg-white overflow-hidden">
-                  <div className="bg-slate-100/90 px-2.5 py-1.5 text-[11px] font-extrabold text-slate-800 flex items-center justify-between border-b border-slate-200">
+                <div key={group.kabName} className="saved-kec-group-card rounded-lg border border-slate-200 bg-white overflow-hidden">
+                  <div className="saved-kec-group-head bg-slate-100/90 px-2.5 py-1.5 text-[11px] font-extrabold text-slate-800 flex items-center justify-between border-b border-slate-200">
                     <span>{group.kabName}</span>
-                    <span className="text-[10px] font-mono text-slate-500">{group.items.length} kec.</span>
+                    <span className="saved-kec-group-count text-[10px] font-mono text-slate-500">{group.items.length} kec.</span>
                   </div>
                   <div className="divide-y divide-slate-100">
                     {group.items.map((kec) => {

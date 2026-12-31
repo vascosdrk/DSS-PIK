@@ -2146,11 +2146,11 @@
 
 /* 12E. Daftar Status Kecamatan & Tailwind Unstyled Button Leak Prevention */
 :root[data-theme="nordic-slate"] .priority-overview-panel .divide-y > button:not(.bg-emerald-50):not(:hover),
-:root[data-theme="nordic-slate"] .map-hazard-mode-selector button:not(.bg-blue-600):not(.bg-amber-600):not(.bg-emerald-600):not(.bg-slate-800):not(.bg-slate-900):not(:hover),
-:root[data-theme="nordic-slate"] .map-floating-controls button.text-slate-700:not(:hover),
-:root[data-theme="nordic-slate"] .map-floating-controls button.text-slate-600:not(:hover),
-:root[data-theme="nordic-slate"] .official-map-header-actions button.text-slate-700:not(:hover),
-:root[data-theme="nordic-slate"] button.border-transparent:not(:hover) {
+:root[data-theme="nordic-slate"] .map-hazard-mode-selector button:not(.active):not(.bg-blue-600):not(.bg-amber-600):not(.bg-emerald-600):not(.bg-slate-800):not(.bg-slate-900):not(:hover),
+:root[data-theme="nordic-slate"] .map-floating-controls button.text-slate-700:not(.active):not(:hover),
+:root[data-theme="nordic-slate"] .map-floating-controls button.text-slate-600:not(.active):not(:hover),
+:root[data-theme="nordic-slate"] .official-map-header-actions button.text-slate-700:not(.active):not(:hover),
+:root[data-theme="nordic-slate"] button.border-transparent:not(.active):not(:hover) {
   background-color: transparent !important;
 }
 
@@ -2159,9 +2159,9 @@
 }
 
 :root[data-theme="nordic-slate"] .priority-overview-panel button.bg-slate-800 {
-  background-color: var(--tint) !important;
-  border-color: var(--tint) !important;
-  color: var(--on-tint) !important;
+  background-color: var(--tint-soft) !important;
+  border-color: rgba(122, 179, 224, 0.46) !important;
+  color: var(--tint-text) !important;
 }
 
 :root[data-theme="nordic-slate"] .priority-overview-panel .bg-slate-100.border-slate-300 {
@@ -2269,4 +2269,893 @@
 :root[data-theme="nordic-slate"] .station-info-body::-webkit-scrollbar-thumb,
 :root[data-theme="nordic-slate"] .multi-stn-scrollbox::-webkit-scrollbar-thumb {
   background: rgba(148, 168, 194, 0.34) !important;
+}
+
+
+/* ============================================================================
+   13. SPRINT 2.17 — TRUE DOZEN SKIN NORDIC-SLATE ARCHITECTURE (PHASE 1)
+       Geometry, Dual-Layer Optics, Capsule Segmented Controls, Calm Instrument
+       Typography, 1-Tinted-CTA Discipline & Tactile Micro-Interactions
+   ========================================================================== */
+
+/* ----------------------------------------------------------------------------
+   13A. REUSABLE DOZEN SKIN PRIMITIVES (SCOPED TO NORDIC-SLATE)
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .ds-card {
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.06),
+    var(--card-shadow) !important;
+}
+
+:root[data-theme="nordic-slate"] .ds-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px !important;
+  border-radius: 9999px !important;
+  background: var(--ground-2) !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow: inset 0 1px 2px rgba(4, 9, 16, 0.35);
+}
+
+:root[data-theme="nordic-slate"] .ds-segmented-btn {
+  border-radius: 9999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--label-2) !important;
+  transition:
+    background-color 170ms var(--ease-out),
+    color 170ms var(--ease-out),
+    border-color 170ms var(--ease-out),
+    box-shadow 170ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .ds-segmented-btn:hover:not(.active) {
+  color: var(--label) !important;
+  background: rgba(148, 168, 194, 0.1) !important;
+}
+
+:root[data-theme="nordic-slate"] .ds-segmented-btn:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .ds-segmented-btn.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: rgba(216, 236, 255, 0.16) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.14),
+    0 1px 3px rgba(4, 9, 16, 0.34) !important;
+}
+
+:root[data-theme="nordic-slate"] .ds-btn-primary {
+  border-radius: 9999px !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  font-weight: 600 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out),
+    box-shadow 160ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .ds-btn-primary:hover:not(:disabled) {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root[data-theme="nordic-slate"] .ds-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .ds-btn-secondary {
+  border-radius: 9999px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .ds-btn-secondary:hover:not(:disabled) {
+  background: #2d3849 !important;
+  border-color: rgba(216, 236, 255, 0.22) !important;
+}
+
+:root[data-theme="nordic-slate"] .ds-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .ds-pill {
+  border-radius: 9999px !important;
+}
+
+/* Global Crisp Focus Ring & Tactile Press Feedback */
+:root[data-theme="nordic-slate"] button:focus-visible,
+:root[data-theme="nordic-slate"] [role="button"]:focus-visible,
+:root[data-theme="nordic-slate"] select:focus-visible,
+:root[data-theme="nordic-slate"] input:focus-visible {
+  outline: 2px solid var(--tint) !important;
+  outline-offset: 2px;
+}
+
+/* Calm Instrument Typography — Remove Harsh Uppercase Micro-Tracking & Enforce Tabular Numerals */
+:root[data-theme="nordic-slate"] .period-selector-label,
+:root[data-theme="nordic-slate"] .period-meta-label,
+:root[data-theme="nordic-slate"] .hazard-summary-heading,
+:root[data-theme="nordic-slate"] .kpi-card-title,
+:root[data-theme="nordic-slate"] .filter-label,
+:root[data-theme="nordic-slate"] .meta-label {
+  text-transform: none !important;
+  letter-spacing: -0.005em !important;
+  font-weight: 600 !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-count,
+:root[data-theme="nordic-slate"] .meta-value,
+:root[data-theme="nordic-slate"] .period-meta-val,
+:root[data-theme="nordic-slate"] .priority-count-badge,
+:root[data-theme="nordic-slate"] .hazard-tab-count,
+:root[data-theme="nordic-slate"] .saved-kec-group-count {
+  font-variant-numeric: tabular-nums !important;
+  font-feature-settings: "tnum" 1 !important;
+}
+
+/* ----------------------------------------------------------------------------
+   13B. TOP HEADER & LEFT SIDEBAR RAIL (COHESIVE SMOKED OPTICAL CHROME)
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .header-container.ds-lens {
+  height: 62px;
+  min-height: 62px;
+  background: var(--lens-bg) !important;
+  border-bottom: 1px solid var(--separator) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.14),
+    0 6px 20px rgba(5, 10, 18, 0.28) !important;
+}
+
+:root[data-theme="nordic-slate"] .header-logo-trigger {
+  border-radius: 12px !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .header-logo-trigger:hover,
+:root[data-theme="nordic-slate"] .header-logo-trigger.open {
+  background: rgba(216, 236, 255, 0.08) !important;
+  border-color: rgba(216, 236, 255, 0.18) !important;
+}
+
+:root[data-theme="nordic-slate"] .header-meta-compact {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(148, 168, 194, 0.08);
+  border: 1px solid rgba(214, 228, 244, 0.09);
+}
+
+:root[data-theme="nordic-slate"] .operator-badge-pill,
+:root[data-theme="nordic-slate"] .btn-theme-toggle,
+:root[data-theme="nordic-slate"] .btn-logout {
+  border-radius: 9999px !important;
+  height: 32px;
+  padding: 0 12px !important;
+  background: rgba(148, 168, 194, 0.1) !important;
+  border: 1px solid rgba(214, 228, 244, 0.14) !important;
+  color: var(--label-2) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .operator-badge-pill {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-theme-toggle {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-theme-toggle svg {
+  color: var(--tint);
+}
+
+:root[data-theme="nordic-slate"] .btn-theme-toggle:hover,
+:root[data-theme="nordic-slate"] .btn-logout:hover {
+  background: rgba(148, 168, 194, 0.19) !important;
+  border-color: rgba(216, 236, 255, 0.26) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-theme-toggle:active,
+:root[data-theme="nordic-slate"] .btn-logout:active {
+  transform: scale(0.98);
+}
+
+/* Sole tinted primary CTA in Top Header */
+:root[data-theme="nordic-slate"] .btn-refresh {
+  border-radius: 9999px !important;
+  height: 32px;
+  padding: 0 15px !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-refresh:hover:not(:disabled) {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-refresh:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Left Sidebar Rail — Cohesive Smoked Optical Chrome */
+:root[data-theme="nordic-slate"] .sidebar-icon-rail.ds-lens {
+  background: var(--lens-bg) !important;
+  border-right-color: var(--separator) !important;
+  box-shadow: inset -0.5px 0 0 rgba(216, 236, 255, 0.08) !important;
+}
+
+@media (max-width: 899px) {
+  :root[data-theme="nordic-slate"] .sidebar-icon-rail.ds-lens.open {
+    position: fixed !important;
+    top: 62px !important;
+  }
+}
+
+:root[data-theme="nordic-slate"] .sidebar-icon-rail.ds-lens .sidebar-rail-inner {
+  background: transparent !important;
+  padding: 14px 0;
+  gap: 10px;
+}
+
+:root[data-theme="nordic-slate"] .sidebar-rail-btn,
+:root[data-theme="nordic-slate"] .sidebar-rail-item {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px !important;
+  color: var(--label-3);
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .sidebar-rail-btn:hover,
+:root[data-theme="nordic-slate"] .sidebar-rail-item:hover {
+  background: rgba(148, 168, 194, 0.14) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .sidebar-rail-btn:active,
+:root[data-theme="nordic-slate"] .sidebar-rail-item:active {
+  transform: scale(0.96);
+}
+
+:root[data-theme="nordic-slate"] .sidebar-rail-btn.active,
+:root[data-theme="nordic-slate"] .sidebar-rail-item.active {
+  background: rgba(122, 179, 224, 0.16) !important;
+  color: var(--tint) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.18),
+    inset 0 0 0 1px rgba(122, 179, 224, 0.34) !important;
+}
+
+:root[data-theme="nordic-slate"] .sidebar-rail-item::after {
+  background: var(--lens-solid);
+  color: var(--label);
+  border: 1px solid rgba(216, 236, 255, 0.18);
+  border-radius: 10px;
+  padding: 6px 11px;
+  box-shadow: var(--lens-shadow);
+}
+
+/* ----------------------------------------------------------------------------
+   13C. TOP PERIOD & READINESS STRIP (UNIFIED .ds-card, ZERO BOX-IN-BOX)
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .institutional-banner.compact-operational-bar {
+  margin: 14px 24px 0 24px !important;
+  padding: 14px 18px !important;
+  border-radius: 16px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.06),
+    var(--card-shadow) !important;
+  gap: 12px !important;
+}
+
+@media (max-width: 1440px) {
+  :root[data-theme="nordic-slate"] .institutional-banner.compact-operational-bar {
+    margin: 12px 16px 0 16px !important;
+    padding: 12px 16px !important;
+  }
+}
+
+:root[data-theme="nordic-slate"] .institutional-banner .banner-controls-group {
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px 18px;
+}
+
+/* Remove redundant nested box borders inside the unified Period & Readiness card */
+:root[data-theme="nordic-slate"] .institutional-banner .period-selector-container {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 6px;
+  flex: 1 1 320px;
+  max-width: 460px;
+}
+
+:root[data-theme="nordic-slate"] .institutional-banner .period-selector-label {
+  font-size: 0.78rem !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .institutional-banner .period-dropdown-select {
+  border-radius: 11px !important;
+  height: 36px;
+  padding: 0 32px 0 12px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  transition:
+    border-color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+
+:root[data-theme="nordic-slate"] .institutional-banner .period-dropdown-select:hover:not(:disabled) {
+  border-color: rgba(216, 236, 255, 0.24) !important;
+}
+
+:root[data-theme="nordic-slate"] .institutional-banner .period-metadata-grid {
+  gap: 0 !important;
+  align-items: stretch;
+}
+
+:root[data-theme="nordic-slate"] .institutional-banner .period-meta-card {
+  background: transparent !important;
+  border: none !important;
+  border-left: 1px solid var(--separator) !important;
+  border-radius: 0 !important;
+  padding: 2px 16px !important;
+  justify-content: center;
+  gap: 4px;
+}
+
+@media (max-width: 1100px) {
+  :root[data-theme="nordic-slate"] .institutional-banner .period-meta-card:first-child {
+    border-left: none !important;
+    padding-left: 0 !important;
+  }
+}
+
+:root[data-theme="nordic-slate"] .institutional-banner .period-meta-label {
+  font-size: 0.72rem !important;
+  color: var(--label-3) !important;
+  gap: 5px;
+}
+
+:root[data-theme="nordic-slate"] .institutional-banner .period-meta-val {
+  font-size: 0.86rem !important;
+  font-weight: 600 !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .period-mode-badge,
+:root[data-theme="nordic-slate"] .period-status-badge,
+:root[data-theme="nordic-slate"] .readiness-status-badge,
+:root[data-theme="nordic-slate"] .btn-switch-realtime {
+  border-radius: 9999px !important;
+  padding: 2px 9px !important;
+  font-size: 0.71rem !important;
+}
+
+/* Single Tinted Primary CTA on the Period & Readiness Strip */
+:root[data-theme="nordic-slate"] .institutional-banner .btn-official-map,
+:root[data-theme="nordic-slate"] .institutional-banner .btn-official-map.btn-pdkm {
+  border-radius: 9999px !important;
+  height: 36px;
+  padding: 0 16px !important;
+  font-size: 0.8rem !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .institutional-banner .btn-official-map:hover {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root[data-theme="nordic-slate"] .institutional-banner .btn-official-map:active {
+  transform: scale(0.98);
+}
+
+/* Sleek Dark-Amber Operational Warning Banner */
+:root[data-theme="nordic-slate"] .period-lagging-warning-bar {
+  width: 100%;
+  margin-top: 2px !important;
+  padding: 10px 14px !important;
+  border-radius: 14px !important;
+  font-size: 0.78rem !important;
+  line-height: 1.45;
+}
+
+/* ----------------------------------------------------------------------------
+   13D. HAZARD SUMMARY BAR & 6 TACTILE INSTRUMENT KPI CARDS
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .hazard-summary-bar {
+  border-radius: 16px !important;
+  padding: 10px 16px !important;
+  margin-bottom: 12px !important;
+}
+
+:root[data-theme="nordic-slate"] .hazard-summary-heading {
+  font-size: 0.84rem !important;
+  color: var(--label) !important;
+}
+
+/* Capsule Segmented Control for PDKM / PDCHT (Zero loud saturated fills) */
+:root[data-theme="nordic-slate"] .hazard-mode-segmented.ds-segmented {
+  gap: 2px !important;
+}
+
+:root[data-theme="nordic-slate"] .hazard-tab-btn.ds-segmented-btn {
+  padding: 6px 14px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .hazard-tab-btn.ds-segmented-btn.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: rgba(216, 236, 255, 0.16) !important;
+}
+
+:root[data-theme="nordic-slate"] .hazard-tab-pdkm .hazard-tab-icon {
+  color: #f3c978 !important;
+}
+
+:root[data-theme="nordic-slate"] .hazard-tab-pdcht .hazard-tab-icon {
+  color: var(--tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .hazard-tab-btn .hazard-tab-count {
+  border-radius: 9999px !important;
+  padding: 1px 7px !important;
+  font-size: 0.7rem !important;
+  font-weight: 700 !important;
+  background: rgba(148, 168, 194, 0.14) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .hazard-tab-pdkm.active .hazard-tab-count {
+  background: rgba(227, 169, 75, 0.2) !important;
+  border-color: rgba(227, 169, 75, 0.44) !important;
+  color: #fde68a !important;
+}
+
+:root[data-theme="nordic-slate"] .hazard-tab-pdcht.active .hazard-tab-count {
+  background: rgba(122, 179, 224, 0.2) !important;
+  border-color: rgba(122, 179, 224, 0.44) !important;
+  color: #9ad0f5 !important;
+}
+
+/* Dasarian / Bulanan Multi-Select Capsule Pills */
+:root[data-theme="nordic-slate"] .pdcht-resolution-group {
+  border-radius: 9999px !important;
+  padding: 3px !important;
+  background: var(--ground-2) !important;
+  border: 1px solid var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .pdcht-res-pill {
+  border-radius: 9999px !important;
+  padding: 5px 11px !important;
+  font-size: 0.74rem !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--label-2) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .pdcht-res-pill:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .pdcht-res-pill.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: rgba(216, 236, 255, 0.16) !important;
+}
+
+:root[data-theme="nordic-slate"] .pdcht-res-pill.active .pdcht-res-check {
+  background: var(--tint) !important;
+  border-color: var(--tint) !important;
+  color: var(--on-tint) !important;
+  border-radius: 9999px !important;
+}
+
+:root[data-theme="nordic-slate"] .pdcht-res-pill:not(.active) .pdcht-res-check {
+  background: transparent !important;
+  border-color: var(--label-4) !important;
+  border-radius: 9999px !important;
+}
+
+/* 6 Tactile Instrument KPI Cards */
+:root[data-theme="nordic-slate"] .kpi-grid {
+  gap: 12px !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-card {
+  border-radius: 16px !important;
+  padding: 15px 16px 13px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.06),
+    var(--card-shadow) !important;
+  transition:
+    transform 170ms var(--ease-out),
+    border-color 170ms var(--ease-out),
+    background-color 170ms var(--ease-out),
+    box-shadow 170ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-card:hover {
+  transform: translateY(-2px) !important;
+  background: #202836 !important;
+  border-color: rgba(216, 236, 255, 0.24) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.12),
+    var(--card-shadow-h) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-card:active {
+  transform: scale(0.985) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-card.active {
+  background: var(--surface-2) !important;
+  border-color: var(--tint) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.16),
+    0 0 0 2px rgba(122, 179, 224, 0.26) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-card-title {
+  font-size: 0.78rem !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-icon-wrapper {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(216, 236, 255, 0.08);
+}
+
+:root[data-theme="nordic-slate"] .kpi-count {
+  font-size: 1.9rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+}
+
+:root[data-theme="nordic-slate"] .kpi-desc {
+  font-size: 0.74rem !important;
+  color: var(--label-3) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   13E. FILTER BAR, FLOATING MAP OPTICAL CAPSULES & DAFTAR STATUS KECAMATAN
+   -------------------------------------------------------------------------- */
+:root[data-theme="nordic-slate"] .filter-bar {
+  border-radius: 16px !important;
+  padding: 11px 16px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.06),
+    var(--card-shadow) !important;
+}
+
+:root[data-theme="nordic-slate"] .filter-bar .view-switch-box.ds-segmented {
+  padding: 3px !important;
+}
+
+:root[data-theme="nordic-slate"] .filter-bar .btn-view-pill.ds-segmented-btn {
+  padding: 6px 14px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+}
+
+/* Neutral raised active capsule in Filter Bar (no competing bright blue block) */
+:root[data-theme="nordic-slate"] .filter-bar .btn-view-pill.ds-segmented-btn.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: rgba(216, 236, 255, 0.16) !important;
+}
+
+:root[data-theme="nordic-slate"] .filter-bar .btn-view-pill.ds-segmented-btn.active svg {
+  color: var(--tint);
+}
+
+:root[data-theme="nordic-slate"] .filter-bar .filter-select {
+  border-radius: 10px !important;
+  height: 34px;
+  padding: 0 11px !important;
+}
+
+:root[data-theme="nordic-slate"] .filter-bar .filter-input {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 14px !important;
+}
+
+:root[data-theme="nordic-slate"] .filter-bar .btn-reset-filter {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 13px !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .filter-bar .btn-reset-filter:active {
+  transform: scale(0.98);
+}
+
+/* Map Column Frame & Floating .ds-lens Optical Capsules (Zero Filter on Tiles/Polygons) */
+:root[data-theme="nordic-slate"] .map-column-pane {
+  border-radius: 16px !important;
+  overflow: hidden;
+  border: 1px solid var(--separator) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root[data-theme="nordic-slate"] .map-floating-capsule.ds-lens {
+  background: var(--lens-bg) !important;
+  border: 1px solid var(--lens-rim-2) !important;
+  border-radius: 9999px !important;
+  padding: 3px !important;
+  box-shadow:
+    inset 0 0.5px 0 var(--lens-rim),
+    var(--lens-shadow) !important;
+}
+
+:root[data-theme="nordic-slate"] .map-layer-toggles.map-floating-capsule.ds-lens {
+  border-radius: 12px !important;
+  padding: 4px 10px !important;
+  gap: 10px;
+}
+
+:root[data-theme="nordic-slate"] .map-layer-toggles.map-floating-capsule .layer-toggle-label {
+  color: var(--label) !important;
+  font-size: 0.74rem;
+  font-weight: 500;
+  border-radius: 8px;
+}
+
+:root[data-theme="nordic-slate"] .map-layer-toggles.map-floating-capsule .layer-toggle-label:hover {
+  background: rgba(216, 236, 255, 0.1) !important;
+}
+
+:root[data-theme="nordic-slate"] .map-floating-capsule .map-seg-btn {
+  border-radius: 9999px !important;
+  padding: 5px 12px !important;
+  font-size: 0.75rem !important;
+  color: var(--label-2) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .map-floating-capsule .map-seg-btn:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .map-floating-capsule .map-seg-btn.active {
+  background: rgba(216, 236, 255, 0.16) !important;
+  color: var(--label) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.24),
+    0 1px 3px rgba(4, 9, 16, 0.3) !important;
+}
+
+:root[data-theme="nordic-slate"] .map-floating-capsule .map-seg-btn.active svg {
+  color: var(--tint);
+}
+
+:root[data-theme="nordic-slate"] .map-saved-hazard-switcher .map-seg-pdkm.active {
+  background: rgba(227, 169, 75, 0.28) !important;
+  color: #fde68a !important;
+  box-shadow: inset 0 0 0 1px rgba(227, 169, 75, 0.52) !important;
+}
+
+:root[data-theme="nordic-slate"] .map-saved-hazard-switcher .map-seg-pdcht.active {
+  background: rgba(122, 179, 224, 0.28) !important;
+  color: #bae6fd !important;
+  box-shadow: inset 0 0 0 1px rgba(122, 179, 224, 0.52) !important;
+}
+
+:root[data-theme="nordic-slate"] .map-saved-hazard-switcher .map-seg-aman.active {
+  background: rgba(16, 185, 129, 0.26) !important;
+  color: #6ee7b7 !important;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.5) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-map-control.map-floating-capsule.ds-lens {
+  padding: 6px 13px !important;
+  color: var(--label) !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-map-control.map-floating-capsule.ds-lens:hover {
+  background: rgba(54, 60, 68, 0.86) !important;
+  border-color: rgba(216, 236, 255, 0.26) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-map-control.map-floating-capsule.ds-lens:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .map-bottom-pill.ds-lens {
+  background: var(--lens-bg) !important;
+  border: 1px solid var(--lens-rim-2) !important;
+  border-radius: 9999px !important;
+  padding: 6px 13px !important;
+  color: var(--label-2) !important;
+  box-shadow:
+    inset 0 0.5px 0 var(--lens-rim),
+    var(--lens-shadow) !important;
+}
+
+:root[data-theme="nordic-slate"] .map-bottom-pill.ds-lens strong {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .leaflet-bottom.leaflet-left .leaflet-control-zoom {
+  border-radius: 12px !important;
+  border-color: var(--lens-rim-2) !important;
+  box-shadow: var(--lens-shadow) !important;
+}
+
+/* Daftar Status Kecamatan & Pos Perhatian Khusus Panel */
+:root[data-theme="nordic-slate"] .priority-overview-panel {
+  border-radius: 16px !important;
+  overflow: hidden;
+  border: 1px solid var(--separator) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.06),
+    var(--card-shadow) !important;
+}
+
+:root[data-theme="nordic-slate"] .priority-header {
+  padding: 13px 16px !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .priority-title {
+  font-size: 0.94rem !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+}
+
+:root[data-theme="nordic-slate"] .saved-hazard-segmented.ds-segmented {
+  padding: 2px !important;
+}
+
+:root[data-theme="nordic-slate"] .saved-hazard-btn.ds-segmented-btn {
+  padding: 3px 11px !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+}
+
+:root[data-theme="nordic-slate"] .saved-hazard-btn.saved-hz-pdkm.active {
+  background: rgba(227, 169, 75, 0.22) !important;
+  border-color: rgba(227, 169, 75, 0.45) !important;
+  color: #fde68a !important;
+}
+
+:root[data-theme="nordic-slate"] .saved-hazard-btn.saved-hz-pdcht.active {
+  background: rgba(122, 179, 224, 0.22) !important;
+  border-color: rgba(122, 179, 224, 0.45) !important;
+  color: #9ad0f5 !important;
+}
+
+:root[data-theme="nordic-slate"] .saved-hazard-btn.saved-hz-aman.active {
+  background: rgba(16, 185, 129, 0.2) !important;
+  border-color: rgba(52, 211, 153, 0.44) !important;
+  color: #6ee7b7 !important;
+}
+
+:root[data-theme="nordic-slate"] .priority-overview-panel select {
+  border-radius: 10px !important;
+  height: 32px;
+  padding: 0 10px !important;
+}
+
+:root[data-theme="nordic-slate"] .priority-overview-panel input[type="text"] {
+  border-radius: 9999px !important;
+  height: 32px;
+}
+
+:root[data-theme="nordic-slate"] .saved-kec-group-card {
+  border-radius: 12px !important;
+  border-color: var(--separator) !important;
+  background: var(--surface) !important;
+}
+
+:root[data-theme="nordic-slate"] .saved-kec-group-head {
+  background: var(--surface-2) !important;
+  padding: 8px 12px !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  border-bottom-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .saved-kec-group-card .divide-y > button {
+  padding: 8px 12px !important;
+  transition: background-color 140ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .priority-card {
+  border-radius: 12px !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 140ms var(--ease-out) !important;
+}
+
+:root[data-theme="nordic-slate"] .priority-card:active {
+  transform: scale(0.99);
 }

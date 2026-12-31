@@ -41,7 +41,7 @@ export default function Sidebar({
 
   return (
     <aside
-      className={`sidebar-icon-rail ${isOpen ? 'open' : 'closed'}`}
+      className={`sidebar-icon-rail ds-lens ${isOpen ? 'open' : 'closed'}`}
       aria-label="Navigasi Utama DSS-PIK"
       aria-hidden={!isOpen}
     >

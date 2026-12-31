@@ -23,25 +23,25 @@ export default function FilterBar({
   return (
     <div className="filter-bar">
       <div className="filter-controls-group">
-        {/* Segmented Switch PETA / TABEL HTH */}
-        <div className="view-switch-box" role="group" aria-label="Mode Tampilan">
+        {/* Segmented Switch Peta / Tabel Evaluasi */}
+        <div className="view-switch-box ds-segmented" role="group" aria-label="Mode Tampilan">
           <button
             type="button"
-            className={`btn-view-pill ${currentView === 'map' ? 'active' : ''}`}
+            className={`btn-view-pill ds-segmented-btn ${currentView === 'map' ? 'active' : ''}`}
             onClick={() => onViewChange && onViewChange('map')}
             title="Tampilan Peta Interaktif"
           >
             <Map size={14} />
-            <span>PETA</span>
+            <span>Peta</span>
           </button>
           <button
             type="button"
-            className={`btn-view-pill ${currentView === 'hth' ? 'active' : ''}`}
+            className={`btn-view-pill ds-segmented-btn ${currentView === 'hth' ? 'active' : ''}`}
             onClick={() => onViewChange && onViewChange('hth')}
             title="Tampilan Tabel Evaluasi Stasiun"
           >
             <Table size={14} />
-            <span>TABEL EVALUASI</span>
+            <span>Tabel Evaluasi</span>
           </button>
         </div>
 
