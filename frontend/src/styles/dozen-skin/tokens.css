@@ -150,10 +150,11 @@
 }
 
 /* ============================================================================
-   Optical Chrome Primitive — Top Navbar & Floating Popovers ONLY
-   (Never applied to content cards, tables, or Leaflet/GIS maps)
+   Optical Chrome Primitive — Top Navbar, Sidebar Rail & Floating Popovers ONLY
+   Applies cohesively to BOTH [data-theme="light"] and [data-theme="nordic-slate"]
+   (Never applied to content cards, tables, or Leaflet/GIS map layers)
    ========================================================================== */
-:root[data-theme="nordic-slate"] .ds-lens {
+:root .ds-lens {
   position: relative;
   isolation: isolate;
   background: var(--lens-bg);
@@ -165,7 +166,7 @@
     var(--lens-shadow);
 }
 
-:root[data-theme="nordic-slate"] .ds-lens::after {
+:root .ds-lens::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -180,7 +181,7 @@
   );
 }
 
-:root[data-theme="nordic-slate"] .ds-lens::before {
+:root .ds-lens::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -198,20 +199,20 @@
    Accessibility Fallbacks (Mandatory)
    ========================================================================== */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root[data-theme="nordic-slate"] .ds-lens {
+  :root .ds-lens {
     background: var(--lens-solid);
     background-image: none;
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-theme="nordic-slate"] .ds-lens {
+  :root .ds-lens {
     background: var(--lens-solid) !important;
     background-image: none !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
-  :root[data-theme="nordic-slate"] .ds-lens::after {
+  :root .ds-lens::after {
     display: none;
   }
 }

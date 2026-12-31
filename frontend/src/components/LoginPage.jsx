@@ -7,8 +7,11 @@ import {
   AlertCircle,
   Loader2,
   ShieldCheck,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { API_ENDPOINTS, INSTITUTION_SHORT_NAME, setStoredAuthToken } from '../config';
+import { useTheme } from '../utils/theme';
 
 export default function LoginPage({ onLoginSuccess }) {
   const [username, setUsername] = useState('');
@@ -16,6 +19,7 @@ export default function LoginPage({ onLoginSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const { isNordicSlate, toggleTheme } = useTheme();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -68,7 +72,19 @@ export default function LoginPage({ onLoginSuccess }) {
 
   return (
     <div className="login-page-container">
-      <div className="login-card-surface">
+      <button
+        type="button"
+        className="login-theme-toggle ds-lens"
+        onClick={toggleTheme}
+        aria-pressed={isNordicSlate}
+        aria-label={isNordicSlate ? 'Ganti ke mode Terang' : 'Ganti ke mode Gelap'}
+        title={isNordicSlate ? 'Mode aktif: Gelap (klik untuk ganti ke mode Terang)' : 'Mode aktif: Terang (klik untuk ganti ke mode Gelap)'}
+      >
+        {isNordicSlate ? <Moon size={14} /> : <Sun size={14} />}
+        <span>{isNordicSlate ? 'Gelap' : 'Terang'}</span>
+      </button>
+
+      <div className="login-card-surface ds-card">
         {/* Institutional Branding: Logo DSS-PIK & Identitas */}
         <div className="login-header-block">
           <div className="login-logo-wrapper">

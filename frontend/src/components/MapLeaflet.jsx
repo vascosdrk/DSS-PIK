@@ -301,11 +301,22 @@ export default function MapLeaflet({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Precise Bounding Box of Kepulauan Riau
+  // Tight Operational Bounding Box of Kepulauan Riau
+  // Covers Karimun (103.28E) to Natuna/Serasan (109.12E) and Lingga (-0.85S) to Pulau Laut Natuna (4.80N)
   const KEPRI_BOUNDS = [
-    [-0.65, 103.20],
-    [4.85, 109.15],
+    [-0.85, 103.26],
+    [4.80, 109.12],
   ];
+
+  const fitKepriBounds = useCallback((map, animate = false) => {
+    if (!map) return;
+    map.fitBounds(KEPRI_BOUNDS, {
+      paddingTopLeft: [14, 48],
+      paddingBottomRight: [14, 38],
+      animate,
+      duration: animate ? 0.75 : 0,
+    });
+  }, []);
 
   // Initialize Leaflet Map once
   useEffect(() => {
@@ -315,10 +326,12 @@ export default function MapLeaflet({
     const map = L.map(mapContainerRef.current, {
       minZoom: 5,
       maxZoom: 18,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
       zoomControl: false,
     });
 
-    map.fitBounds(KEPRI_BOUNDS, { padding: [20, 20] });
+    fitKepriBounds(map, false);
     L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
     const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -338,6 +351,18 @@ export default function MapLeaflet({
     markersLayerRef.current = markersLayer;
     mapInstanceRef.current = map;
 
+    let userMoved = false;
+    const markUserMoved = () => { userMoved = true; };
+    map.on('dragstart zoomstart', markUserMoved);
+
+    // Re-measure after initial 50:50 layout paints so fractional zoom snaps closer to Kepri
+    const initFitTimer = setTimeout(() => {
+      if (mapInstanceRef.current && !userMoved) {
+        mapInstanceRef.current.invalidateSize({ animate: false });
+        fitKepriBounds(mapInstanceRef.current, false);
+      }
+    }, 120);
+
     // Automatically re-measure Leaflet canvas whenever container resizes (e.g., sidebar open/close)
     let resizeObserver = null;
     if (typeof ResizeObserver !== 'undefined' && mapContainerRef.current) {
@@ -350,13 +375,15 @@ export default function MapLeaflet({
     }
 
     return () => {
+      clearTimeout(initFitTimer);
+      map.off('dragstart zoomstart', markUserMoved);
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
       map.remove();
       mapInstanceRef.current = null;
     };
-  }, []);
+  }, [fitKepriBounds]);
 
   // Render SAVED HISTORICAL FINAL WARNING MAP (Polygon-Fill-Only, 80 official GDB kecamatan, NO recalculation)
   useEffect(() => {
@@ -1003,14 +1030,14 @@ export default function MapLeaflet({
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (focusTrigger > 0 && map) {
-      map.fitBounds(KEPRI_BOUNDS, { padding: [20, 20], animate: true, duration: 0.8 });
+      fitKepriBounds(map, true);
     }
-  }, [focusTrigger]);
+  }, [focusTrigger, fitKepriBounds]);
 
   const handleRecenter = () => {
     const map = mapInstanceRef.current;
     if (!map) return;
-    map.fitBounds(KEPRI_BOUNDS, { padding: [20, 20], animate: true, duration: 0.8 });
+    fitKepriBounds(map, true);
   };
 
   const availableSavedHazards = historicalData?.available_hazards || [];

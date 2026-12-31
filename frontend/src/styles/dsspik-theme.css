@@ -3159,3 +3159,1220 @@
 :root[data-theme="nordic-slate"] .priority-card:active {
   transform: scale(0.99);
 }
+
+
+/* ============================================================================
+   14. SPRINT 2.18a — UNIFIED GELAP & TERANG DOZEN SKIN ARCHITECTURE,
+       50:50 KEPRI MAP SPLIT, TABEL PERINGATAN DINI FIXES & LOGIN UNIFICATION
+   ========================================================================== */
+
+/* ----------------------------------------------------------------------------
+   14A. BASE LIGHT TOKEN REBINDING ([data-theme="light"])
+        Maps legacy DSS-PIK variables onto authentic Dozen Skin Light tokens
+   -------------------------------------------------------------------------- */
+:root[data-theme="light"] {
+  --color-paper: var(--ground);
+  --color-paper-2: var(--ground-2);
+  --color-paper-3: var(--surface);
+  --color-paper-4: #dcdce4;
+
+  --bmkg-header-bg: var(--lens-solid);
+  --bmkg-header-border-color: var(--separator);
+  --bmkg-primary: var(--tint);
+  --bmkg-primary-hover: var(--tint-hover);
+
+  --color-ink: var(--label);
+  --color-ink-2: var(--label-2);
+  --color-muted: var(--label-3);
+
+  --color-rule: var(--separator);
+  --color-rule-2: rgba(60, 60, 67, 0.22);
+
+  --color-accent: var(--tint);
+  --color-accent-2: var(--tint-hover);
+  --color-accent-wash: var(--tint-soft);
+  --color-accent-ink: var(--on-tint);
+  --color-focus: var(--tint);
+
+  --bg-app: var(--ground);
+  --bg-card: var(--surface);
+  --text-primary: var(--label);
+  --text-secondary: var(--label-2);
+  --text-muted: var(--label-3);
+  --border-light: var(--separator);
+  --border-subtle: rgba(60, 60, 67, 0.2);
+  --border-sage: var(--separator);
+
+  --shadow-card: var(--card-shadow);
+  --shadow-sm: var(--card-shadow);
+  --shadow-md: var(--card-shadow-h);
+}
+
+:root[data-theme="light"],
+:root[data-theme="light"] body {
+  background-color: var(--ground) !important;
+  background-image:
+    radial-gradient(ellipse 68% 48% at 10% 0%, var(--ambient-1), transparent 72%),
+    radial-gradient(ellipse 56% 44% at 92% 6%, var(--ambient-2), transparent 74%) !important;
+  background-attachment: fixed;
+  color: var(--label) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   14B. SHARED DOZEN SKIN STRUCTURAL ARCHITECTURE (BOTH GELAP & TERANG)
+   -------------------------------------------------------------------------- */
+:root .ds-card {
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root .ds-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px !important;
+  border-radius: 9999px !important;
+  background: var(--ground-2) !important;
+  border: 1px solid var(--separator) !important;
+}
+
+:root .ds-segmented-btn {
+  border-radius: 9999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--label-2) !important;
+  transition:
+    background-color 170ms var(--ease-out),
+    color 170ms var(--ease-out),
+    border-color 170ms var(--ease-out),
+    box-shadow 170ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .ds-segmented-btn:hover:not(.active) {
+  color: var(--label) !important;
+  background: var(--fill-2) !important;
+}
+
+:root .ds-segmented-btn:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="light"] .ds-segmented-btn.active {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border-color: rgba(29, 29, 31, 0.08) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 3px rgba(15, 23, 42, 0.08) !important;
+}
+
+:root .ds-btn-primary {
+  border-radius: 9999px !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  font-weight: 600 !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out),
+    box-shadow 160ms var(--ease-out) !important;
+}
+
+:root .ds-btn-primary:hover:not(:disabled) {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root .ds-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:root .ds-pill {
+  border-radius: 9999px !important;
+}
+
+:root button:focus-visible,
+:root [role="button"]:focus-visible,
+:root select:focus-visible,
+:root input:focus-visible {
+  outline: 2px solid var(--tint) !important;
+  outline-offset: 2px;
+}
+
+/* Calm Title/Sentence Case Instrument Typography & Tabular Numerals (Both Modes) */
+:root .period-selector-label,
+:root .period-meta-label,
+:root .hazard-summary-heading,
+:root .kpi-card-title,
+:root .filter-label,
+:root .meta-label {
+  text-transform: none !important;
+  letter-spacing: -0.005em !important;
+  font-weight: 600 !important;
+}
+
+:root .kpi-count,
+:root .meta-value,
+:root .period-meta-val,
+:root .priority-count-badge,
+:root .hazard-tab-count,
+:root .saved-kec-group-count,
+:root .table-badge-count {
+  font-variant-numeric: tabular-nums !important;
+  font-feature-settings: "tnum" 1 !important;
+}
+
+/* ----------------------------------------------------------------------------
+   14C. LIGHT MODE OPTICAL CHROME: HEADER & SIDEBAR RAIL ([data-theme="light"])
+   -------------------------------------------------------------------------- */
+:root[data-theme="light"] .header-container.ds-lens {
+  height: 62px;
+  min-height: 62px;
+  background: var(--lens-bg) !important;
+  color: var(--label) !important;
+  border-bottom: 1px solid var(--separator) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 4px 16px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* Render transparent white-line shield logo as crisp dark charcoal ink on Light frosted chrome */
+:root[data-theme="light"] .bmkg-header-logo {
+  filter: brightness(0) opacity(0.86);
+}
+
+:root[data-theme="light"] .header-logo-trigger {
+  border-radius: 12px !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="light"] .header-logo-trigger:hover,
+:root[data-theme="light"] .header-logo-trigger.open {
+  background: var(--fill-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="light"] .header-brand-title {
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .header-subtitle,
+:root[data-theme="light"] .meta-label,
+:root[data-theme="light"] .meta-icon {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="light"] .meta-value {
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .header-meta-compact {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(120, 120, 128, 0.08);
+  border: 1px solid rgba(60, 60, 67, 0.1);
+}
+
+:root[data-theme="light"] .operator-badge-pill,
+:root[data-theme="light"] .btn-theme-toggle,
+:root[data-theme="light"] .btn-logout {
+  border-radius: 9999px !important;
+  height: 32px;
+  padding: 0 12px !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label-2) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="light"] .operator-badge-pill,
+:root[data-theme="light"] .btn-theme-toggle {
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .btn-theme-toggle svg {
+  color: #c85a00;
+}
+
+:root[data-theme="light"] .btn-theme-toggle:hover,
+:root[data-theme="light"] .btn-logout:hover {
+  background: #ffffff !important;
+  border-color: rgba(60, 60, 67, 0.24) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .btn-theme-toggle:active,
+:root[data-theme="light"] .btn-logout:active {
+  transform: scale(0.98);
+}
+
+/* Single tinted primary CTA in Light Header */
+:root[data-theme="light"] .btn-refresh {
+  border-radius: 9999px !important;
+  height: 32px;
+  padding: 0 15px !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="light"] .btn-refresh:hover:not(:disabled) {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root[data-theme="light"] .btn-refresh:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Light Sidebar Rail — Cohesive Light Frosted Optical Chrome */
+:root[data-theme="light"] .sidebar-icon-rail.ds-lens {
+  background: var(--lens-bg) !important;
+  border-right-color: var(--separator) !important;
+}
+
+:root[data-theme="light"] .sidebar-icon-rail.ds-lens .sidebar-rail-inner {
+  background: transparent !important;
+  padding: 14px 0;
+  gap: 10px;
+}
+
+@media (max-width: 899px) {
+  :root[data-theme="light"] .sidebar-icon-rail.ds-lens.open {
+    position: fixed !important;
+    top: 62px !important;
+  }
+}
+
+:root[data-theme="light"] .sidebar-rail-btn,
+:root[data-theme="light"] .sidebar-rail-item {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px !important;
+  color: var(--label-3);
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="light"] .sidebar-rail-btn:hover,
+:root[data-theme="light"] .sidebar-rail-item:hover {
+  background: var(--fill-2) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .sidebar-rail-btn:active,
+:root[data-theme="light"] .sidebar-rail-item:active {
+  transform: scale(0.96);
+}
+
+:root[data-theme="light"] .sidebar-rail-btn.active,
+:root[data-theme="light"] .sidebar-rail-item.active {
+  background: var(--tint-soft) !important;
+  color: var(--tint) !important;
+  box-shadow: inset 0 0 0 1px rgba(20, 99, 224, 0.22) !important;
+}
+
+:root[data-theme="light"] .sidebar-rail-item::after {
+  background: #1d1d1f;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 6px 11px;
+}
+
+/* ----------------------------------------------------------------------------
+   14D. UNIFIED EARLY WARNING DASHBOARD IN TERANG ([data-theme="light"])
+   -------------------------------------------------------------------------- */
+:root[data-theme="light"] .institutional-banner.compact-operational-bar {
+  margin: 14px 24px 0 24px !important;
+  padding: 14px 18px !important;
+  border-radius: 16px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow: var(--card-shadow) !important;
+  gap: 12px !important;
+}
+
+@media (max-width: 1440px) {
+  :root[data-theme="light"] .institutional-banner.compact-operational-bar {
+    margin: 12px 16px 0 16px !important;
+    padding: 12px 16px !important;
+  }
+}
+
+:root[data-theme="light"] .institutional-banner .banner-controls-group {
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px 18px;
+}
+
+:root[data-theme="light"] .institutional-banner .period-selector-container {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 6px;
+  flex: 1 1 320px;
+  max-width: 460px;
+}
+
+:root[data-theme="light"] .institutional-banner .period-selector-label {
+  font-size: 0.78rem !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .institutional-banner .period-dropdown-select {
+  border-radius: 11px !important;
+  height: 36px;
+  padding: 0 32px 0 12px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label) !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+}
+
+:root[data-theme="light"] .institutional-banner .period-metadata-grid {
+  gap: 0 !important;
+  align-items: stretch;
+}
+
+:root[data-theme="light"] .institutional-banner .period-meta-card {
+  background: transparent !important;
+  border: none !important;
+  border-left: 1px solid var(--separator) !important;
+  border-radius: 0 !important;
+  padding: 2px 16px !important;
+  justify-content: center;
+  gap: 4px;
+}
+
+@media (max-width: 1100px) {
+  :root[data-theme="light"] .institutional-banner .period-meta-card:first-child {
+    border-left: none !important;
+    padding-left: 0 !important;
+  }
+}
+
+:root[data-theme="light"] .institutional-banner .period-meta-label {
+  font-size: 0.72rem !important;
+  color: var(--label-3) !important;
+  gap: 5px;
+}
+
+:root[data-theme="light"] .institutional-banner .period-meta-val {
+  font-size: 0.86rem !important;
+  font-weight: 600 !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .period-mode-badge,
+:root[data-theme="light"] .period-status-badge,
+:root[data-theme="light"] .readiness-status-badge,
+:root[data-theme="light"] .btn-switch-realtime {
+  border-radius: 9999px !important;
+  padding: 2px 9px !important;
+  font-size: 0.71rem !important;
+}
+
+:root[data-theme="light"] .institutional-banner .btn-official-map,
+:root[data-theme="light"] .institutional-banner .btn-official-map.btn-pdkm {
+  border-radius: 9999px !important;
+  height: 36px;
+  padding: 0 16px !important;
+  font-size: 0.8rem !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="light"] .institutional-banner .btn-official-map:hover {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root[data-theme="light"] .institutional-banner .btn-official-map:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="light"] .period-lagging-warning-bar {
+  width: 100%;
+  margin-top: 2px !important;
+  padding: 10px 14px !important;
+  border-radius: 14px !important;
+  font-size: 0.78rem !important;
+  line-height: 1.45;
+}
+
+/* Light Hazard Summary Bar & Capsule Segmented Control */
+:root[data-theme="light"] .hazard-summary-bar {
+  border-radius: 16px !important;
+  padding: 10px 16px !important;
+  margin-bottom: 12px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root[data-theme="light"] .hazard-summary-heading {
+  font-size: 0.84rem !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .hazard-tab-btn.ds-segmented-btn {
+  padding: 6px 14px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="light"] .hazard-tab-btn.ds-segmented-btn.active {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border-color: rgba(29, 29, 31, 0.08) !important;
+}
+
+:root[data-theme="light"] .hazard-tab-pdkm .hazard-tab-icon {
+  color: #b45309 !important;
+}
+
+:root[data-theme="light"] .hazard-tab-pdcht .hazard-tab-icon {
+  color: var(--tint) !important;
+}
+
+:root[data-theme="light"] .hazard-tab-btn .hazard-tab-count {
+  border-radius: 9999px !important;
+  padding: 1px 7px !important;
+  font-size: 0.7rem !important;
+  font-weight: 700 !important;
+  background: var(--fill-2) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="light"] .hazard-tab-pdkm.active .hazard-tab-count {
+  background: #fef3c7 !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+}
+
+:root[data-theme="light"] .hazard-tab-pdcht.active .hazard-tab-count {
+  background: #dbeafe !important;
+  border-color: #93c5fd !important;
+  color: #1e40af !important;
+}
+
+:root[data-theme="light"] .pdcht-resolution-group {
+  border-radius: 9999px !important;
+  padding: 3px !important;
+  background: var(--ground-2) !important;
+  border: 1px solid var(--separator) !important;
+}
+
+:root[data-theme="light"] .pdcht-res-pill {
+  border-radius: 9999px !important;
+  padding: 5px 11px !important;
+  font-size: 0.74rem !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="light"] .pdcht-res-pill.active {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border-color: rgba(29, 29, 31, 0.08) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .pdcht-res-pill .pdcht-res-check {
+  border-radius: 9999px !important;
+}
+
+:root[data-theme="light"] .pdcht-res-pill.active .pdcht-res-check {
+  background: var(--tint) !important;
+  border-color: var(--tint) !important;
+  color: var(--on-tint) !important;
+}
+
+/* Light 6 Tactile KPI Instrument Cards */
+:root[data-theme="light"] .kpi-grid {
+  gap: 12px !important;
+}
+
+:root[data-theme="light"] .kpi-card {
+  border-radius: 16px !important;
+  padding: 15px 16px 13px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow: var(--card-shadow) !important;
+  transition:
+    transform 170ms var(--ease-out),
+    border-color 170ms var(--ease-out),
+    box-shadow 170ms var(--ease-out) !important;
+}
+
+:root[data-theme="light"] .kpi-card:hover {
+  transform: translateY(-2px) !important;
+  border-color: rgba(20, 99, 224, 0.28) !important;
+  box-shadow: var(--card-shadow-h) !important;
+}
+
+:root[data-theme="light"] .kpi-card:active {
+  transform: scale(0.985) !important;
+}
+
+:root[data-theme="light"] .kpi-card.active {
+  border-color: var(--tint) !important;
+  box-shadow: 0 0 0 2px rgba(20, 99, 224, 0.2) !important;
+}
+
+:root[data-theme="light"] .kpi-card-title {
+  font-size: 0.78rem !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="light"] .kpi-icon-wrapper {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 9999px !important;
+}
+
+:root[data-theme="light"] .kpi-count {
+  font-size: 1.9rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .kpi-desc {
+  font-size: 0.74rem !important;
+  color: var(--label-3) !important;
+}
+
+/* Light Filter Bar & Floating Map Optical Capsules */
+:root[data-theme="light"] .filter-bar {
+  border-radius: 16px !important;
+  padding: 11px 16px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root[data-theme="light"] .filter-bar .btn-view-pill.ds-segmented-btn {
+  padding: 6px 14px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+}
+
+:root[data-theme="light"] .filter-bar .btn-view-pill.ds-segmented-btn.active {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .filter-bar .btn-view-pill.ds-segmented-btn.active svg {
+  color: var(--tint);
+}
+
+:root[data-theme="light"] .filter-bar .filter-select {
+  border-radius: 10px !important;
+  height: 34px;
+  padding: 0 11px !important;
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="light"] .filter-bar .filter-input {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 14px !important;
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="light"] .filter-bar .btn-reset-filter {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 13px !important;
+}
+
+:root[data-theme="light"] .map-floating-capsule.ds-lens {
+  background: var(--lens-bg) !important;
+  border: 1px solid rgba(29, 29, 31, 0.1) !important;
+  border-radius: 9999px !important;
+  padding: 3px !important;
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.92),
+    var(--lens-shadow) !important;
+}
+
+:root[data-theme="light"] .map-layer-toggles.map-floating-capsule.ds-lens {
+  border-radius: 12px !important;
+  padding: 4px 10px !important;
+  gap: 10px;
+}
+
+:root[data-theme="light"] .map-floating-capsule .map-seg-btn {
+  border-radius: 9999px !important;
+  padding: 5px 12px !important;
+  font-size: 0.75rem !important;
+  color: var(--label-2) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root[data-theme="light"] .map-floating-capsule .map-seg-btn.active {
+  background: #ffffff !important;
+  color: var(--label) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
+}
+
+:root[data-theme="light"] .map-floating-capsule .map-seg-btn.active svg {
+  color: var(--tint);
+}
+
+:root[data-theme="light"] .map-saved-hazard-switcher .map-seg-pdkm.active {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+  box-shadow: inset 0 0 0 1px #fcd34d !important;
+}
+
+:root[data-theme="light"] .map-saved-hazard-switcher .map-seg-pdcht.active {
+  background: #dbeafe !important;
+  color: #1e40af !important;
+  box-shadow: inset 0 0 0 1px #93c5fd !important;
+}
+
+:root[data-theme="light"] .map-saved-hazard-switcher .map-seg-aman.active {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+  box-shadow: inset 0 0 0 1px #86efac !important;
+}
+
+:root[data-theme="light"] .btn-map-control.map-floating-capsule.ds-lens {
+  padding: 6px 13px !important;
+  color: var(--label) !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+}
+
+:root[data-theme="light"] .map-bottom-pill.ds-lens {
+  background: var(--lens-bg) !important;
+  border: 1px solid rgba(29, 29, 31, 0.1) !important;
+  border-radius: 9999px !important;
+  padding: 6px 13px !important;
+  color: var(--label-2) !important;
+}
+
+/* Light Daftar Status Kecamatan Panel */
+:root[data-theme="light"] .priority-overview-panel {
+  border-radius: 16px !important;
+  overflow: hidden;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root[data-theme="light"] .priority-header {
+  padding: 13px 16px !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--separator) !important;
+}
+
+:root[data-theme="light"] .priority-title {
+  font-size: 0.94rem !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .saved-hazard-segmented.ds-segmented {
+  padding: 2px !important;
+}
+
+:root[data-theme="light"] .saved-hazard-btn.ds-segmented-btn {
+  padding: 3px 11px !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+}
+
+:root[data-theme="light"] .saved-hazard-btn.saved-hz-pdkm.active {
+  background: #fef3c7 !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+}
+
+:root[data-theme="light"] .saved-hazard-btn.saved-hz-pdcht.active {
+  background: #dbeafe !important;
+  border-color: #93c5fd !important;
+  color: #1e40af !important;
+}
+
+:root[data-theme="light"] .saved-hazard-btn.saved-hz-aman.active {
+  background: #dcfce7 !important;
+  border-color: #86efac !important;
+  color: #166534 !important;
+}
+
+:root[data-theme="light"] .priority-overview-panel select {
+  border-radius: 10px !important;
+  height: 32px;
+  padding: 0 10px !important;
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="light"] .priority-overview-panel input[type="text"] {
+  border-radius: 9999px !important;
+  height: 32px;
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="light"] .saved-kec-group-card {
+  border-radius: 12px !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="light"] .saved-kec-group-head {
+  background: var(--surface-2) !important;
+  padding: 8px 12px !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  border-bottom-color: var(--separator) !important;
+}
+
+:root[data-theme="light"] .saved-kec-group-card .divide-y > button {
+  padding: 8px 12px !important;
+}
+
+/* ----------------------------------------------------------------------------
+   14E. 50:50 DASHBOARD SPLIT & TALLER MAP VIEWPORT (BOTH GELAP & TERANG)
+   -------------------------------------------------------------------------- */
+:root .dashboard-split-layout {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 16px !important;
+  height: clamp(540px, 64vh, 720px) !important;
+  min-height: 540px !important;
+  max-height: 720px !important;
+  align-items: stretch !important;
+}
+
+:root .map-column-pane {
+  border-radius: 16px !important;
+  overflow: hidden !important;
+  height: 100% !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root .map-column-pane .map-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* Subtle crisp inner ring around the Leaflet canvas without tinting map tiles/polygons */
+:root[data-theme="nordic-slate"] .map-column-pane .map-wrapper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 15px;
+  box-shadow: inset 0 0 0 1px rgba(216, 236, 255, 0.14);
+  pointer-events: none;
+  z-index: 420;
+}
+
+:root[data-theme="light"] .map-column-pane .map-wrapper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 15px;
+  box-shadow: inset 0 0 0 1px rgba(29, 29, 31, 0.08);
+  pointer-events: none;
+  z-index: 420;
+}
+
+:root .context-column-pane {
+  height: 100% !important;
+  min-height: 0 !important;
+  display: flex;
+  flex-direction: column;
+}
+
+:root .context-column-pane .priority-overview-panel {
+  height: 100% !important;
+  min-height: 0 !important;
+  display: flex;
+  flex-direction: column;
+}
+
+:root .context-column-pane .saved-kec-groups {
+  max-height: none !important;
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+}
+
+@media (max-width: 1023px) {
+  :root .dashboard-split-layout {
+    grid-template-columns: 1fr !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  :root .map-column-pane {
+    height: 460px !important;
+  }
+
+  :root .context-column-pane {
+    height: auto !important;
+    max-height: 560px;
+  }
+
+  :root .context-column-pane .saved-kec-groups {
+    max-height: 420px !important;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   14F. TABEL PERINGATAN DINI (HthTable) — LEAK FIXES & STICKY SCROLL SHADOW
+   -------------------------------------------------------------------------- */
+:root .early-warning-table-wrapper {
+  border-radius: 16px !important;
+  overflow: hidden !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root .table-header-toolbar {
+  background: var(--surface) !important;
+  border-bottom: 1px solid var(--separator) !important;
+  padding: 14px 18px !important;
+}
+
+:root .table-main-heading {
+  color: var(--label) !important;
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em;
+}
+
+:root .table-subheading {
+  color: var(--label-2) !important;
+  font-size: 0.76rem !important;
+}
+
+:root .table-badge-count {
+  border-radius: 9999px !important;
+  background: var(--tint-soft) !important;
+  color: var(--tint-text) !important;
+  border: 1px solid rgba(122, 179, 224, 0.34) !important;
+  padding: 2px 10px !important;
+}
+
+:root[data-theme="light"] .table-badge-count {
+  border-color: rgba(20, 99, 224, 0.24) !important;
+}
+
+/* Eliminate blinding pale-white PB20 column (.th-highlight-prob) in Dark & polish in Light */
+:root[data-theme="nordic-slate"] th.th-highlight-prob {
+  background: rgba(122, 179, 224, 0.12) !important;
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] td.th-highlight-prob {
+  background: rgba(122, 179, 224, 0.05) !important;
+  color: var(--label) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="nordic-slate"] tbody tr:hover td.th-highlight-prob {
+  background: rgba(122, 179, 224, 0.11) !important;
+}
+
+:root[data-theme="light"] th.th-highlight-prob {
+  background: rgba(20, 99, 224, 0.08) !important;
+  color: #0f52bd !important;
+}
+
+:root[data-theme="light"] td.th-highlight-prob {
+  background: rgba(20, 99, 224, 0.03) !important;
+  color: var(--label) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Probability Alert Pills (>300mm, >400mm, Pa150/200/300, Pb20) */
+:root[data-theme="nordic-slate"] .prob-high-danger,
+:root[data-theme="nordic-slate"] .prob-high-alert {
+  display: inline-block;
+  padding: 2px 8px !important;
+  border-radius: 9999px !important;
+  background: rgba(239, 68, 68, 0.22) !important;
+  border: 1px solid rgba(248, 113, 113, 0.45) !important;
+  color: #fca5a5 !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="nordic-slate"] .prob-medium-alert {
+  display: inline-block;
+  padding: 2px 8px !important;
+  border-radius: 9999px !important;
+  background: rgba(234, 179, 8, 0.2) !important;
+  border: 1px solid rgba(250, 204, 21, 0.42) !important;
+  color: #fde047 !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="light"] .prob-high-danger,
+:root[data-theme="light"] .prob-high-alert {
+  display: inline-block;
+  padding: 2px 8px !important;
+  border-radius: 9999px !important;
+  background: #fef2f2 !important;
+  border: 1px solid #fca5a5 !important;
+  color: #b91c1c !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="light"] .prob-medium-alert {
+  display: inline-block;
+  padding: 2px 8px !important;
+  border-radius: 9999px !important;
+  background: #fefce8 !important;
+  border: 1px solid #fde047 !important;
+  color: #92400e !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Additional Evaluation Table Cells & Badges under Nordic Slate */
+:root[data-theme="nordic-slate"] .early-warning-table .stn-name {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .early-warning-table .stn-id,
+:root[data-theme="nordic-slate"] .early-warning-table .th-sub-note {
+  color: var(--label-3) !important;
+}
+
+:root[data-theme="nordic-slate"] .early-warning-table .kab-text,
+:root[data-theme="nordic-slate"] .early-warning-table .reason-narrative-text {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .early-warning-table .hth-progress-track {
+  background: var(--surface-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .early-warning-table .spi-val.spi-drought {
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="nordic-slate"] .early-warning-table .spi-val.spi-wet {
+  color: #7dd3fc !important;
+}
+
+:root[data-theme="nordic-slate"] .early-warning-table .eval-complete {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border: 1px solid rgba(52, 211, 153, 0.4) !important;
+  color: #6ee7b7 !important;
+  border-radius: 9999px !important;
+}
+
+:root[data-theme="nordic-slate"] .early-warning-table .eval-inc {
+  background: rgba(234, 179, 8, 0.18) !important;
+  border: 1px solid rgba(250, 204, 21, 0.4) !important;
+  color: #fde047 !important;
+  border-radius: 9999px !important;
+}
+
+:root[data-theme="nordic-slate"] .early-warning-table .th-group-row th {
+  background: var(--ground-2) !important;
+  color: var(--label-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .early-warning-table tbody td.bg-amber-50\/30 {
+  background-color: rgba(227, 169, 75, 0.05) !important;
+}
+
+:root[data-theme="nordic-slate"] .early-warning-table tbody td.bg-blue-50\/30 {
+  background-color: rgba(122, 179, 224, 0.05) !important;
+}
+
+/* Sticky Left Column Scroll Shadow (Both Modes, Shared for Wide Tables) */
+:root[data-theme="nordic-slate"] .th-sticky-col,
+:root[data-theme="nordic-slate"] .td-sticky-col,
+:root[data-theme="nordic-slate"] .th-sticky-date,
+:root[data-theme="nordic-slate"] .td-sticky-date,
+:root[data-theme="nordic-slate"] .prob-v2-col-name {
+  box-shadow: 6px 0 12px -6px rgba(0, 0, 0, 0.36) !important;
+}
+
+:root[data-theme="light"] .th-sticky-col,
+:root[data-theme="light"] .td-sticky-col,
+:root[data-theme="light"] .th-sticky-date,
+:root[data-theme="light"] .td-sticky-date,
+:root[data-theme="light"] .prob-v2-col-name {
+  box-shadow: 6px 0 12px -6px rgba(15, 23, 42, 0.1) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   14G. UNIFIED LOGIN PAGE (GELAP & TERANG + TOP-RIGHT THEME TOGGLE)
+   -------------------------------------------------------------------------- */
+:root .login-theme-toggle.ds-lens {
+  position: fixed !important;
+  top: 20px;
+  right: 24px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--label);
+  border: 1px solid var(--separator);
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out);
+}
+
+.login-theme-toggle:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .login-theme-toggle svg {
+  color: var(--tint);
+}
+
+:root[data-theme="light"] .login-theme-toggle svg {
+  color: #c85a00;
+}
+
+:root[data-theme="light"] .login-page-container {
+  background:
+    radial-gradient(ellipse 68% 54% at 15% 15%, rgba(20, 99, 224, 0.1), transparent 65%),
+    radial-gradient(ellipse 56% 48% at 88% 85%, rgba(44, 110, 99, 0.08), transparent 68%),
+    var(--ground) !important;
+}
+
+:root[data-theme="light"] .login-page-container::before,
+:root[data-theme="light"] .login-page-container::after {
+  display: none;
+}
+
+:root .login-card-surface {
+  border-radius: 20px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  border-top: 1px solid var(--separator) !important;
+  border-image: none !important;
+  box-shadow: var(--card-shadow-h) !important;
+  padding: 36px 34px 32px !important;
+}
+
+:root[data-theme="nordic-slate"] .login-card-surface {
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.08),
+    0 20px 48px rgba(4, 9, 16, 0.48) !important;
+}
+
+:root[data-theme="light"] .login-brand-title {
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .login-app-title {
+  color: var(--tint) !important;
+}
+
+:root[data-theme="light"] .login-institution-subtitle {
+  color: var(--label-2) !important;
+}
+
+:root .login-label {
+  text-transform: none !important;
+  letter-spacing: -0.005em !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  color: var(--label-2) !important;
+}
+
+:root .login-input {
+  border-radius: 11px !important;
+  height: 44px !important;
+  border: 1px solid var(--separator) !important;
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  transition:
+    border-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    background-color 160ms var(--ease-out) !important;
+}
+
+:root .login-input:focus {
+  border-color: var(--tint) !important;
+  box-shadow: 0 0 0 3px var(--tint-soft) !important;
+}
+
+:root .btn-login-submit {
+  border-radius: 9999px !important;
+  height: 44px !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  font-weight: 600 !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .btn-login-submit:hover:not(:disabled) {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root .btn-login-submit:active:not(:disabled) {
+  transform: scale(0.98);
+}

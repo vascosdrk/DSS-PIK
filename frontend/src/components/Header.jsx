@@ -125,11 +125,11 @@ export default function Header({
           className="btn-theme-toggle"
           onClick={toggleTheme}
           aria-pressed={isNordicSlate}
-          aria-label={isNordicSlate ? 'Beralih ke tema Terang' : 'Beralih ke tema Nordic Slate'}
-          title={isNordicSlate ? 'Tema aktif: Nordic Slate (klik untuk beralih ke Terang)' : 'Tema aktif: Terang (klik untuk beralih ke Nordic Slate)'}
+          aria-label={isNordicSlate ? 'Ganti ke mode Terang' : 'Ganti ke mode Gelap'}
+          title={isNordicSlate ? 'Mode aktif: Gelap (klik untuk ganti ke mode Terang)' : 'Mode aktif: Terang (klik untuk ganti ke mode Gelap)'}
         >
           {isNordicSlate ? <Moon size={13} /> : <Sun size={13} />}
-          <span>{isNordicSlate ? 'Nordic Slate' : 'Terang'}</span>
+          <span>{isNordicSlate ? 'Gelap' : 'Terang'}</span>
         </button>
 
         <button
