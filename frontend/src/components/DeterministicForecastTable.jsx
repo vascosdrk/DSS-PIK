@@ -672,7 +672,7 @@ export default function DeterministicForecastTable({
               <tbody>
                 {filteredRows.length === 0 ? (
                   <tr>
-                    <td colSpan={9} style={{ textAlign: 'center', padding: '28px 16px', color: '#64748b' }}>
+                    <td colSpan={9} style={{ textAlign: 'center', padding: '28px 16px', color: 'var(--color-muted, #64748b)' }}>
                       Tidak ada pos pengamatan yang cocok dengan filter saat ini.
                     </td>
                   </tr>
@@ -727,7 +727,7 @@ export default function DeterministicForecastTable({
                           <span className="prob-v2-val-empty">—</span>
                         )}
                       </td>
-                      <td className="font-mono" style={{ fontSize: '0.73rem', color: '#334155' }}>
+                      <td className="font-mono" style={{ fontSize: '0.73rem', color: 'var(--color-ink-2, #334155)' }}>
                         {r.source_column || '—'}
                       </td>
                       <td className="col-center font-mono" style={{ fontSize: '0.73rem' }}>
@@ -735,7 +735,7 @@ export default function DeterministicForecastTable({
                       </td>
                       <td
                         className="font-mono"
-                        style={{ fontSize: '0.71rem', color: '#64748b', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}
+                        style={{ fontSize: '0.71rem', color: 'var(--color-muted, #64748b)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}
                         title={r.source_file || r.release_group_id || ''}
                       >
                         {r.release_group_id || r.source_file || '—'}

@@ -602,8 +602,8 @@ export default function MapLeaflet({
                         { sticky: true }
                       );
                       l.bindPopup(
-                        `<div style="font-size:12px;line-height:1.45;color:#1e293b;">
-                          <div style="font-weight:700;font-size:13px;border-bottom:1px solid #cbd5e1;padding-bottom:3px;margin-bottom:5px;">
+                        `<div style="font-size:12px;line-height:1.45;color:var(--text-primary, #1e293b);">
+                          <div style="font-weight:700;font-size:13px;border-bottom:1px solid var(--border-subtle, #cbd5e1);padding-bottom:3px;margin-bottom:5px;">
                             ${regDec.region_name} (${regDec.region_code})
                           </div>
                           <div><strong>Status Akhir Wilayah:</strong> ${ovStatus}</div>

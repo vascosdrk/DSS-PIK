@@ -1084,21 +1084,57 @@
   background: #273244 !important;
 }
 
-/* Keep BMKG SPI semantic classification cells (.spi-extreme-dry .. .spi-extreme-wet)
-   untouched; only adapt neutral/normal/missing cells for dark surface legibility */
+:root[data-theme="nordic-slate"] .spi-cell.spi-extreme-dry,
+:root[data-theme="nordic-slate"] .spi-chip.chip-ext-dry {
+  background-color: rgba(239, 68, 68, 0.22) !important;
+  color: #fca5a5 !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+}
+
+:root[data-theme="nordic-slate"] .spi-cell.spi-severe-dry,
+:root[data-theme="nordic-slate"] .spi-chip.chip-sev-dry {
+  background-color: rgba(249, 115, 22, 0.22) !important;
+  color: #fdba74 !important;
+  border-color: rgba(251, 146, 60, 0.45) !important;
+}
+
+:root[data-theme="nordic-slate"] .spi-cell.spi-moderate-dry,
+:root[data-theme="nordic-slate"] .spi-chip.chip-mod-dry {
+  background-color: rgba(234, 179, 8, 0.2) !important;
+  color: #fde047 !important;
+  border-color: rgba(250, 204, 21, 0.42) !important;
+}
+
 :root[data-theme="nordic-slate"] .spi-cell.spi-normal,
 :root[data-theme="nordic-slate"] .spi-chip.chip-norm {
-  background-color: var(--surface-2) !important;
-  color: var(--label) !important;
+  background-color: rgba(148, 168, 194, 0.14) !important;
+  color: #e2e8f0 !important;
   border-color: var(--separator) !important;
 }
 
+:root[data-theme="nordic-slate"] .spi-cell.spi-moderate-wet,
+:root[data-theme="nordic-slate"] .spi-chip.chip-mod-wet {
+  background-color: rgba(56, 189, 248, 0.2) !important;
+  color: #7dd3fc !important;
+  border-color: rgba(56, 189, 248, 0.42) !important;
+}
+
+:root[data-theme="nordic-slate"] .spi-cell.spi-severe-wet,
+:root[data-theme="nordic-slate"] .spi-cell.spi-extreme-wet,
+:root[data-theme="nordic-slate"] .spi-chip.chip-sev-wet {
+  background-color: rgba(59, 130, 246, 0.24) !important;
+  color: #93c5fd !important;
+  border-color: rgba(96, 165, 250, 0.48) !important;
+}
+
+:root[data-theme="nordic-slate"] .spi-cell.spi-missing,
+:root[data-theme="nordic-slate"] .spi-cell.spi-cell-arg,
 :root[data-theme="nordic-slate"] .spi-chip.chip-miss,
 :root[data-theme="nordic-slate"] .sample-cell.missing-cell,
 :root[data-theme="nordic-slate"] .sample-cell.zero-cell,
 :root[data-theme="nordic-slate"] .row-dry-day {
   background-color: var(--ground-2) !important;
-  color: var(--label-3) !important;
+  color: #8696aa !important;
   border-color: var(--separator) !important;
 }
 
@@ -1501,20 +1537,63 @@
 :root[data-theme="nordic-slate"] .bg-emerald-100,
 :root[data-theme="nordic-slate"] .bg-emerald-100\/70,
 :root[data-theme="nordic-slate"] .bg-emerald-100\/80 {
-  background-color: rgba(88, 196, 138, 0.14) !important;
+  background-color: rgba(16, 185, 129, 0.18) !important;
 }
 
 :root[data-theme="nordic-slate"] .text-emerald-950,
 :root[data-theme="nordic-slate"] .text-emerald-900,
 :root[data-theme="nordic-slate"] .text-emerald-800,
 :root[data-theme="nordic-slate"] .text-emerald-700,
-:root[data-theme="nordic-slate"] .text-emerald-600 {
-  color: #7ee0ac !important;
+:root[data-theme="nordic-slate"] .text-emerald-600,
+:root[data-theme="nordic-slate"] .text-green-700 {
+  color: #6ee7b7 !important;
 }
 
 :root[data-theme="nordic-slate"] .border-emerald-200,
 :root[data-theme="nordic-slate"] .border-emerald-300 {
-  border-color: rgba(88, 196, 138, 0.36) !important;
+  border-color: rgba(52, 211, 153, 0.4) !important;
+}
+
+:root[data-theme="nordic-slate"] .bg-yellow-100 {
+  background-color: rgba(234, 179, 8, 0.2) !important;
+}
+
+:root[data-theme="nordic-slate"] .text-yellow-900 {
+  color: #fde047 !important;
+}
+
+:root[data-theme="nordic-slate"] .border-yellow-300 {
+  border-color: rgba(250, 204, 21, 0.45) !important;
+}
+
+:root[data-theme="nordic-slate"] .bg-orange-100 {
+  background-color: rgba(249, 115, 22, 0.22) !important;
+}
+
+:root[data-theme="nordic-slate"] .text-orange-900 {
+  color: #fdba74 !important;
+}
+
+:root[data-theme="nordic-slate"] .border-orange-300 {
+  border-color: rgba(251, 146, 60, 0.45) !important;
+}
+
+:root[data-theme="nordic-slate"] .bg-purple-50\/40,
+:root[data-theme="nordic-slate"] .bg-purple-50\/50,
+:root[data-theme="nordic-slate"] .bg-purple-100 {
+  background-color: rgba(168, 85, 247, 0.16) !important;
+}
+
+:root[data-theme="nordic-slate"] .text-purple-900,
+:root[data-theme="nordic-slate"] .text-purple-800,
+:root[data-theme="nordic-slate"] .text-purple-700,
+:root[data-theme="nordic-slate"] .text-purple-600 {
+  color: #d8b4fe !important;
+}
+
+:root[data-theme="nordic-slate"] .border-purple-200\/80,
+:root[data-theme="nordic-slate"] .border-purple-300 {
+  border-color: rgba(192, 132, 252, 0.38) !important;
 }
 
 :root[data-theme="nordic-slate"] .bg-blue-50,
@@ -1589,7 +1668,7 @@
 :root[data-theme="nordic-slate"] .bg-rose-50\/50,
 :root[data-theme="nordic-slate"] .bg-rose-100,
 :root[data-theme="nordic-slate"] .bg-red-100 {
-  background-color: rgba(255, 122, 125, 0.16) !important;
+  background-color: rgba(239, 68, 68, 0.22) !important;
 }
 
 :root[data-theme="nordic-slate"] .text-rose-900,
@@ -1597,11 +1676,597 @@
 :root[data-theme="nordic-slate"] .text-rose-700,
 :root[data-theme="nordic-slate"] .text-rose-600,
 :root[data-theme="nordic-slate"] .text-red-900 {
-  color: #ffb3b5 !important;
+  color: #fca5a5 !important;
 }
 
 :root[data-theme="nordic-slate"] .border-rose-200,
 :root[data-theme="nordic-slate"] .border-rose-300,
 :root[data-theme="nordic-slate"] .border-red-300 {
-  border-color: rgba(255, 122, 125, 0.42) !important;
+  border-color: rgba(248, 113, 113, 0.48) !important;
+}
+
+/* ============================================================================
+   12. SPRINT 2.16b — NORDIC SLATE CONTRAST, SURFACE & SEMANTIC BADGE POLISH
+   ========================================================================== */
+
+/* 12A. Kamus Page — High-contrast accordion body & dark emerald badge */
+:root[data-theme="nordic-slate"] .kamus-badge-pill {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.35) !important;
+  color: #6ee7b7 !important;
+}
+
+:root[data-theme="nordic-slate"] .kamus-main-desc,
+:root[data-theme="nordic-slate"] .kamus-short-desc,
+:root[data-theme="nordic-slate"] .kamus-results-meta,
+:root[data-theme="nordic-slate"] .kamus-empty-state .empty-desc {
+  color: #c5d1df !important;
+}
+
+:root[data-theme="nordic-slate"] .kamus-card-body {
+  background: var(--surface-2) !important;
+  border-top-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .kamus-full-content {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .kamus-group-header {
+  border-bottom-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .kamus-cat-pill.active {
+  background: var(--tint) !important;
+  border-color: var(--tint) !important;
+  color: var(--on-tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-toggle-kamus {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .search-filter-tag {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .kamus-empty-state {
+  background: var(--surface) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+/* 12B. Generator Output (80 Kecamatan) Modal — Surfaces, Text & Badges */
+:root[data-theme="nordic-slate"] .official-map-icon-box {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.35) !important;
+  color: #6ee7b7 !important;
+}
+
+:root[data-theme="nordic-slate"] .official-map-subtitle,
+:root[data-theme="nordic-slate"] .json-preview-subtitle,
+:root[data-theme="nordic-slate"] .footer-left-info,
+:root[data-theme="nordic-slate"] .result-meta-footer {
+  color: #c5d1df !important;
+  border-top-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .official-map-subtitle strong,
+:root[data-theme="nordic-slate"] .footer-left-info strong,
+:root[data-theme="nordic-slate"] .json-preview-subtitle strong {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-close-compact {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-close-compact:hover {
+  background: rgba(239, 68, 68, 0.2) !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-secondary-compact {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-secondary-compact:hover:not(:disabled) {
+  background: #2f3a4b !important;
+  border-color: rgba(122, 179, 224, 0.45) !important;
+}
+
+:root[data-theme="nordic-slate"] .unified-filter-action-bar {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .fast-bulk-label,
+:root[data-theme="nordic-slate"] .compact-search-icon {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-apply-fast-bulk {
+  background: var(--tint) !important;
+  color: var(--on-tint) !important;
+  border: 1px solid var(--tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-apply-fast-bulk:hover {
+  background: var(--tint-hover) !important;
+}
+
+:root[data-theme="nordic-slate"] .compact-pill-btn.active {
+  background: var(--tint) !important;
+  border-color: var(--tint) !important;
+  color: var(--on-tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .compact-pill-btn.pill-diff-rec {
+  background: rgba(227, 169, 75, 0.16) !important;
+  border-color: rgba(227, 169, 75, 0.42) !important;
+  color: #fde68a !important;
+}
+
+:root[data-theme="nordic-slate"] .compact-pill-btn.pill-diff-rec.active {
+  background: #d97706 !important;
+  border-color: #f59e0b !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="nordic-slate"] .compact-pill-btn.pill-waspada.active {
+  background: #ca8a04 !important;
+  border-color: #eab308 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="nordic-slate"] .compact-pill-btn.pill-siaga.active {
+  background: #ea580c !important;
+  border-color: #f97316 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="nordic-slate"] .compact-pill-btn.pill-awas.active {
+  background: #dc2626 !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="nordic-slate"] .compact-pill-btn.pill-aman.active {
+  background: #16a34a !important;
+  border-color: #22c55e !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="nordic-slate"] .kecamatan-kabkot-pill {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: #c5d1df !important;
+}
+
+:root[data-theme="nordic-slate"] .pill-saved-status.saved-match {
+  background: rgba(56, 189, 248, 0.18) !important;
+  border-color: rgba(56, 189, 248, 0.38) !important;
+  color: #7dd3fc !important;
+}
+
+:root[data-theme="nordic-slate"] .pill-override-indicator {
+  background: rgba(245, 158, 11, 0.22) !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
+  color: #fde68a !important;
+}
+
+:root[data-theme="nordic-slate"] .streamlined-meta-line,
+:root[data-theme="nordic-slate"] .rec-hint-text,
+:root[data-theme="nordic-slate"] .pos-count-text,
+:root[data-theme="nordic-slate"] .bullet-sep {
+  color: #c5d1df !important;
+}
+
+:root[data-theme="nordic-slate"] .rec-tag-aman {
+  color: #6ee7b7 !important;
+}
+
+:root[data-theme="nordic-slate"] .rec-tag-waspada {
+  color: #fde047 !important;
+}
+
+:root[data-theme="nordic-slate"] .rec-tag-siaga {
+  color: #fdba74 !important;
+}
+
+:root[data-theme="nordic-slate"] .rec-tag-awas {
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="nordic-slate"] .rec-tag-insufficient_data {
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme="nordic-slate"] .streamlined-kecamatan-row.row-saved-diff {
+  background: rgba(227, 169, 75, 0.14) !important;
+  border-color: rgba(227, 169, 75, 0.36) !important;
+}
+
+:root[data-theme="nordic-slate"] .streamlined-status-select.status-style-aman {
+  background-color: rgba(16, 185, 129, 0.18) !important;
+  border-color: rgba(52, 211, 153, 0.42) !important;
+  color: #6ee7b7 !important;
+}
+
+:root[data-theme="nordic-slate"] .streamlined-status-select.status-style-waspada {
+  background-color: rgba(234, 179, 8, 0.2) !important;
+  border-color: rgba(250, 204, 21, 0.45) !important;
+  color: #fde047 !important;
+}
+
+:root[data-theme="nordic-slate"] .streamlined-status-select.status-style-siaga {
+  background-color: rgba(249, 115, 22, 0.22) !important;
+  border-color: rgba(251, 146, 60, 0.45) !important;
+  color: #fdba74 !important;
+}
+
+:root[data-theme="nordic-slate"] .streamlined-status-select.status-style-awas {
+  background-color: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.48) !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="nordic-slate"] .streamlined-status-select.status-style-insufficient {
+  background-color: rgba(148, 163, 184, 0.16) !important;
+  border-color: rgba(148, 163, 184, 0.32) !important;
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme="nordic-slate"] .kabkot-confirm-banner {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(52, 211, 153, 0.38) !important;
+  color: #a7f3d0 !important;
+}
+
+:root[data-theme="nordic-slate"] .kabkot-confirm-banner.status-unconfirmed,
+:root[data-theme="nordic-slate"] .kabkot-confirm-banner.status-unconfirmed .confirm-banner-left {
+  background: rgba(227, 169, 75, 0.14) !important;
+  border-color: rgba(227, 169, 75, 0.38) !important;
+  color: #fde68a !important;
+}
+
+/* Preserve print/Word-ready white sheet preview inside Bulletin Table dialog */
+:root[data-theme="nordic-slate"] .json-preview-modal .bg-white[style*="Arial"] {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+
+/* 12C. Data Curah Hujan Harian — Eliminate white gaps, white stat boxes & pale green cells */
+:root[data-theme="nordic-slate"] .data-subtab-content {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme="nordic-slate"] .rainfall-table-page {
+  background: transparent !important;
+}
+
+:root[data-theme="nordic-slate"] .rainfall-title-icon-box {
+  background: var(--tint-soft) !important;
+  border: 1px solid rgba(122, 179, 224, 0.32) !important;
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .rainfall-page-title {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .badge-meta-box {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .badge-meta-label {
+  color: var(--label-3) !important;
+}
+
+:root[data-theme="nordic-slate"] .badge-meta-value {
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="nordic-slate"] .rainfall-toolbar,
+:root[data-theme="nordic-slate"] .rainfall-table-container,
+:root[data-theme="nordic-slate"] .rainfall-pagination-bar,
+:root[data-theme="nordic-slate"] .rainfall-chart-container,
+:root[data-theme="nordic-slate"] .rainfall-additional-stats-box {
+  background: var(--surface) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .rainfall-legend-bar {
+  border-top-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .filter-label,
+:root[data-theme="nordic-slate"] .legend-title,
+:root[data-theme="nordic-slate"] .legend-chip,
+:root[data-theme="nordic-slate"] .records-count-text,
+:root[data-theme="nordic-slate"] .page-size-label,
+:root[data-theme="nordic-slate"] .page-indicator-text {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .records-count-text strong,
+:root[data-theme="nordic-slate"] .page-indicator-text strong {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-reset-toolbar {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-reset-toolbar:hover {
+  background: #2f3a4b !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .header-row-regions th {
+  background: var(--ground-2) !important;
+  color: var(--label) !important;
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .header-row-columns th {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-right-color: var(--separator) !important;
+  border-bottom-color: rgba(122, 179, 224, 0.45) !important;
+}
+
+:root[data-theme="nordic-slate"] .station-th-id {
+  color: var(--label-3) !important;
+}
+
+:root[data-theme="nordic-slate"] .spreadsheet-row td {
+  background-color: var(--surface) !important;
+  border-right-color: var(--separator) !important;
+  border-bottom-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .spreadsheet-row td.sticky-col {
+  background-color: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-right-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .spreadsheet-row:hover td {
+  background-color: #273244 !important;
+}
+
+:root[data-theme="nordic-slate"] .spreadsheet-row:hover td.sticky-col {
+  background-color: #2e3a4c !important;
+}
+
+/* Luminous high-contrast rainfall cells & legend chips under Nordic Slate */
+:root[data-theme="nordic-slate"] .spreadsheet-row td.cell-light-rain {
+  background-color: rgba(56, 189, 248, 0.14) !important;
+}
+
+:root[data-theme="nordic-slate"] .cell-text-light-rain {
+  color: #7dd3fc !important;
+  font-weight: 600;
+}
+
+:root[data-theme="nordic-slate"] .spreadsheet-row td.cell-rain {
+  background-color: rgba(20, 184, 166, 0.1) !important;
+}
+
+:root[data-theme="nordic-slate"] .cell-text-rain {
+  color: #5eead4 !important;
+  font-weight: 600;
+}
+
+:root[data-theme="nordic-slate"] .spreadsheet-row td.cell-rain-heavy {
+  background-color: rgba(16, 185, 129, 0.22) !important;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.28);
+}
+
+:root[data-theme="nordic-slate"] .cell-rain-heavy .cell-text-rain {
+  color: #a7f3d0 !important;
+  font-weight: 700;
+}
+
+:root[data-theme="nordic-slate"] .cell-badge-ttu,
+:root[data-theme="nordic-slate"] .sample-cell.ttu-badge-sample,
+:root[data-theme="nordic-slate"] .badge-db-ttu {
+  background-color: rgba(245, 158, 11, 0.2) !important;
+  border: 1px solid rgba(251, 191, 36, 0.4) !important;
+  color: #fde68a !important;
+}
+
+:root[data-theme="nordic-slate"] .sample-cell.rain-cell {
+  background-color: rgba(16, 185, 129, 0.22) !important;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #a7f3d0 !important;
+}
+
+:root[data-theme="nordic-slate"] .sample-cell.light-rain-cell {
+  background-color: rgba(56, 189, 248, 0.16) !important;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc !important;
+}
+
+:root[data-theme="nordic-slate"] .cell-text-zero,
+:root[data-theme="nordic-slate"] .cell-text-missing {
+  color: #8696aa !important;
+}
+
+/* 12D. Dasbor Peringatan Dini — Operational Warning Banner & Readiness Badges */
+:root[data-theme="nordic-slate"] .period-lagging-warning-bar:not(.bg-purple-950\/80) {
+  background: rgba(227, 169, 75, 0.14) !important;
+  border: 1px solid rgba(227, 169, 75, 0.38) !important;
+  color: #fef3c7 !important;
+}
+
+:root[data-theme="nordic-slate"] .period-lagging-warning-bar:not(.bg-purple-950\/80) strong,
+:root[data-theme="nordic-slate"] .period-lagging-warning-bar:not(.bg-purple-950\/80) svg {
+  color: #fde68a !important;
+}
+
+:root[data-theme="nordic-slate"] .readiness-status-badge.badge-lagging {
+  background: rgba(227, 169, 75, 0.18) !important;
+  border-color: rgba(227, 169, 75, 0.44) !important;
+  color: #fde68a !important;
+}
+
+:root[data-theme="nordic-slate"] .readiness-status-badge.badge-ready {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border-color: rgba(52, 211, 153, 0.4) !important;
+  color: #6ee7b7 !important;
+}
+
+:root[data-theme="nordic-slate"] .readiness-status-badge.badge-partial {
+  background: rgba(234, 179, 8, 0.2) !important;
+  border-color: rgba(250, 204, 21, 0.44) !important;
+  color: #fde047 !important;
+}
+
+:root[data-theme="nordic-slate"] .readiness-status-badge.badge-not-ready {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.46) !important;
+  color: #fca5a5 !important;
+}
+
+/* 12E. Daftar Status Kecamatan & Tailwind Unstyled Button Leak Prevention */
+:root[data-theme="nordic-slate"] .priority-overview-panel .divide-y > button:not(.bg-emerald-50):not(:hover),
+:root[data-theme="nordic-slate"] .map-hazard-mode-selector button:not(.bg-blue-600):not(.bg-amber-600):not(.bg-emerald-600):not(.bg-slate-800):not(.bg-slate-900):not(:hover),
+:root[data-theme="nordic-slate"] .map-floating-controls button.text-slate-700:not(:hover),
+:root[data-theme="nordic-slate"] .map-floating-controls button.text-slate-600:not(:hover),
+:root[data-theme="nordic-slate"] .official-map-header-actions button.text-slate-700:not(:hover),
+:root[data-theme="nordic-slate"] button.border-transparent:not(:hover) {
+  background-color: transparent !important;
+}
+
+:root[data-theme="nordic-slate"] .priority-overview-panel .divide-y > button:not(.bg-emerald-50):hover {
+  background-color: var(--surface-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .priority-overview-panel button.bg-slate-800 {
+  background-color: var(--tint) !important;
+  border-color: var(--tint) !important;
+  color: var(--on-tint) !important;
+}
+
+:root[data-theme="nordic-slate"] .priority-overview-panel .bg-slate-100.border-slate-300 {
+  background-color: rgba(148, 163, 184, 0.16) !important;
+  border-color: rgba(148, 163, 184, 0.3) !important;
+  color: #cbd5e1 !important;
+}
+
+/* 12F. Proactive Audit — Probability Alerts, Secondary Modals & Wizards */
+:root[data-theme="nordic-slate"] .prob-v2-val-alert-pdkm {
+  background: rgba(234, 179, 8, 0.2) !important;
+  border-color: rgba(250, 204, 21, 0.45) !important;
+  color: #fde047 !important;
+}
+
+:root[data-theme="nordic-slate"] .prob-v2-val-alert-pdcht {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.48) !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="nordic-slate"] .ingestion-modal-container {
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label) !important;
+  box-shadow: var(--card-shadow-h) !important;
+}
+
+:root[data-theme="nordic-slate"] .ingestion-modal-subtitle,
+:root[data-theme="nordic-slate"] .data-center-subheading,
+:root[data-theme="nordic-slate"] .station-info-loading,
+:root[data-theme="nordic-slate"] .table-empty-box,
+:root[data-theme="nordic-slate"] .table-loading-overlay {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .data-center-heading,
+:root[data-theme="nordic-slate"] .rainfall-obs-title,
+:root[data-theme="nordic-slate"] .wizard-step-node .step-label {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .wizard-progress-bar,
+:root[data-theme="nordic-slate"] .wizard-actions-bar {
+  border-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .wizard-step-node .step-circle {
+  background: var(--surface-2) !important;
+  color: var(--label-2) !important;
+  border: 1px solid var(--separator);
+}
+
+:root[data-theme="nordic-slate"] .wizard-step-connector {
+  background: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .station-info-error-box,
+:root[data-theme="nordic-slate"] .table-error-box {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(248, 113, 113, 0.44) !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="nordic-slate"] .rainfall-history-expanded-row td {
+  background: var(--ground-2) !important;
+  border-bottom-color: var(--separator) !important;
+}
+
+:root[data-theme="nordic-slate"] .multi-stn-checklist-container,
+:root[data-theme="nordic-slate"] .file-chip,
+:root[data-theme="nordic-slate"] .badge-regency-code,
+:root[data-theme="nordic-slate"] .badge-stn-count,
+:root[data-theme="nordic-slate"] .badge-dataset-type,
+:root[data-theme="nordic-slate"] .badge-manual-tag,
+:root[data-theme="nordic-slate"] .badge-db-zero,
+:root[data-theme="nordic-slate"] .badge-level.level-incomplete,
+:root[data-theme="nordic-slate"] .badge-pill.lvl-incomplete,
+:root[data-theme="nordic-slate"] .kpi-incomplete .kpi-status-badge,
+:root[data-theme="nordic-slate"] .prob-chip {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .badge-spi-cond {
+  background: var(--tint-soft) !important;
+  color: var(--tint-text) !important;
+  border-color: rgba(122, 179, 224, 0.36) !important;
+}
+
+:root[data-theme="nordic-slate"] .badge-spi-cond.badge-spi-dry {
+  background: rgba(239, 68, 68, 0.2) !important;
+  color: #fca5a5 !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+}
+
+:root[data-theme="nordic-slate"] .download-modal-form::-webkit-scrollbar-track,
+:root[data-theme="nordic-slate"] .station-info-body::-webkit-scrollbar-track,
+:root[data-theme="nordic-slate"] .multi-stn-scrollbox::-webkit-scrollbar-track {
+  background: var(--ground-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .download-modal-form::-webkit-scrollbar-thumb,
+:root[data-theme="nordic-slate"] .station-info-body::-webkit-scrollbar-thumb,
+:root[data-theme="nordic-slate"] .multi-stn-scrollbox::-webkit-scrollbar-thumb {
+  background: rgba(148, 168, 194, 0.34) !important;
 }

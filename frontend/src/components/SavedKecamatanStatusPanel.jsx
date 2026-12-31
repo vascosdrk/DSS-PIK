@@ -314,7 +314,7 @@ export default function SavedKecamatanStatusPanel({
                           className={`w-full text-left px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs transition ${
                             isSelected
                               ? 'bg-emerald-50 ring-2 ring-inset ring-emerald-500'
-                              : 'hover:bg-slate-50'
+                              : 'bg-transparent hover:bg-slate-50'
                           }`}
                         >
                           <div className="min-w-0">
