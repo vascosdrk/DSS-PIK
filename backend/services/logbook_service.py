@@ -1005,6 +1005,129 @@ def ensure_logbook_tables_and_seed(db_context_factory: Callable = get_db) -> Dic
                     """
                 )
 
+                # Sprint 3.2 (Phase 2) Tables
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS logbook_data_services (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        agency_name VARCHAR(200) NOT NULL,
+                        request_date DATE NOT NULL,
+                        data_description TEXT NOT NULL,
+                        completed_date DATE NULL,
+                        chk_surat_balasan BOOLEAN NOT NULL DEFAULT FALSE,
+                        chk_identitas_pemohon BOOLEAN NOT NULL DEFAULT FALSE,
+                        chk_skm BOOLEAN NOT NULL DEFAULT FALSE,
+                        chk_logbook_ptsp BOOLEAN NOT NULL DEFAULT FALSE,
+                        personnel_ids_json TEXT NOT NULL,
+                        personnel_names_cache VARCHAR(255) NOT NULL DEFAULT '',
+                        duration_days INT NULL,
+                        sla_score_pct DOUBLE NULL,
+                        paraf_status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+                        paraf_by_id INT NULL,
+                        paraf_by_name VARCHAR(120) NULL,
+                        paraf_at DATETIME NULL,
+                        notes TEXT NULL,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        KEY idx_logbook_ds_req_date (request_date),
+                        CONSTRAINT fk_logbook_ds_paraf_by
+                            FOREIGN KEY (paraf_by_id) REFERENCES logbook_personnel(id)
+                            ON DELETE SET NULL
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                    """
+                )
+
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS logbook_external_activities (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        activity_type VARCHAR(32) NOT NULL,
+                        activity_date DATE NOT NULL,
+                        end_date DATE NULL,
+                        title VARCHAR(200) NOT NULL,
+                        topic TEXT NOT NULL,
+                        organizer VARCHAR(200) NOT NULL DEFAULT '',
+                        checklist_json TEXT NOT NULL,
+                        personnel_ids_json TEXT NOT NULL,
+                        personnel_names_cache VARCHAR(255) NOT NULL DEFAULT '',
+                        evidence_note TEXT NULL,
+                        paraf_status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+                        paraf_by_id INT NULL,
+                        paraf_by_name VARCHAR(120) NULL,
+                        paraf_at DATETIME NULL,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        KEY idx_logbook_ext_type_date (activity_type, activity_date),
+                        CONSTRAINT fk_logbook_ext_paraf_by
+                            FOREIGN KEY (paraf_by_id) REFERENCES logbook_personnel(id)
+                            ON DELETE SET NULL
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                    """
+                )
+
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS logbook_inspections (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        seed_key VARCHAR(40) NULL,
+                        year INT NOT NULL,
+                        month INT NOT NULL,
+                        inspection_type VARCHAR(16) NOT NULL DEFAULT 'RUTIN',
+                        title VARCHAR(160) NOT NULL,
+                        scheduled_date DATE NULL,
+                        completed_date DATE NULL,
+                        locations_json TEXT NOT NULL,
+                        work_items_json TEXT NOT NULL,
+                        assigned_team_text TEXT NOT NULL,
+                        tim_api_personnel_ids_json TEXT NOT NULL,
+                        chk_surat_tugas BOOLEAN NOT NULL DEFAULT FALSE,
+                        chk_laporan_inspeksi BOOLEAN NOT NULL DEFAULT FALSE,
+                        status VARCHAR(16) NOT NULL DEFAULT 'TERJADWAL',
+                        notes TEXT NULL,
+                        paraf_status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+                        paraf_by_id INT NULL,
+                        paraf_by_name VARCHAR(120) NULL,
+                        paraf_at DATETIME NULL,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        UNIQUE KEY uq_logbook_insp_seed_key (seed_key),
+                        KEY idx_logbook_insp_ym (year, month),
+                        CONSTRAINT fk_logbook_insp_paraf_by
+                            FOREIGN KEY (paraf_by_id) REFERENCES logbook_personnel(id)
+                            ON DELETE SET NULL
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                    """
+                )
+
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS logbook_bulletins (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        year INT NOT NULL,
+                        month INT NOT NULL,
+                        redaktur_1 VARCHAR(120) NOT NULL DEFAULT 'Atikah Rozanah Niri',
+                        redaktur_2 VARCHAR(120) NOT NULL DEFAULT 'Hayu Nur Mahron',
+                        pic_api_id INT NOT NULL,
+                        pic_api_name VARCHAR(120) NOT NULL,
+                        pic_ppac_name VARCHAR(120) NOT NULL,
+                        stage_draft_done BOOLEAN NOT NULL DEFAULT FALSE,
+                        stage_draft_date DATE NULL,
+                        stage_qc_done BOOLEAN NOT NULL DEFAULT FALSE,
+                        stage_qc_date DATE NULL,
+                        stage_dissem_done BOOLEAN NOT NULL DEFAULT FALSE,
+                        stage_dissem_date DATE NULL,
+                        dissem_channels_json TEXT NOT NULL,
+                        synced_entry_id INT NULL,
+                        notes TEXT NULL,
+                        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        UNIQUE KEY uq_logbook_bulletin_ym (year, month),
+                        CONSTRAINT fk_logbook_bulletin_pic_api
+                            FOREIGN KEY (pic_api_id) REFERENCES logbook_personnel(id)
+                            ON DELETE RESTRICT
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                    """
+                )
+
                 # 1) Seed 7 Tim API personnel idempotently
                 for p in SEED_PERSONNEL:
                     cur.execute(
@@ -1096,6 +1219,208 @@ def ensure_logbook_tables_and_seed(db_context_factory: Callable = get_db) -> Dic
                         jan_rows,
                     )
 
+                # 4) Seed 2027 Inspeksi PHK (1 Special + 6 Routine from official PDF)
+                phk_17_stations = [
+                    "Bintan Utara",
+                    "Ekang Anculai",
+                    "Poyotomo",
+                    "Bintan Buyu",
+                    "Batu 18 Kijang",
+                    "Sungai Enam",
+                    "Toapaya",
+                    "Kawal",
+                    "Malang Rapat",
+                    "Berakit",
+                    "Teluk Sasa",
+                    "Sebung Pereh",
+                    "Senggarang",
+                    "Tanjungpinang Kota",
+                    "Galang Batang",
+                    "Dompak",
+                    "Lagoi",
+                ]
+                seed_inspections_2027 = [
+                    (
+                        "PHK_2027_KHUSUS_01",
+                        2027,
+                        1,
+                        "KHUSUS",
+                        "Penyampaian SK Pengamat PHK 2027 & Refreshment Pengamat (17 Pos Pulau Bintan)",
+                        "2027-01-15",
+                        phk_17_stations,
+                        [
+                            {
+                                "station": st,
+                                "task": "Penyampaian SK Pengamat PHK 2027 & refreshment pengamat",
+                                "done": False,
+                            }
+                            for st in phk_17_stations
+                        ],
+                        "Yazid Berlianul Abid, Ahmad Fauzan Wicaksono, Wulung Sanjaya, Sandi Yusuf Nurhuda, Vasco Yehezkiel Sidauruk",
+                        [pid_map[s] for s in ("Yazid", "Fauzan", "Wulung", "Sandi", "Vasco") if s in pid_map],
+                    ),
+                    (
+                        "PHK_2027_RUTIN_02",
+                        2027,
+                        2,
+                        "RUTIN",
+                        "Inspeksi Rutin PHK Februari 2027 (Bintan Utara, Teluk Sasa, Ekang Anculai)",
+                        "2027-02-15",
+                        ["Bintan Utara", "Teluk Sasa", "Ekang Anculai"],
+                        [
+                            {"station": "Bintan Utara", "task": "Penggantian alat penakar hujan & obstacle", "done": False},
+                            {"station": "Teluk Sasa", "task": "Perbaikan pondasi/dudukan, penggantian penakar & obstacle", "done": False},
+                            {"station": "Ekang Anculai", "task": "Penggantian alat penakar hujan & obstacle", "done": False},
+                        ],
+                        "Ade Nova Fitrianto, T. Monika Saragih, Robbi Akbar Anugrah, Vivi Putrima Ardah",
+                        [pid_map["Ade"]] if "Ade" in pid_map else [],
+                    ),
+                    (
+                        "PHK_2027_RUTIN_04",
+                        2027,
+                        4,
+                        "RUTIN",
+                        "Inspeksi Rutin PHK April 2027 (Sebung Pereh, Lagoi)",
+                        "2027-04-15",
+                        ["Sebung Pereh", "Lagoi"],
+                        [
+                            {"station": "Sebung Pereh", "task": "Pengecatan pagar pengaman & pemeriksaan rutin", "done": False},
+                            {"station": "Lagoi", "task": "Penggantian alat penakar hujan, pemasangan pagar pengaman & pemeriksaan rutin", "done": False},
+                        ],
+                        "Sandi Yusuf Nurhuda, Hilmi Hanif, Ahmad Zulfa, Rizqi Nur Fitriani",
+                        [pid_map["Sandi"]] if "Sandi" in pid_map else [],
+                    ),
+                    (
+                        "PHK_2027_RUTIN_06",
+                        2027,
+                        6,
+                        "RUTIN",
+                        "Inspeksi Rutin PHK Juni 2027 (Poyotomo, Bintan Buyu, Toapaya)",
+                        "2027-06-15",
+                        ["Poyotomo", "Bintan Buyu", "Toapaya"],
+                        [
+                            {"station": "Poyotomo", "task": "Pengecatan pagar pengaman & pemeriksaan rutin", "done": False},
+                            {"station": "Bintan Buyu", "task": "Perbaikan pondasi/dudukan & pemeriksaan rutin", "done": False},
+                            {"station": "Toapaya", "task": "Pengecatan pagar pengaman & pemeriksaan rutin", "done": False},
+                        ],
+                        "Yazid Berlianul Abid, Arifah Dwi Yuliani, Aurelia Ira Stevi Manabung, Annas Dhamar Galuh",
+                        [pid_map["Yazid"]] if "Yazid" in pid_map else [],
+                    ),
+                    (
+                        "PHK_2027_RUTIN_08",
+                        2027,
+                        8,
+                        "RUTIN",
+                        "Inspeksi Rutin PHK Agustus 2027 (Berakit, Malang Rapat, Kawal)",
+                        "2027-08-15",
+                        ["Berakit", "Malang Rapat", "Kawal"],
+                        [
+                            {"station": "Berakit", "task": "Pengecatan pagar pengaman & pemeriksaan rutin", "done": False},
+                            {"station": "Malang Rapat", "task": "Pengecatan pagar pengaman & pemeriksaan rutin", "done": False},
+                            {"station": "Kawal", "task": "Perbaikan pagar pengaman & pemeriksaan rutin", "done": False},
+                        ],
+                        "Ahmad Fauzan Wicaksono, Miranda Putri Permatasari, Rifial Supardy, Hayu Nur Mahron",
+                        [pid_map["Fauzan"]] if "Fauzan" in pid_map else [],
+                    ),
+                    (
+                        "PHK_2027_RUTIN_09",
+                        2027,
+                        9,
+                        "RUTIN",
+                        "Inspeksi Rutin PHK September 2027 (Batu 18 Kijang, Sungai Enam, Galang Batang)",
+                        "2027-09-15",
+                        ["Batu 18 Kijang", "Sungai Enam", "Galang Batang"],
+                        [
+                            {"station": "Batu 18 Kijang", "task": "Pengecatan pagar pengaman & pemeriksaan rutin", "done": False},
+                            {"station": "Sungai Enam", "task": "Pengecatan pagar pengaman & pemeriksaan rutin", "done": False},
+                            {"station": "Galang Batang", "task": "Merapikan obstacle/lingkungan & pemeriksaan rutin", "done": False},
+                        ],
+                        "Wulung Sanjaya, M. Fadris Dwiandoko, Dwi Astuti, Rizky Aji Pradana",
+                        [pid_map["Wulung"]] if "Wulung" in pid_map else [],
+                    ),
+                    (
+                        "PHK_2027_RUTIN_11",
+                        2027,
+                        11,
+                        "RUTIN",
+                        "Inspeksi Rutin PHK November 2027 (Senggarang, Tanjungpinang Kota, Dompak)",
+                        "2027-11-15",
+                        ["Senggarang", "Tanjungpinang Kota", "Dompak"],
+                        [
+                            {"station": "Senggarang", "task": "Merapikan obstacle/lingkungan & pemeriksaan rutin", "done": False},
+                            {"station": "Tanjungpinang Kota", "task": "Merapikan obstacle/lingkungan & pemeriksaan rutin", "done": False},
+                            {"station": "Dompak", "task": "Pengecatan pagar pengaman & pemeriksaan rutin", "done": False},
+                        ],
+                        "Atikah Rozanah Niri, Vasco Yehezkiel Sidauruk, Dodi Frengki Nainggolan, Srini, Rahmad Taufik",
+                        [pid_map[s] for s in ("Atikah", "Vasco") if s in pid_map],
+                    ),
+                ]
+                for (
+                    skey,
+                    iy,
+                    im,
+                    itype,
+                    ititle,
+                    isched,
+                    ilocs,
+                    iitems,
+                    iteam,
+                    ipids,
+                ) in seed_inspections_2027:
+                    cur.execute(
+                        """
+                        INSERT IGNORE INTO logbook_inspections
+                            (seed_key, year, month, inspection_type, title, scheduled_date,
+                             locations_json, work_items_json, assigned_team_text,
+                             tim_api_personnel_ids_json, status)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'TERJADWAL')
+                        """,
+                        (
+                            skey,
+                            iy,
+                            im,
+                            itype,
+                            ititle,
+                            isched,
+                            json.dumps(ilocs, ensure_ascii=False),
+                            json.dumps(iitems, ensure_ascii=False),
+                            iteam,
+                            json.dumps(ipids),
+                        ),
+                    )
+
+                # 5) Seed 12 Months of PIC Buletin 2027 (Jadwal PIC Buletin Tahun 2027.pdf)
+                seed_bulletins_2027 = [
+                    (1, "Yazid", "Yazid Berlianul Abid", "Robbi Akbar Anugrah"),
+                    (2, "Ade", "Ade Nova Fitrianto", "Arifah Dwi Yuliani"),
+                    (3, "Fauzan", "Ahmad Fauzan Wicaksono", "Miranda Putri Permatasari"),
+                    (4, "Wulung", "Wulung Sanjaya", "M. Fadris Dwiandoko"),
+                    (5, "Sandi", "Sandi Yusuf Nurhuda", "Rizqi Nur Fitriani"),
+                    (6, "Vasco", "Vasco Yehezkiel Sidauruk", "Aurelia Ira Stevi Manabung"),
+                    (7, "Yazid", "Yazid Berlianul Abid", "Miranda Putri Permatasari"),
+                    (8, "Fauzan", "Ahmad Fauzan Wicaksono", "M. Fadris Dwiandoko"),
+                    (9, "Sandi", "Sandi Yusuf Nurhuda", "Robbi Akbar Anugrah"),
+                    (10, "Ade", "Ade Nova Fitrianto", "Aurelia Ira Stevi Manabung"),
+                    (11, "Vasco", "Vasco Yehezkiel Sidauruk", "Rizqi Nur Fitriani"),
+                    (12, "Wulung", "Wulung Sanjaya", "Arifah Dwi Yuliani"),
+                ]
+                default_channels = json.dumps(
+                    {"wa": False, "email_40": False, "sih3_kepri": False, "web_stamet": False}
+                )
+                for bm, bshort, bapi, bppac in seed_bulletins_2027:
+                    bpid = pid_map.get(bshort)
+                    if not bpid:
+                        continue
+                    cur.execute(
+                        """
+                        INSERT IGNORE INTO logbook_bulletins
+                            (year, month, redaktur_1, redaktur_2, pic_api_id,
+                             pic_api_name, pic_ppac_name, dissem_channels_json)
+                        VALUES (2027, %s, 'Atikah Rozanah Niri', 'Hayu Nur Mahron', %s, %s, %s, %s)
+                        """,
+                        (bm, bpid, bapi, bppac, default_channels),
+                    )
+
                 cur.execute("SELECT COUNT(*) AS c FROM logbook_personnel")
                 p_count = int(cur.fetchone()["c"])
                 cur.execute("SELECT COUNT(*) AS c FROM logbook_activities")
@@ -1104,11 +1429,17 @@ def ensure_logbook_tables_and_seed(db_context_factory: Callable = get_db) -> Dic
                     "SELECT COUNT(*) AS c FROM logbook_duty_schedules WHERE duty_date BETWEEN '2027-01-01' AND '2027-01-31'"
                 )
                 s_count = int(cur.fetchone()["c"])
+                cur.execute("SELECT COUNT(*) AS c FROM logbook_inspections WHERE year = 2027")
+                insp_count = int(cur.fetchone()["c"])
+                cur.execute("SELECT COUNT(*) AS c FROM logbook_bulletins WHERE year = 2027")
+                bul_count = int(cur.fetchone()["c"])
 
         return {
             "personnel_count": p_count,
             "activities_count": a_count,
             "jan_2027_schedule_count": s_count,
+            "inspections_2027_count": insp_count,
+            "bulletins_2027_count": bul_count,
         }
 
 

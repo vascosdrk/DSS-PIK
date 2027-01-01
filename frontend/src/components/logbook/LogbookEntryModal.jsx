@@ -499,7 +499,7 @@ export default function LogbookEntryModal({
           )}
 
           {/* Built-in Verification / Paraf Bar (for already-saved entries) */}
-          {existingEntry && (
+          {existingEntry && existingEntry.id && (
             <div className="logbook-paraf-bar">
               <div className="logbook-paraf-head">
                 <div className="logbook-paraf-status-line">
@@ -564,7 +564,7 @@ export default function LogbookEntryModal({
         {/* Footer */}
         <div className="logbook-modal-footer">
           <div className="logbook-modal-footer-left">
-            {existingEntry && (
+            {existingEntry && existingEntry.id && (
               <button
                 type="button"
                 className="logbook-btn-danger"

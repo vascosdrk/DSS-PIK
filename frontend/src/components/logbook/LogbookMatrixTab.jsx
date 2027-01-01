@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,6 +8,7 @@ import {
   Check,
   Plus,
   AlertOctagon,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../../config';
@@ -64,6 +65,9 @@ export default function LogbookMatrixTab({
   matrixData,
   metaData,
   loading,
+  suggestions = [],
+  jumpTarget = null,
+  onClearJumpTarget,
   onDataChanged,
   currentUser,
 }) {
@@ -132,6 +136,34 @@ export default function LogbookMatrixTab({
   const handleOpenCell = (activity, dateStr) => {
     const existing = entryLookup[`${activity.id}::${dateStr}`] || null;
     setModalTarget({ activity, dateStr, entry: existing });
+  };
+
+  useEffect(() => {
+    if (!jumpTarget || !activities.length) return;
+    const act = activities.find((a) => a.id === jumpTarget.activityId);
+    if (act) {
+      const existing = entryLookup[`${act.id}::${jumpTarget.entryDate}`] || null;
+      setModalTarget({ activity: act, dateStr: jumpTarget.entryDate, entry: existing });
+      if (onClearJumpTarget) onClearJumpTarget();
+    }
+  }, [jumpTarget, activities, entryLookup, onClearJumpTarget]);
+
+  const handleQuickLogSuggestion = async (sug) => {
+    const act = (metaData?.activities || activities).find((a) => a.id === sug.activity_id);
+    if (act) {
+      setModalTarget({
+        activity: act,
+        dateStr: sug.entry_date,
+        entry: {
+          activity_id: sug.activity_id,
+          entry_date: sug.entry_date,
+          status: 'SELESAI',
+          personnel_ids: sug.prefill_payload?.personnel_ids || [],
+          evidence_note: sug.prefill_payload?.evidence_note || '',
+          _isPrefillDraft: true,
+        },
+      });
+    }
   };
 
   const handleOpenBatchModal = () => {
@@ -294,6 +326,33 @@ export default function LogbookMatrixTab({
           <Check size={15} />
           <span>{toastMsg}</span>
         </div>
+      )}
+
+      {/* Non-intrusive Read-Only DSS-PIK Activity Suggestions Bar */}
+      {suggestions.length > 0 && (
+        <section className="ds-card logbook-suggestions-bar" aria-label="Saran dari DSS-PIK">
+          <div className="logbook-suggestions-head">
+            <Sparkles size={14} className="logbook-title-icon" />
+            <span>Saran dari DSS-PIK hari ini:</span>
+          </div>
+          <div className="logbook-suggestions-pills">
+            {suggestions.map((sug) => (
+              <button
+                key={`${sug.activity_code}-${sug.entry_date}`}
+                type="button"
+                className="logbook-suggestion-pill"
+                onClick={() => handleQuickLogSuggestion(sug)}
+                title={sug.reason}
+              >
+                <Plus size={12} />
+                <span>
+                  {sug.activity_code} · {sug.description.slice(0, 44)}
+                  {sug.description.length > 44 ? '…' : ''}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Matrix Table */}

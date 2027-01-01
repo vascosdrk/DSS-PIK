@@ -1,17 +1,23 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
+  LayoutDashboard,
   NotebookPen,
+  Briefcase,
   CalendarDays,
+  FileSpreadsheet,
+  RefreshCw,
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Award,
   Users,
-  RefreshCw,
-  AlertTriangle,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../../config';
+import LogbookSummaryTab from './LogbookSummaryTab';
 import LogbookMatrixTab from './LogbookMatrixTab';
+import AdditionalActivitiesTab from './AdditionalActivitiesTab';
 import DutyScheduleTab from './DutyScheduleTab';
+import SkpRecapTab from './SkpRecapTab';
 
 const MONTH_NAMES_ID = [
   'Januari',
@@ -32,36 +38,62 @@ function getInitialYearMonth() {
   const now = new Date();
   const y = now.getFullYear();
   const m = now.getMonth() + 1;
-  // Keep within valid operational range
   return { year: y >= 2025 && y <= 2030 ? y : 2027, month: m >= 1 && m <= 12 ? m : 1 };
 }
 
 export default function LogbookPage({ currentUser }) {
   const initYm = useMemo(() => getInitialYearMonth(), []);
-  const [activeSubTab, setActiveSubTab] = useState('matrix'); // 'matrix' | 'schedule'
+  // 4 Phase 2 Sub-Tabs: 'summary' (default) | 'matrix' | 'additional' | 'schedule_skp'
+  const [activeSubTab, setActiveSubTab] = useState('summary');
+  const [scheduleInnerTab, setScheduleInnerTab] = useState('schedule'); // 'schedule' | 'skp'
+
   const [year, setYear] = useState(initYm.year);
   const [month, setMonth] = useState(initYm.month);
   const [category, setCategory] = useState('ALL');
   const [kpiOnly, setKpiOnly] = useState(false);
+  const [skpPersonnelId, setSkpPersonnelId] = useState('ALL');
+  const [jumpTarget, setJumpTarget] = useState(null); // { activityId, entryDate, nonce }
 
   const [metaData, setMetaData] = useState(null);
+  const [dashboardData, setDashboardData] = useState(null);
   const [matrixData, setMatrixData] = useState(null);
   const [scheduleData, setScheduleData] = useState(null);
+  const [skpData, setSkpData] = useState(null);
+  const [suggestions, setSuggestions] = useState([]);
 
+  const [loadingDashboard, setLoadingDashboard] = useState(false);
   const [loadingMatrix, setLoadingMatrix] = useState(false);
   const [loadingSchedule, setLoadingSchedule] = useState(false);
+  const [loadingSkp, setLoadingSkp] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
   const fetchMeta = useCallback(async () => {
     try {
       const res = await authFetch(API_ENDPOINTS.LOGBOOK_META);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setMetaData(data);
+      setMetaData(await res.json());
     } catch (err) {
       setErrorMsg(`Gagal memuat data referensi logbook: ${err.message}`);
     }
   }, []);
+
+  const fetchDashboard = useCallback(async () => {
+    setLoadingDashboard(true);
+    setErrorMsg(null);
+    try {
+      const res = await authFetch(API_ENDPOINTS.LOGBOOK_DASHBOARD({ year, month }));
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}));
+        throw new Error(b.detail || `HTTP ${res.status}`);
+      }
+      setDashboardData(await res.json());
+    } catch (err) {
+      setErrorMsg(`Gagal memuat ringkasan logbook: ${err.message}`);
+    } finally {
+      setLoadingDashboard(false);
+    }
+  }, [year, month]);
 
   const fetchMatrix = useCallback(async () => {
     setLoadingMatrix(true);
@@ -78,8 +110,7 @@ export default function LogbookPage({ currentUser }) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.detail || `HTTP ${res.status}`);
       }
-      const data = await res.json();
-      setMatrixData(data);
+      setMatrixData(await res.json());
     } catch (err) {
       setErrorMsg(`Gagal memuat matriks logbook: ${err.message}`);
     } finally {
@@ -87,18 +118,28 @@ export default function LogbookPage({ currentUser }) {
     }
   }, [year, month, category, kpiOnly]);
 
+  const fetchSuggestions = useCallback(async () => {
+    try {
+      const res = await authFetch(API_ENDPOINTS.LOGBOOK_DSSPIK_SUGGESTIONS());
+      if (res.ok) {
+        const data = await res.json();
+        setSuggestions(data.suggestions || []);
+      }
+    } catch {
+      // Non-blocking helper; ignore silently
+    }
+  }, []);
+
   const fetchSchedule = useCallback(async () => {
     setLoadingSchedule(true);
     setErrorMsg(null);
     try {
-      const url = API_ENDPOINTS.LOGBOOK_SCHEDULE({ year, month });
-      const res = await authFetch(url);
+      const res = await authFetch(API_ENDPOINTS.LOGBOOK_SCHEDULE({ year, month }));
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.detail || `HTTP ${res.status}`);
       }
-      const data = await res.json();
-      setScheduleData(data);
+      setScheduleData(await res.json());
     } catch (err) {
       setErrorMsg(`Gagal memuat jadwal dinas: ${err.message}`);
     } finally {
@@ -106,23 +147,82 @@ export default function LogbookPage({ currentUser }) {
     }
   }, [year, month]);
 
+  const fetchSkp = useCallback(async () => {
+    setLoadingSkp(true);
+    setErrorMsg(null);
+    try {
+      const res = await authFetch(
+        API_ENDPOINTS.LOGBOOK_SKP({ year, personnel_id: skpPersonnelId })
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.detail || `HTTP ${res.status}`);
+      }
+      setSkpData(await res.json());
+    } catch (err) {
+      setErrorMsg(`Gagal memuat rekap SKP: ${err.message}`);
+    } finally {
+      setLoadingSkp(false);
+    }
+  }, [year, skpPersonnelId]);
+
   useEffect(() => {
     fetchMeta();
-  }, [fetchMeta]);
+    fetchSuggestions();
+  }, [fetchMeta, fetchSuggestions]);
 
   useEffect(() => {
-    fetchMatrix();
-  }, [fetchMatrix]);
+    if (activeSubTab === 'summary') fetchDashboard();
+  }, [activeSubTab, fetchDashboard]);
 
   useEffect(() => {
-    if (activeSubTab === 'schedule' || !scheduleData || scheduleData.year !== year || scheduleData.month !== month) {
-      fetchSchedule();
+    if (activeSubTab === 'matrix') {
+      fetchMatrix();
+      fetchSuggestions();
     }
-  }, [activeSubTab, year, month, fetchSchedule]);
+  }, [activeSubTab, fetchMatrix, fetchSuggestions]);
+
+  useEffect(() => {
+    if (activeSubTab === 'schedule_skp') {
+      if (scheduleInnerTab === 'schedule') fetchSchedule();
+      else fetchSkp();
+    }
+  }, [activeSubTab, scheduleInnerTab, fetchSchedule, fetchSkp]);
 
   const handleRefreshAll = () => {
+    fetchDashboard();
     fetchMatrix();
     fetchSchedule();
+    fetchSkp();
+    fetchSuggestions();
+  };
+
+  const handleExportExcel = async () => {
+    setExportingExcel(true);
+    setErrorMsg(null);
+    try {
+      const res = await authFetch(API_ENDPOINTS.LOGBOOK_EXPORT_EXCEL({ year, month }));
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}));
+        throw new Error(b.detail || `HTTP ${res.status}`);
+      }
+      const blob = await res.blob();
+      const cd = res.headers.get('Content-Disposition') || '';
+      const match = cd.match(/filename="?([^"]+)"?/i);
+      const fname = match ? match[1] : `Logbook_SKP_BMKG_Kepri_${year}_${String(month).padStart(2, '0')}.xlsx`;
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setErrorMsg(`Gagal mengunduh Excel Logbook & SKP: ${err.message}`);
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   const handlePrevMonth = () => {
@@ -143,7 +243,25 @@ export default function LogbookPage({ currentUser }) {
     }
   };
 
-  const summary = matrixData?.summary || {
+  const handleNavigateTab = (tabId, innerTab) => {
+    setActiveSubTab(tabId);
+    if (tabId === 'schedule_skp' && innerTab) {
+      setScheduleInnerTab(innerTab);
+    }
+  };
+
+  const handleJumpToKendala = (kendalaItem) => {
+    setCategory('ALL');
+    setKpiOnly(false);
+    setActiveSubTab('matrix');
+    setJumpTarget({
+      activityId: kendalaItem.activity_id,
+      entryDate: kendalaItem.entry_date,
+      nonce: Date.now(),
+    });
+  };
+
+  const matrixSummary = matrixData?.summary || {
     total_entries: 0,
     kendala_count: 0,
     approved_paraf_count: 0,
@@ -155,25 +273,36 @@ export default function LogbookPage({ currentUser }) {
   };
 
   const periodLabel = `${MONTH_NAMES_ID[month - 1] || ''} ${year}`;
+  const isAnyLoading = loadingDashboard || loadingMatrix || loadingSchedule || loadingSkp;
 
   return (
     <div className="logbook-page">
-      {/* Top Header Strip */}
+      {/* Top Workspace Navigation Header */}
       <section className="ds-card logbook-header-card">
         <div className="logbook-header-left">
           <div className="logbook-title-row">
             <NotebookPen size={20} className="logbook-title-icon" />
             <div>
-              <h2 className="logbook-page-title">Logbook Operasional &amp; Jadwal Dinas</h2>
+              <h2 className="logbook-page-title">Logbook Operasional &amp; SKP Tim API</h2>
               <p className="logbook-page-subtitle">
-                Tim Analisis &amp; Prakiraan Iklim (Tim API) · Periode {periodLabel}
+                Stasiun Meteorologi Kelas II Raja Haji Fisabilillah Tanjungpinang · Periode {periodLabel}
               </p>
             </div>
           </div>
         </div>
 
         <div className="logbook-header-right">
-          <div className="ds-segmented" role="tablist" aria-label="Sub-halaman Logbook">
+          <div className="ds-segmented logbook-wrap-segmented" role="tablist" aria-label="Sub-halaman Logbook">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSubTab === 'summary'}
+              className={`ds-segmented-btn ${activeSubTab === 'summary' ? 'active' : ''}`}
+              onClick={() => setActiveSubTab('summary')}
+            >
+              <LayoutDashboard size={14} />
+              <span>Ringkasan</span>
+            </button>
             <button
               type="button"
               role="tab"
@@ -187,12 +316,22 @@ export default function LogbookPage({ currentUser }) {
             <button
               type="button"
               role="tab"
-              aria-selected={activeSubTab === 'schedule'}
-              className={`ds-segmented-btn ${activeSubTab === 'schedule' ? 'active' : ''}`}
-              onClick={() => setActiveSubTab('schedule')}
+              aria-selected={activeSubTab === 'additional'}
+              className={`ds-segmented-btn ${activeSubTab === 'additional' ? 'active' : ''}`}
+              onClick={() => setActiveSubTab('additional')}
+            >
+              <Briefcase size={14} />
+              <span>Tambahan &amp; Progres 2027</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSubTab === 'schedule_skp'}
+              className={`ds-segmented-btn ${activeSubTab === 'schedule_skp' ? 'active' : ''}`}
+              onClick={() => setActiveSubTab('schedule_skp')}
             >
               <CalendarDays size={14} />
-              <span>Jadwal Dinas</span>
+              <span>Jadwal Dinas &amp; SKP</span>
             </button>
           </div>
 
@@ -200,10 +339,10 @@ export default function LogbookPage({ currentUser }) {
             type="button"
             className="ds-btn-secondary logbook-refresh-btn"
             onClick={handleRefreshAll}
-            disabled={loadingMatrix || loadingSchedule}
-            title="Segarkan data logbook dan jadwal dinas"
+            disabled={isAnyLoading}
+            title="Segarkan seluruh data logbook"
           >
-            <RefreshCw size={14} className={loadingMatrix || loadingSchedule ? 'spin-icon' : ''} />
+            <RefreshCw size={14} className={isAnyLoading ? 'spin-icon' : ''} />
             <span>Segarkan</span>
           </button>
         </div>
@@ -216,104 +355,9 @@ export default function LogbookPage({ currentUser }) {
         </div>
       )}
 
-      {/* 4 Compact KPI Summary Cards */}
-      <section className="logbook-kpi-grid" aria-label="Ringkasan Bulanan Logbook">
-        <div className="ds-card logbook-kpi-card">
-          <div className="logbook-kpi-top">
-            <span className="logbook-kpi-label">Entri Bulan Ini</span>
-            <span className="logbook-kpi-icon-badge tone-tint">
-              <NotebookPen size={15} />
-            </span>
-          </div>
-          <div className="logbook-kpi-value tabular-nums">{summary.total_entries}</div>
-          <div className="logbook-kpi-meta">
-            {summary.kendala_count > 0 ? (
-              <span className="logbook-kpi-chip tone-danger">
-                {summary.kendala_count} kendala tercatat
-              </span>
-            ) : (
-              <span className="logbook-kpi-muted">Belum ada kendala bulan ini</span>
-            )}
-          </div>
-        </div>
-
-        <div className="ds-card logbook-kpi-card">
-          <div className="logbook-kpi-top">
-            <span className="logbook-kpi-label">Rata-rata Skor KPI Utama</span>
-            <span className="logbook-kpi-icon-badge tone-gold">
-              <Award size={15} />
-            </span>
-          </div>
-          <div className="logbook-kpi-value tabular-nums">
-            {summary.avg_kpi_score !== null && summary.avg_kpi_score !== undefined
-              ? `${Number(summary.avg_kpi_score).toFixed(1)}%`
-              : '—'}
-          </div>
-          <div className="logbook-kpi-meta">
-            <span className="logbook-kpi-muted tabular-nums">
-              {summary.kpi_evaluated_count} entri KPI dievaluasi
-              {summary.excluded_fm_count > 0 ? ` · ${summary.excluded_fm_count} FM` : ''}
-            </span>
-          </div>
-        </div>
-
-        <div className="ds-card logbook-kpi-card">
-          <div className="logbook-kpi-top">
-            <span className="logbook-kpi-label">Status Paraf</span>
-            <span className="logbook-kpi-icon-badge tone-emerald">
-              <CheckCircle2 size={15} />
-            </span>
-          </div>
-          <div className="logbook-kpi-value tabular-nums">
-            {summary.approved_paraf_count}
-            <span className="logbook-kpi-denom"> / {summary.total_entries}</span>
-          </div>
-          <div className="logbook-kpi-meta">
-            {summary.pending_paraf_count > 0 ? (
-              <span className="logbook-kpi-chip tone-amber tabular-nums">
-                <Clock size={12} />
-                {summary.pending_paraf_count} menunggu paraf
-              </span>
-            ) : summary.total_entries > 0 ? (
-              <span className="logbook-kpi-chip tone-emerald">Semua entri disetujui</span>
-            ) : (
-              <span className="logbook-kpi-muted">Belum ada entri perlu paraf</span>
-            )}
-          </div>
-        </div>
-
-        <div className="ds-card logbook-kpi-card">
-          <div className="logbook-kpi-top">
-            <span className="logbook-kpi-label">Petugas On-Duty Hari Ini</span>
-            <span className="logbook-kpi-icon-badge tone-sky">
-              <Users size={15} />
-            </span>
-          </div>
-          <div className="logbook-onduty-pills">
-            {summary.on_duty_today && summary.on_duty_today.length > 0 ? (
-              summary.on_duty_today.map((person) => (
-                <span key={person.id} className="logbook-onduty-badge" title={`${person.full_name} (${person.shift_code})`}>
-                  <span>{person.short_name}</span>
-                  <span className={`logbook-shift-mini shift-${person.shift_code.toLowerCase()}`}>
-                    {person.shift_code}
-                  </span>
-                </span>
-              ))
-            ) : (
-              <span className="logbook-kpi-muted">Belum terjadwal R/AK hari ini</span>
-            )}
-          </div>
-          <div className="logbook-kpi-meta">
-            <span className="logbook-kpi-muted tabular-nums">
-              Tanggal WIB: {matrixData?.today_wib || '—'}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* Active Sub-Tab Body */}
-      {activeSubTab === 'matrix' ? (
-        <LogbookMatrixTab
+      {/* SUB-TAB 1: RINGKASAN ANALITIK */}
+      {activeSubTab === 'summary' && (
+        <LogbookSummaryTab
           year={year}
           month={month}
           monthNames={MONTH_NAMES_ID}
@@ -321,32 +365,216 @@ export default function LogbookPage({ currentUser }) {
           onChangeMonth={setMonth}
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}
-          category={category}
-          onChangeCategory={setCategory}
-          kpiOnly={kpiOnly}
-          onToggleKpiOnly={() => setKpiOnly((v) => !v)}
-          matrixData={matrixData}
-          metaData={metaData}
-          loading={loadingMatrix}
-          onDataChanged={fetchMatrix}
-          currentUser={currentUser}
+          dashboardData={dashboardData}
+          loading={loadingDashboard}
+          exportingExcel={exportingExcel}
+          onExportExcel={handleExportExcel}
+          onNavigateTab={handleNavigateTab}
+          onJumpToKendala={handleJumpToKendala}
         />
-      ) : (
-        <DutyScheduleTab
+      )}
+
+      {/* SUB-TAB 2: MATRIKS LOGBOOK (with compact operational KPI strip) */}
+      {activeSubTab === 'matrix' && (
+        <>
+          <section className="logbook-kpi-grid" aria-label="Ringkasan Matriks Bulan Ini">
+            <div className="ds-card logbook-kpi-card">
+              <div className="logbook-kpi-top">
+                <span className="logbook-kpi-label">Entri Bulan Ini</span>
+                <span className="logbook-kpi-icon-badge tone-tint">
+                  <NotebookPen size={15} />
+                </span>
+              </div>
+              <div className="logbook-kpi-value tabular-nums">{matrixSummary.total_entries}</div>
+              <div className="logbook-kpi-meta">
+                {matrixSummary.kendala_count > 0 ? (
+                  <span className="logbook-kpi-chip tone-danger">
+                    {matrixSummary.kendala_count} kendala tercatat
+                  </span>
+                ) : (
+                  <span className="logbook-kpi-muted">Belum ada kendala bulan ini</span>
+                )}
+              </div>
+            </div>
+
+            <div className="ds-card logbook-kpi-card">
+              <div className="logbook-kpi-top">
+                <span className="logbook-kpi-label">Rata-rata Skor KPI Utama</span>
+                <span className="logbook-kpi-icon-badge tone-gold">
+                  <Award size={15} />
+                </span>
+              </div>
+              <div className="logbook-kpi-value tabular-nums">
+                {matrixSummary.avg_kpi_score !== null && matrixSummary.avg_kpi_score !== undefined
+                  ? `${Number(matrixSummary.avg_kpi_score).toFixed(1)}%`
+                  : '—'}
+              </div>
+              <div className="logbook-kpi-meta">
+                <span className="logbook-kpi-muted tabular-nums">
+                  {matrixSummary.kpi_evaluated_count} entri KPI dievaluasi
+                  {matrixSummary.excluded_fm_count > 0 ? ` · ${matrixSummary.excluded_fm_count} FM` : ''}
+                </span>
+              </div>
+            </div>
+
+            <div className="ds-card logbook-kpi-card">
+              <div className="logbook-kpi-top">
+                <span className="logbook-kpi-label">Status Paraf</span>
+                <span className="logbook-kpi-icon-badge tone-emerald">
+                  <CheckCircle2 size={15} />
+                </span>
+              </div>
+              <div className="logbook-kpi-value tabular-nums">
+                {matrixSummary.approved_paraf_count}
+                <span className="logbook-kpi-denom"> / {matrixSummary.total_entries}</span>
+              </div>
+              <div className="logbook-kpi-meta">
+                {matrixSummary.pending_paraf_count > 0 ? (
+                  <span className="logbook-kpi-chip tone-amber tabular-nums">
+                    <Clock size={12} />
+                    {matrixSummary.pending_paraf_count} menunggu paraf
+                  </span>
+                ) : matrixSummary.total_entries > 0 ? (
+                  <span className="logbook-kpi-chip tone-emerald">Semua entri disetujui</span>
+                ) : (
+                  <span className="logbook-kpi-muted">Belum ada entri perlu paraf</span>
+                )}
+              </div>
+            </div>
+
+            <div className="ds-card logbook-kpi-card">
+              <div className="logbook-kpi-top">
+                <span className="logbook-kpi-label">Petugas On-Duty Hari Ini</span>
+                <span className="logbook-kpi-icon-badge tone-sky">
+                  <Users size={15} />
+                </span>
+              </div>
+              <div className="logbook-onduty-pills">
+                {matrixSummary.on_duty_today && matrixSummary.on_duty_today.length > 0 ? (
+                  matrixSummary.on_duty_today.map((person) => (
+                    <span
+                      key={person.id}
+                      className="logbook-onduty-badge"
+                      title={`${person.full_name} (${person.shift_code})`}
+                    >
+                      <span>{person.short_name}</span>
+                      <span className={`logbook-shift-mini shift-${person.shift_code.toLowerCase()}`}>
+                        {person.shift_code}
+                      </span>
+                    </span>
+                  ))
+                ) : (
+                  <span className="logbook-kpi-muted">Belum terjadwal R/AK hari ini</span>
+                )}
+              </div>
+              <div className="logbook-kpi-meta">
+                <span className="logbook-kpi-muted tabular-nums">
+                  Tanggal WIB: {matrixData?.today_wib || '—'}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <LogbookMatrixTab
+            year={year}
+            month={month}
+            monthNames={MONTH_NAMES_ID}
+            onChangeYear={setYear}
+            onChangeMonth={setMonth}
+            onPrevMonth={handlePrevMonth}
+            onNextMonth={handleNextMonth}
+            category={category}
+            onChangeCategory={setCategory}
+            kpiOnly={kpiOnly}
+            onToggleKpiOnly={() => setKpiOnly((v) => !v)}
+            matrixData={matrixData}
+            metaData={metaData}
+            loading={loadingMatrix}
+            suggestions={suggestions}
+            jumpTarget={jumpTarget}
+            onClearJumpTarget={() => setJumpTarget(null)}
+            onDataChanged={() => {
+              fetchMatrix();
+              fetchSuggestions();
+              fetchDashboard();
+            }}
+            currentUser={currentUser}
+          />
+        </>
+      )}
+
+      {/* SUB-TAB 3: TAMBAHAN & PROGRES 2027 */}
+      {activeSubTab === 'additional' && (
+        <AdditionalActivitiesTab
           year={year}
-          month={month}
           monthNames={MONTH_NAMES_ID}
-          onChangeYear={setYear}
-          onChangeMonth={setMonth}
-          onPrevMonth={handlePrevMonth}
-          onNextMonth={handleNextMonth}
-          scheduleData={scheduleData}
-          loading={loadingSchedule}
-          onScheduleChanged={() => {
-            fetchSchedule();
+          personnel={metaData?.personnel || []}
+          onAnyChanged={() => {
+            fetchDashboard();
             fetchMatrix();
+            fetchSkp();
           }}
         />
+      )}
+
+      {/* SUB-TAB 4: JADWAL DINAS & SKP */}
+      {activeSubTab === 'schedule_skp' && (
+        <div className="logbook-schedule-skp-wrap">
+          <div className="logbook-inner-tab-row">
+            <div className="ds-segmented" role="tablist" aria-label="Jadwal Dinas atau Rekap SKP">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scheduleInnerTab === 'schedule'}
+                className={`ds-segmented-btn ${scheduleInnerTab === 'schedule' ? 'active' : ''}`}
+                onClick={() => setScheduleInnerTab('schedule')}
+              >
+                <CalendarDays size={14} />
+                <span>Jadwal Dinas</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scheduleInnerTab === 'skp'}
+                className={`ds-segmented-btn ${scheduleInnerTab === 'skp' ? 'active' : ''}`}
+                onClick={() => setScheduleInnerTab('skp')}
+              >
+                <FileSpreadsheet size={14} />
+                <span>Rekap SKP &amp; e-Kinerja</span>
+              </button>
+            </div>
+          </div>
+
+          {scheduleInnerTab === 'schedule' ? (
+            <DutyScheduleTab
+              year={year}
+              month={month}
+              monthNames={MONTH_NAMES_ID}
+              onChangeYear={setYear}
+              onChangeMonth={setMonth}
+              onPrevMonth={handlePrevMonth}
+              onNextMonth={handleNextMonth}
+              scheduleData={scheduleData}
+              loading={loadingSchedule}
+              onScheduleChanged={() => {
+                fetchSchedule();
+                fetchMatrix();
+                fetchDashboard();
+              }}
+            />
+          ) : (
+            <SkpRecapTab
+              year={year}
+              onChangeYear={setYear}
+              personnelId={skpPersonnelId}
+              onChangePersonnelId={setSkpPersonnelId}
+              skpData={skpData}
+              loading={loadingSkp}
+              exportingExcel={exportingExcel}
+              onExportExcel={handleExportExcel}
+            />
+          )}
+        </div>
       )}
     </div>
   );

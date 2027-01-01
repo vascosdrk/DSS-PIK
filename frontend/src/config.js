@@ -549,5 +549,73 @@ export const API_ENDPOINTS = {
   },
   LOGBOOK_SCHEDULE_CELL: `${API_BASE_URL}/api/logbook/schedule/cell`,
   LOGBOOK_SCHEDULE_BULK: `${API_BASE_URL}/api/logbook/schedule/bulk`,
+
+  // Sprint 3.2 (Phase 2): Summary Analytics, Additional Activities, 2027 Trackers, SKP & Excel Export
+  LOGBOOK_DASHBOARD: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/logbook/dashboard${qs ? `?${qs}` : ''}`;
+  },
+  LOGBOOK_DATA_SERVICES: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/logbook/data-services${qs ? `?${qs}` : ''}`;
+  },
+  LOGBOOK_DATA_SERVICE_ITEM: (id) => `${API_BASE_URL}/api/logbook/data-services/${encodeURIComponent(id)}`,
+  LOGBOOK_DATA_SERVICE_PARAF: (id) => `${API_BASE_URL}/api/logbook/data-services/${encodeURIComponent(id)}/paraf`,
+  LOGBOOK_EXTERNAL_ACTIVITIES: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/logbook/external-activities${qs ? `?${qs}` : ''}`;
+  },
+  LOGBOOK_EXTERNAL_ACTIVITY_ITEM: (id) => `${API_BASE_URL}/api/logbook/external-activities/${encodeURIComponent(id)}`,
+  LOGBOOK_EXTERNAL_ACTIVITY_PARAF: (id) => `${API_BASE_URL}/api/logbook/external-activities/${encodeURIComponent(id)}/paraf`,
+  LOGBOOK_INSPECTIONS: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/logbook/inspections${qs ? `?${qs}` : ''}`;
+  },
+  LOGBOOK_INSPECTION_ITEM: (id) => `${API_BASE_URL}/api/logbook/inspections/${encodeURIComponent(id)}`,
+  LOGBOOK_INSPECTION_PARAF: (id) => `${API_BASE_URL}/api/logbook/inspections/${encodeURIComponent(id)}/paraf`,
+  LOGBOOK_BULLETINS: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/logbook/bulletins${qs ? `?${qs}` : ''}`;
+  },
+  LOGBOOK_BULLETIN_ITEM: (id) => `${API_BASE_URL}/api/logbook/bulletins/${encodeURIComponent(id)}`,
+  LOGBOOK_BULLETIN_SYNC: (id) => `${API_BASE_URL}/api/logbook/bulletins/${encodeURIComponent(id)}/sync-matrix`,
+  LOGBOOK_DSSPIK_SUGGESTIONS: (dateStr) =>
+    `${API_BASE_URL}/api/logbook/dsspik-suggestions${dateStr ? `?date=${encodeURIComponent(dateStr)}` : ''}`,
+  LOGBOOK_SKP: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/logbook/skp${qs ? `?${qs}` : ''}`;
+  },
+  LOGBOOK_EXPORT_EXCEL: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/logbook/export-excel${qs ? `?${qs}` : ''}`;
+  },
 };
 
