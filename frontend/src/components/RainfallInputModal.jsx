@@ -303,7 +303,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
               <FileSpreadsheet size={18} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900 tracking-tight">INPUT DATA CURAH HUJAN</h2>
+              <h2 className="text-sm font-bold text-slate-900 tracking-tight">Input Data Curah Hujan</h2>
               <div className="flex items-center gap-2 text-[11px] text-slate-500">
                 <span>Tahap {step} / 4</span>
                 {activeRegencyObj && (
@@ -318,15 +318,15 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition"
+            className="ds-modal-close-circle"
             aria-label="Tutup"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Stepper Bar */}
-        <div className="grid grid-cols-4 border-b border-slate-100 bg-white px-5 py-2 text-[11px] font-medium">
+        <div className="ds-wizard-stepper grid grid-cols-4 border-b border-slate-100 bg-white px-5 py-2.5 gap-2 text-[11px] font-medium">
           {['1. Wilayah', '2. Data & Periode', '3. Pratinjau', '4. Selesai'].map((lbl, idx) => {
             const num = idx + 1;
             const active = step === num;
@@ -334,8 +334,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
             return (
               <div
                 key={lbl}
-                className={`text-center py-1 rounded ${active ? 'bg-emerald-50 text-emerald-800 font-bold' : done ? 'text-emerald-600' : 'text-slate-400'
-                  }`}
+                className={`ds-wizard-step text-center py-1.5 rounded-full ${active ? 'is-active font-semibold' : done ? 'is-done' : 'is-idle'}`}
               >
                 {lbl}
               </div>
@@ -349,7 +348,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
           {step === 1 && (
             <div className="space-y-3.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Pilih Kabupaten / Kota</h3>
+                <h3 className="text-xs font-semibold text-slate-600">Pilih Kabupaten / Kota</h3>
                 <span className="text-[11px] text-slate-400">1 wilayah per sesi input</span>
               </div>
               {regenciesLoading ? (
@@ -1037,7 +1036,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
             <button
               type="button"
               onClick={() => setStep((s) => s - 1)}
-              className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+              className="ds-btn-secondary flex items-center gap-1.5"
             >
               <ArrowLeft size={13} /> Kembali
             </button>
@@ -1050,7 +1049,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200/60"
+                className="ds-btn-secondary"
               >
                 Batal
               </button>
@@ -1061,7 +1060,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                 type="button"
                 disabled={!selectedRegency}
                 onClick={() => setStep(2)}
-                className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+                className="ds-btn-primary flex items-center gap-1.5 disabled:opacity-40"
               >
                 Lanjut <ArrowRight size={13} />
               </button>
@@ -1076,7 +1075,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                   !Object.values(fileConfigs).some((c) => c.include)
                 }
                 onClick={handleRunPreview}
-                className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+                className="ds-btn-primary flex items-center gap-1.5 disabled:opacity-40"
               >
                 {previewLoading ? 'Memvalidasi...' : 'Pratinjau & Validasi'} <ArrowRight size={13} />
               </button>
@@ -1087,7 +1086,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                 type="button"
                 disabled={commitLoading || !canCommit}
                 onClick={handleCommit}
-                className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+                className="ds-btn-primary flex items-center gap-1.5 disabled:opacity-40"
               >
                 <ShieldCheck size={14} />
                 <span>{commitLoading ? 'Menyimpan...' : 'Simpan ke Database'}</span>
@@ -1098,7 +1097,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+                className="ds-btn-primary"
               >
                 Selesai
               </button>

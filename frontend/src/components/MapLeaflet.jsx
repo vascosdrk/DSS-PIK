@@ -801,46 +801,71 @@ export default function MapLeaflet({
             });
           }
 
-          const layer = L.geoJSON(
-            data,
-            isFinalMode
-              ? {
-                  pane: 'boundaryOverlayPane',
-                  interactive: false,
-                  style: {
-                    color: '#7c3aed',
-                    weight: 1.8,
-                    dashArray: '5 4',
-                    fill: false,
-                    fillOpacity: 0,
-                    opacity: 0.9,
-                  },
-                }
-              : {
-                  style: {
-                    color: '#7c3aed',
-                    weight: 1.5,
-                    fillColor: '#8b5cf6',
-                    fillOpacity: 0.18,
-                    opacity: 0.85,
-                  },
-                  onEachFeature: (feature, l) => {
-                    const p = feature.properties || {};
-                    const zomCode = p.NO_ZOM || 'ZOM';
-                    const zomType = p.ZOM || '';
-                    const stats = zomStatsMap[zomCode];
-                    l.bindTooltip(`<strong>${zomCode}</strong> (${zomType}) &bull; ${stats ? `${stats.station_count} pos` : ''}`, { sticky: true });
-                  },
-                }
-          );
+          // High-contrast double-layer ZOM boundary:
+          // 1) Crisp white contrast halo underneath so purple lines never blend into green/yellow hazard fills or blue ocean
+          // 2) Vivid violet primary stroke above with subtle hover fill in Pos Hujan mode
+          const haloLayer = L.geoJSON(data, {
+            pane: 'boundaryOverlayPane',
+            interactive: false,
+            style: {
+              color: '#ffffff',
+              weight: 5.2,
+              opacity: 0.85,
+              fill: false,
+              fillOpacity: 0,
+            },
+          });
+
+          const baseZomStyle = isFinalMode
+            ? {
+                color: '#6d28d9',
+                weight: 2.8,
+                dashArray: '8 4',
+                fill: false,
+                fillOpacity: 0,
+                opacity: 0.96,
+              }
+            : {
+                color: '#6d28d9',
+                weight: 2.6,
+                dashArray: '8 4',
+                fillColor: '#8b5cf6',
+                fillOpacity: 0.08,
+                opacity: 0.95,
+              };
+
+          const strokeLayer = L.geoJSON(data, {
+            pane: 'boundaryOverlayPane',
+            interactive: !isFinalMode,
+            style: baseZomStyle,
+            onEachFeature: isFinalMode
+              ? undefined
+              : (feature, l) => {
+                  const p = feature.properties || {};
+                  const zomCode = p.NO_ZOM || 'ZOM';
+                  const zomType = p.ZOM || '';
+                  const stats = zomStatsMap[zomCode];
+                  l.bindTooltip(
+                    `<strong>${zomCode}</strong> (${zomType}) &bull; ${stats ? `${stats.station_count} pos` : ''}`,
+                    { sticky: true }
+                  );
+                  l.on('mouseover', () => {
+                    l.setStyle({ weight: 3.4, fillOpacity: 0.18, opacity: 1 });
+                  });
+                  l.on('mouseout', () => {
+                    l.setStyle(baseZomStyle);
+                  });
+                },
+          });
+
+          const layer = L.layerGroup([haloLayer, strokeLayer]);
           if (zomLayerRef.current && mapInstanceRef.current.hasLayer(zomLayerRef.current)) {
             mapInstanceRef.current.removeLayer(zomLayerRef.current);
           }
           zomLayerRef.current = layer;
           layer.addTo(mapInstanceRef.current);
-          if (isFinalMode && typeof layer.bringToFront === 'function') {
-            layer.bringToFront();
-          }
+          if (typeof haloLayer.bringToFront === 'function') haloLayer.bringToFront();
+          if (typeof strokeLayer.bringToFront === 'function') strokeLayer.bringToFront();
         } catch (err) {
           console.warn('Gagal memuat layer Zona Musim (ZOM):', err);
         }

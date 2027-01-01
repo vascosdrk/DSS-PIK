@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { RefreshCw, MapPin, User, LogOut, Clock, Moon, Sun } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
-import { useTheme } from '../utils/theme';
+import { useTheme, THEME_LIGHT, THEME_NORDIC_SLATE } from '../utils/theme';
 
 function formatClockParts(epochMs) {
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -26,7 +26,7 @@ export default function Header({
   const offsetMsRef = useRef(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [timeSource, setTimeSource] = useState('server_fallback');
-  const { isNordicSlate, toggleTheme } = useTheme();
+  const { isNordicSlate, setTheme } = useTheme();
 
   useEffect(() => {
     let isMounted = true;
@@ -120,17 +120,32 @@ export default function Header({
           </div>
         )}
 
-        <button
-          type="button"
-          className="btn-theme-toggle"
-          onClick={toggleTheme}
-          aria-pressed={isNordicSlate}
-          aria-label={isNordicSlate ? 'Ganti ke mode Terang' : 'Ganti ke mode Gelap'}
-          title={isNordicSlate ? 'Mode aktif: Gelap (klik untuk ganti ke mode Terang)' : 'Mode aktif: Terang (klik untuk ganti ke mode Gelap)'}
+        <div
+          className="ds-theme-icon-switch"
+          role="group"
+          aria-label="Pilih tema tampilan"
         >
-          {isNordicSlate ? <Moon size={13} /> : <Sun size={13} />}
-          <span>{isNordicSlate ? 'Gelap' : 'Terang'}</span>
-        </button>
+          <button
+            type="button"
+            className={`ds-theme-icon-btn ds-theme-sun ${!isNordicSlate ? 'active' : ''}`}
+            onClick={() => setTheme(THEME_LIGHT)}
+            aria-pressed={!isNordicSlate}
+            aria-label="Mode Terang"
+            title="Mode Terang"
+          >
+            <Sun size={15} />
+          </button>
+          <button
+            type="button"
+            className={`ds-theme-icon-btn ds-theme-moon ${isNordicSlate ? 'active' : ''}`}
+            onClick={() => setTheme(THEME_NORDIC_SLATE)}
+            aria-pressed={isNordicSlate}
+            aria-label="Mode Gelap"
+            title="Mode Gelap"
+          >
+            <Moon size={15} />
+          </button>
+        </div>
 
         <button
           className="btn-refresh"

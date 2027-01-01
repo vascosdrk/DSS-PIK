@@ -132,7 +132,7 @@ def test_backup_zip_includes_operational_outputs_zero_maps_and_count_retention(t
     assert auto_names[0] not in remaining  # Oldest auto backup pruned
     assert auto_names[1] in remaining
     assert auto_names[2] in remaining
-    assert listed["scheduler"]["backup_days"] == [2, 12, 22]
+    assert listed["scheduler"]["backup_days"] == [7]
     assert listed["scheduler"]["retention_count"] == 36
 
 
@@ -509,8 +509,8 @@ def test_sprint214_scope_guard_and_ui_hygiene():
 
     # UI copy checks
     odm = (ROOT_DIR / "frontend" / "src" / "components" / "OperationalDataManager.jsx").read_text(encoding="utf-8")
-    assert "Setiap tanggal 2, 12, dan 22 pukul 02.00 WIB" in odm
-    assert "arsip otomatis (1 tahun)" in odm
+    assert "Otomatis Bulanan — Setiap Tanggal 7, pukul 02.00 WIB" in odm
+    assert "arsip otomatis" in odm
     assert "6. Akses API Data" in odm
 
     det_jsx = (ROOT_DIR / "frontend" / "src" / "components" / "DeterministicForecastTable.jsx").read_text(encoding="utf-8")
@@ -531,5 +531,5 @@ def test_sprint214_scope_guard_and_ui_hygiene():
 
     env_ex = (ROOT_DIR / "deploy" / "env" / ".env.example").read_text(encoding="utf-8")
     assert "CEWS_EXTERNAL_API_KEY" in env_ex
-    assert "CEWS_BACKUP_DAYS=2,12,22" in env_ex
+    assert "CEWS_BACKUP_DAYS=7" in env_ex
     assert "CEWS_BACKUP_RETENTION_COUNT=36" in env_ex

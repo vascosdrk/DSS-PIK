@@ -159,6 +159,9 @@ REGION_SYMBOL_PROFILES: Dict[str, Dict[str, Tuple[Optional[float], str]]] = {
         "0,0": (0.0, "OBSERVED_ZERO"),
         "TTU": (0.0, "TTU"),
         "T.T.U": (0.0, "TTU"),
+        "8888": (0.0, "TTU"),
+        "8888.0": (0.0, "TTU"),
+        "8888,0": (0.0, "TTU"),
         "9999": (None, "MISSING"),
         "ALAT RUSAK": (None, "DAMAGED"),
         "R": (None, "DAMAGED"),
@@ -171,6 +174,8 @@ REGION_SYMBOL_PROFILES: Dict[str, Dict[str, Tuple[Optional[float], str]]] = {
         "TTU": (0.0, "TTU"),
         "T.T.U": (0.0, "TTU"),
         "8888": (0.0, "TTU"),
+        "8888.0": (0.0, "TTU"),
+        "8888,0": (0.0, "TTU"),
         "9999": (None, "MISSING"),
         "ALAT RUSAK": (None, "DAMAGED"),
         "R": (None, "DAMAGED"),
@@ -182,6 +187,9 @@ REGION_SYMBOL_PROFILES: Dict[str, Dict[str, Tuple[Optional[float], str]]] = {
         "-": (None, "MISSING"),
         "TTU": (0.0, "TTU"),
         "T.T.U": (0.0, "TTU"),
+        "8888": (0.0, "TTU"),
+        "8888.0": (0.0, "TTU"),
+        "8888,0": (0.0, "TTU"),
         "9999": (None, "MISSING"),
         "ALAT RUSAK": (None, "DAMAGED"),
         "R": (None, "DAMAGED"),
@@ -193,6 +201,9 @@ REGION_SYMBOL_PROFILES: Dict[str, Dict[str, Tuple[Optional[float], str]]] = {
         "0,0": (0.0, "TTU"),
         "TTU": (0.0, "TTU"),
         "T.T.U": (0.0, "TTU"),
+        "8888": (0.0, "TTU"),
+        "8888.0": (0.0, "TTU"),
+        "8888,0": (0.0, "TTU"),
         "9999": (None, "MISSING"),
         "ALAT RUSAK": (None, "DAMAGED"),
         "R": (None, "DAMAGED"),
@@ -204,6 +215,9 @@ REGION_SYMBOL_PROFILES: Dict[str, Dict[str, Tuple[Optional[float], str]]] = {
         "0,0": (0.0, "OBSERVED_ZERO"),
         "TTU": (0.0, "TTU"),
         "T.T.U": (0.0, "TTU"),
+        "8888": (0.0, "TTU"),
+        "8888.0": (0.0, "TTU"),
+        "8888,0": (0.0, "TTU"),
         "9999": (None, "MISSING"),
         "X": (None, "MISSING"),
         "NO DATA": (None, "MISSING"),
@@ -219,6 +233,8 @@ REGION_SYMBOL_PROFILES: Dict[str, Dict[str, Tuple[Optional[float], str]]] = {
         "T": (0.0, "TTU"),
         "T.T.U": (0.0, "TTU"),
         "8888": (0.0, "TTU"),
+        "8888.0": (0.0, "TTU"),
+        "8888,0": (0.0, "TTU"),
         "X": (None, "MISSING"),
         "MISSING": (None, "MISSING"),
         "NO DATA": (None, "MISSING"),
@@ -245,6 +261,8 @@ def format_standard_display(rainfall_mm: Optional[float], obs_status: str) -> st
     if st in ("MISSING", "DAMAGED", "VOID"):
         return "9999"
     if rainfall_mm is not None:
+        if abs(float(rainfall_mm) - 8888.0) < 1e-6:
+            return "TTU"
         if float(rainfall_mm) == 0.0 and st != "OBSERVED_VALID":
             return "-"
         return f"{float(rainfall_mm):.1f}" if float(rainfall_mm).is_integer() else str(round(float(rainfall_mm), 2))
@@ -751,16 +769,18 @@ def normalize_rainfall_value(
             return None, "NOT_PROVIDED", ""
         if raw_val < 0:
             return float(raw_val), "INVALID", str(raw_val)
+        if abs(float(raw_val) - 8888.0) < 1e-6:
+            return 0.0, "TTU", "TTU"
         # Check integer string key first (e.g. "0", "8888", "9999")
         if float(raw_val).is_integer():
             int_key = str(int(raw_val))
             if int_key in active_map:
                 rf, st = active_map[int_key]
-                return rf, st, int_key
+                return rf, st, ("TTU" if st == "TTU" else int_key)
         float_key = str(round(float(raw_val), 2))
         if float_key in active_map:
             rf, st = active_map[float_key]
-            return rf, st, float_key
+            return rf, st, ("TTU" if st == "TTU" else float_key)
         val = round(float(raw_val), 2)
         if val == 0.0:
             return 0.0, "OBSERVED_ZERO", "0"
@@ -769,9 +789,12 @@ def normalize_rainfall_value(
     s_val = str(raw_val).strip()
     s_upper = s_val.upper()
 
+    if s_upper in ("8888", "8888.0", "8888,0"):
+        return 0.0, "TTU", "TTU"
+
     if s_upper in active_map:
         rf, st = active_map[s_upper]
-        return rf, st, s_val
+        return rf, st, ("TTU" if st == "TTU" else s_val)
 
     # Try numeric string (supports comma decimal)
     try:
@@ -780,9 +803,11 @@ def normalize_rainfall_value(
             return None, "NOT_PROVIDED", ""
         if f_val < 0:
             return f_val, "INVALID", s_val
+        if abs(f_val - 8888.0) < 1e-6:
+            return 0.0, "TTU", "TTU"
         if f_val.is_integer() and str(int(f_val)) in active_map:
             rf, st = active_map[str(int(f_val))]
-            return rf, st, s_val
+            return rf, st, ("TTU" if st == "TTU" else s_val)
         val = round(f_val, 2)
         if val == 0.0:
             if "0" in active_map:
@@ -3614,10 +3639,14 @@ def correct_rainfall_record_v2(
     if vt == "OBSERVED_VALID":
         if rainfall_mm is None or float(rainfall_mm) <= 0:
             raise ValueError("Nilai hujan terukur harus berupa angka positif (> 0 mm).")
-        new_rf: Optional[float] = round(float(rainfall_mm), 2)
-        new_st = "OBSERVED_VALID"
-        orig_sym = str(new_rf)
-        is_obs, is_mis, data_qual = 1, 0, "OBSERVED"
+        if abs(float(rainfall_mm) - 8888.0) < 1e-6:
+            new_rf, new_st, orig_sym = 0.0, "TTU", "TTU"
+            is_obs, is_mis, data_qual = 1, 0, "OBSERVED"
+        else:
+            new_rf = round(float(rainfall_mm), 2)
+            new_st = "OBSERVED_VALID"
+            orig_sym = str(new_rf)
+            is_obs, is_mis, data_qual = 1, 0, "OBSERVED"
     elif vt == "OBSERVED_ZERO":
         new_rf, new_st, orig_sym = 0.0, "OBSERVED_ZERO", "-"
         is_obs, is_mis, data_qual = 1, 0, "OBSERVED"

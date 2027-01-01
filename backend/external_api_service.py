@@ -320,17 +320,21 @@ def _classify_rainfall_row(row: Dict[str, Any]) -> Tuple[Optional[float], str]:
     sym = str(row.get("original_symbol") or "").strip().upper()
     val = row.get("rainfall_mm")
 
-    if status == "TTU" or sym == "TTU":
+    if status == "TTU" or sym in ("TTU", "T.T.U", "8888", "8888.0", "8888,0"):
         return None, "TTU"
     if (
         status.startswith("MISSING")
         or status in ("DAMAGED", "AMBIGUOUS", "VOID", "DELETED")
-        or sym in ("X", "M")
+        or sym in ("X", "M", "9999", "9999.0", "9999.9")
         or val is None
     ):
         return None, "KOSONG"
 
     fval = float(val)
+    if abs(fval - 8888.0) < 1e-6:
+        return None, "TTU"
+    if fval >= 9999.0:
+        return None, "KOSONG"
     if fval <= 0.0 or status == "OBSERVED_ZERO":
         return 0.0, "TIDAK_HUJAN"
     return round(fval, 2), "TERUKUR"

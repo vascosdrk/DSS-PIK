@@ -45,7 +45,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 WIB_TZ = dt.timezone(dt.timedelta(hours=7))
 BACKUP_FILENAME_RE = re.compile(r"^dss_pik_backup_\d{8}_\d{6}\.zip$")
 
-DEFAULT_BACKUP_DAYS = (2, 12, 22)
+DEFAULT_BACKUP_DAYS = (7,)
 DEFAULT_RETENTION_COUNT = 36
 DEFAULT_SCHEDULE_HOUR_WIB = 2
 DEFAULT_SCHEDULE_MINUTE_WIB = 0
@@ -65,12 +65,12 @@ def get_backup_dir(override_dir: Optional[Path] = None) -> Path:
 
 
 def get_backup_days(override_days: Optional[Sequence[int]] = None) -> List[int]:
-    """Return sorted unique day-of-month schedule list (default [2, 12, 22])."""
+    """Return sorted unique day-of-month schedule list (default [7] — monthly on the 7th)."""
     if override_days is not None:
         parsed = sorted({int(d) for d in override_days if 1 <= int(d) <= 31})
         return parsed if parsed else list(DEFAULT_BACKUP_DAYS)
 
-    raw = os.environ.get("CEWS_BACKUP_DAYS", "2,12,22").strip()
+    raw = os.environ.get("CEWS_BACKUP_DAYS", "7").strip()
     days: set[int] = set()
     for part in raw.split(","):
         tok = part.strip()
@@ -158,7 +158,7 @@ def compute_next_scheduled_run_wib(
 def format_backup_days_id(days: Sequence[int]) -> str:
     clean = [str(int(d)) for d in days]
     if not clean:
-        return "2, 12, dan 22"
+        return "7"
     if len(clean) == 1:
         return clean[0]
     if len(clean) == 2:
@@ -861,6 +861,11 @@ def list_backups(backup_dir: Optional[Path] = None) -> Dict[str, Any]:
         "1", "true", "yes", "on"
     }
     days_label = format_backup_days_id(backup_days)
+    schedule_label = (
+        f"Otomatis Bulanan — Setiap Tanggal {days_label}, pukul {hour_wib:02d}.{minute_wib:02d} WIB"
+        if len(backup_days) == 1
+        else f"Setiap tanggal {days_label} pukul {hour_wib:02d}.{minute_wib:02d} WIB"
+    )
 
     return {
         "status": "OK",
@@ -869,7 +874,7 @@ def list_backups(backup_dir: Optional[Path] = None) -> Dict[str, Any]:
         "scheduler": {
             "enabled": enabled,
             "backup_days": backup_days,
-            "schedule_label": f"Setiap tanggal {days_label} pukul {hour_wib:02d}.{minute_wib:02d} WIB",
+            "schedule_label": schedule_label,
             "hour_wib": hour_wib,
             "minute_wib": minute_wib,
             "retention_count": retention_count,

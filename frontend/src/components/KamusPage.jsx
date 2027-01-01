@@ -419,14 +419,53 @@ export default function KamusPage() {
       id: 'missing-ttu-aturan',
       group: 'OPERASIONAL',
       groupLabel: 'Istilah Operasional',
-      term: 'Aturan Normalisasi TTU dan Kode 9999 / Missing Data',
-      shortDesc: 'Interpretasi resmi TTU (0.0 mm) dan 9999 / Missing (NaN) sesuai sumber data dan kebijakan sistem.',
-      content: 'Sesuai aturan normalisasi data curah hujan DSS-PIK:\n\n' +
-        '• TTU (Tidak Terukur / Trace): Hujan terjadi dengan tinggi < 0.5 mm sehingga tidak terukur presisi. Dinormalisasi menjadi 0.0 mm dan TIDAK memutus deret Hari Tanpa Hujan (HTH).\n' +
-        '• OBSERVED_ZERO (0 / -): Tidak ada hujan terukur (0.0 mm).\n' +
-        '• 9999 / MISSING / DAMAGED / AMBIGUOUS: Menandakan data tidak tersedia, rusak, atau tidak pasti. Dalam pengolahan numerik diperlakukan sebagai NaN (bukan nol) dan memutus deret HTH secara konservatif.\n' +
-        '• VOID: Catatan yang dibatalkan dikecualikan dari analisis aktif dan ekspor.\n' +
+      term: 'Aturan Normalisasi TTU (Kode 8888) dan Kode 9999 / Missing Data',
+      shortDesc: 'Kode 8888 identik dengan TTU (< 0.5 mm, observasi valid/kering), sedangkan 9999 menandakan data hilang/tidak ada pengamatan.',
+      content: 'Sesuai standar normalisasi curah hujan DSS-PIK di seluruh alur unggah, Kartu Hujan, input manual, koreksi, pengolahan, dan tampilan:\n\n' +
+        '• TTU & Kode 8888 (Tidak Terukur / Trace): Nilai "TTU", 8888, atau 8888.0 diperlakukan identik sebagai hujan tidak terukur (< 0.5 mm). Disimpan kanonis dengan curah hujan 0.0 mm dan status TTU (BUKAN 8888 mm), dihitung sebagai observasi sah/valid, dan TIDAK memutus deret Hari Tanpa Hujan (HTH).\n' +
+        '• OBSERVED_ZERO (0.0 mm / "-"): Observasi sah tanpa hujan (0.0 mm), dihitung sebagai data valid.\n' +
+        '• 9999 / MISSING / DAMAGED / AMBIGUOUS: Menandakan alat rusak, kelalaian pengamatan, atau data tidak tersedia. Dihitung sebagai data tidak lengkap/missing dan memutus deret HTH secara konservatif.\n' +
+        '• VOID: Catatan yang dibatalkan dikecualikan dari analisis aktif, statistik kelengkapan, dan ekspor.\n' +
         '• Catatan SPI: Penanganan nilai NaN/9999 pada perhitungan SPI tetap mengikuti acuan package SPEI dan ketentuan teknis resmi yang telah disahkan pada sistem.'
+    },
+    {
+      id: 'kelengkapan-pos-realtime',
+      group: 'OPERASIONAL',
+      groupLabel: 'Istilah Operasional',
+      term: 'Kelengkapan Periode Operasi Pos Hujan (Real-Time WIB)',
+      shortDesc: 'Konservasi kalender 100%: Total Hari Operasi (awal s.d. hari ini WIB) = Data Valid + Data Tidak Lengkap.',
+      content: 'Pada panel Informasi Pos Hujan, metrik kelengkapan selalu dihitung dari tanggal observasi pertama yang tercatat hingga tanggal hari ini real-time (WIB / Asia/Jakarta):\n\n' +
+        '• Data Terisi / Valid: Mencakup seluruh observasi sah — Hari Hujan (>= 1.0 mm), Hujan Ringan (0.1–0.9 mm), Hari Kering Terukur (0.0 mm / "-"), dan Jejak Hujan (TTU / kode 8888).\n' +
+        '• Data Tidak Lengkap (Missing): HANYA mencakup hari berkode 9999/rusak/missing ditambah tanggal kalender dalam rentang operasi yang belum memiliki baris catatan hingga hari ini WIB.\n' +
+        '• Konservasi Kalender: Total Hari Operasi = Data Valid + Data Tidak Lengkap (selalu tepat 100,0%).'
+    },
+    {
+      id: 'logbook-operasional-skp',
+      group: 'OPERASIONAL',
+      groupLabel: 'Istilah Operasional',
+      term: 'Logbook Operasional, Paraf, Force Majeure, SKP & Kode Dinas (R, AK, OBS, L, C, LN, CB)',
+      shortDesc: 'Pencatatan kegiatan harian–musiman Tim API, skor ketepatan waktu, verifikasi Paraf, rekap SKP, dan jadwal dinas bulanan.',
+      content: '• Logbook Operasional: Modul halaman ke-4 DSS-PIK yang menghimpun 41 kegiatan resmi Tim API (Harian, Dasarian, Bulanan, Musiman) termasuk 10 KPI Utama matriks + KPI Utama #11 Pelayanan Data (SLA <= 3 hari kalender = 100%, lintas bulan dihitung tepat berbasis hari kalender).\n' +
+        '• Paraf Verifikasi: Persetujuan verifikator (default Ketua Tim) atas entri logbook, pelayanan data, kegiatan eksternal, dan inspeksi PHK secara tunggal maupun massal.\n' +
+        '• Force Majeure (FM): Opsi pada status Kendala (mis. AWOS OFF / Web Error); apabila telah disetujui melalui Paraf, entri dikecualikan dari pembagi skor KPI agar penilaian kinerja tetap objektif.\n' +
+        '• Kode Jadwal Dinas Resmi BMKG: R = Reguler (8 jam; Sen–Kam 07.30–16.00, Jum 07.30–16.30), AK = Analis Klimatologi (8 jam; 08.00–16.00), OBS = Dinas Observasi (8 jam, dihitung terpisah dari piket R/AK Klimat), L = Libur, C = Cuti, LN = Libur Nasional, CB = Cuti Bersama.\n' +
+        '• Rekap SKP & Ekspor Excel e-Kinerja: Mengagregasi 35 baris output SKP (termasuk pengali ×6 untuk Fklim Bulanan BUL_02) lintas 12 bulan + TW1–TW4 + THN ke dalam workbook Excel 10 sheet siap e-Kinerja.'
+    },
+    {
+      id: 'auto-backup-bulanan',
+      group: 'OPERASIONAL',
+      groupLabel: 'Istilah Operasional',
+      term: 'Auto-Backup Bulanan Otomatis (Setiap Tanggal 7)',
+      shortDesc: 'Pencadangan terjadwal otomatis setiap tanggal 7 pukul 02.00 WIB plus cadangan manual 1-klik.',
+      content: 'Pada Pusat Data → Manajemen Data Operasional → Tab 5. Cadangan Data (Backup), DSS-PIK menjalankan pencadangan otomatis bulanan setiap tanggal 7 pukul 02.00 WIB (serta mendukung pembuatan cadangan manual kapan saja). Setiap arsip .ZIP berisi snapshot logis database MariaDB, aset referensi & SPI kanonis, dan keluaran Excel/JSON operasional (tanpa berkas peta JPG/GeoTIFF) beserta manifest checksum integritas.'
+    },
+    {
+      id: 'akses-api-data-eksternal',
+      group: 'OPERASIONAL',
+      groupLabel: 'Istilah Operasional',
+      term: 'Akses API Data Eksternal Read-Only (X-API-Key)',
+      shortDesc: 'Layanan baca-saja terautentikasi kunci API untuk integrasi curah hujan ke spreadsheet, portal, atau skrip eksternal.',
+      content: 'Melalui Pusat Data → Manajemen Data Operasional → Tab 6. Akses API Data, operator dapat membuat dan mencabut kunci akses baca-saja (header X-API-Key atau parameter ?api_key=) untuk mengakses daftar 57 pos serta data curah hujan (harian, dasarian, bulanan, atau akumulasi dalam format JSON/CSV) tanpa membuka akses ubah data operasional.'
     },
     {
       id: 'cara-membaca-tabel',
@@ -479,48 +518,62 @@ export default function KamusPage() {
         id: 'panduan-peringatan-dini',
         group: 'PANDUAN',
         groupLabel: 'Panduan DSS-PIK',
-        term: '1. Halaman Peringatan Dini (PDCHT & PDKM)',
-        shortDesc: 'Pemantauan status peringatan dini iklim, evaluasi pos/kecamatan, dan Generate Output resmi.',
+        term: '1. Halaman Peringatan Dini (Pantau — PDKM & PDCHT)',
+        shortDesc: 'Pemantauan tersinkronisasi Evaluasi 57 Pos Hujan vs Keputusan Final 80 Kecamatan, peta ZOM, dan Generator Output.',
         content:
           'Langkah penggunaan:\n' +
-          '• Pilih periode target (Dasarian) pada bilah atas dan pilih jenis bahaya PDKM (Kekeringan Meteorologis) atau PDCHT (Curah Hujan Tinggi — default Dasarian, bisa tambah Bulanan).\n' +
-          '• Tinjau peta sebaran 57 pos hujan atau Peta Final tersimpan, klik pos untuk melihat detail HTH, SPI, dan bukti probabilitas ECMWF.\n' +
-          '• Klik "Generate Output" untuk meninjau rekomendasi 80 kecamatan. Jika periode sudah pernah disimpan sebelumnya, gunakan tombol "Muat Hasil Simpanan" agar revisi tidak mengulang dari awal, lalu klik "Generate JPG", "Generate JSON (SIH3)", atau "Generate Tabel (.docx)", dan akhiri dengan "Simpan Hasil".',
+          '• Gunakan saklar bahaya tunggal global PDKM (Kekeringan) | PDCHT (Hujan Tinggi — default Dasarian, dapat menambah Bulanan) di bagian atas: seluruh kartu KPI, peta 57 pos/80 kecamatan, Tabel Peringatan Dini, dan panel kanan otomatis tersinkronisasi.\n' +
+          '• Pantau bilah 1 baris Kesiapan Rilis Dasarian (Obs CH → SPI → ECMWF → Final 80 Kec). Jika muncul lencana "Data Tertinggal", klik langsung untuk melompat ke Pusat Data → Curah Hujan.\n' +
+          '• Pada peta 50:50 Kepulauan Riau, aktifkan overlay Batas Kab/Kota, Kecamatan, atau Zona Musim (ZOM) bergaris kontras tinggi, atau beralih ke "Tabel Evaluasi" dengan mode "Fokus Bahaya Aktif | Semua Kolom".\n' +
+          '• Klik "Tinjau & Generate Output" pada header panel Keputusan Final 80 Kecamatan untuk meninjau rekomendasi, memuat hasil simpanan sebelumnya, lalu pilih aksi sisi kiri (Generate/Simpan PDKM, PDCHT, atau AMAN) maupun sisi kanan (Ekspor JSON SIH3 & Tabel Buletin .docx).',
       },
       {
         id: 'panduan-pusat-data',
         group: 'PANDUAN',
         groupLabel: 'Panduan DSS-PIK',
-        term: '2. Halaman Pusat Data (Input, Generate & Unduhan Data)',
-        shortDesc: 'Seluruh aktivitas pemasukan data observasi, unggah prakiraan ECMWF, generate SPI, dan unduhan tabel.',
+        term: '2. Halaman Pusat Data (Data — Input, Penyesuaian, Backup & API)',
+        shortDesc: 'Input CH (8888=TTU), Informasi Pos real-time WIB, Generator SPI, Edit/Sesuaikan ECMWF, Auto-Backup tanggal 7, dan Akses API.',
         content:
           'Langkah penggunaan:\n' +
-          '• Tab Curah Hujan: Unggah rekap harian (manual 52 pos & 5 ARG) atau input manual harian; seluruh 57 pos ditampilkan dalam urutan kanonis Kepri (Stamet RHF s.d. Anambas, lalu 5 ARG di akhir).\n' +
-          '• Tab SPI: Klik "Generate SPI" untuk memperbarui SPI Harian/Dasarian/Bulanan (termasuk mode Forecast-Augmented SPI menggunakan prakiraan ECMWF).\n' +
-          '• Tab Probabilitas & Deterministik: Unggah berkas ECMWF (.mat atau Excel) untuk resolusi Dasarian/Bulanan dan tinjau berdasarkan penerbitan (vintage).\n' +
-          '• Gunakan "Unduh Data" untuk mengekspor Excel/CSV seluruh dataset dalam urutan kanonis 57 pos, atau tab "Manajemen Data" untuk koreksi/pembatalan batch.',
+          '• Tab Data Curah Hujan: Unggah rekap Excel per wilayah (termasuk Bintan + Tanjungpinang) atau isi harian via Kartu Hujan (dengan peringatan hujan ekstrem >150 mm). Kode 8888/8888.0 otomatis dinormalisasi menjadi TTU. Klik "Informasi Pos" untuk memantau kelengkapan operasional real-time hingga hari ini WIB (hanya 9999 & hari kosong yang dihitung tidak lengkap).\n' +
+          '• Tab Data SPI: Jalankan "Generator SPI" untuk SPI Harian, Dasarian, maupun Bulanan (termasuk mode prediksi ECMWF).\n' +
+          '• Tab Data Probabilitas & Deterministik: Unggah berkas ECMWF (.mat/Excel) dan aktifkan mode "Edit / Sesuaikan" untuk koreksi non-destruktif berbasis audit trail (probabilitas BN/N/AN dilengkapi validasi total 100% dan tombol Normalisasi).\n' +
+          '• Tab Manajemen Data Operasional: Kelola ringkasan penyimpanan, riwayat batch, koreksi/pembatalan data, vintage ECMWF, Tab 5 Cadangan Data (Auto-Backup Bulanan otomatis setiap tanggal 7 pukul 02.00 WIB + backup manual .ZIP), serta Tab 6 Akses API Data (kunci X-API-Key baca-saja).',
       },
       {
         id: 'panduan-operasional',
         group: 'PANDUAN',
         groupLabel: 'Panduan DSS-PIK',
         term: '3. Halaman Operasional (Tugas Harian, Dasarian & Pemetaan GIS)',
-        shortDesc: 'Pelaksanaan tugas rutin harian/dasarian: alert >150 mm, kelengkapan 6 wilayah, Sifat Hujan, Verifikasi, dan Peta GIS.',
+        shortDesc: 'Pelaksanaan tugas rutin harian/dasarian: alert >150 mm, kelengkapan 6 wilayah, Sifat Hujan, Verifikasi, dan Peta GIS 150 DPI.',
         content:
           'Langkah penggunaan:\n' +
           '• Sub-tab Kelengkapan & Rekap CH: Pantau rekap harian 18 pos Bintan & peringatan hujan ekstrem (>150 mm), cek kelengkapan 6 wilayah/57 pos, unduh Excel Pos Hujan Bintan serta Excel HTH Pusat 00. Kepulauan Riau HTH KEPRI.xlsx, dan buka draf Email HTH Pusat langsung melalui Gmail.\n' +
           '• Sub-tab Sifat Hujan (ASH / PSH): Lihat analisis observasi maupun prakiraan Sifat Hujan dan unduh laporan Excel.\n' +
           '• Sub-tab Verifikasi Prakiraan (CH & SH): Evaluasi matriks kontingensi CH 9×9, SH 3×3, dan rekap tahunan beserta unduhan Excel.\n' +
-          '• Sub-tab Pemetaan Otomatis (GIS): Pratinjau dan unduh peta JPG, GeoTIFF 8-Bit, atau paket ZIP (Kepri, Per Pulau, Pulau Bintan, HTH, Harian/Kumulatif Bintan).',
+          '• Sub-tab Pemetaan Otomatis (GIS): Pratinjau dan unduh peta JPG 150 DPI, GeoTIFF 8-Bit, atau paket ZIP (Kepri, Per Pulau dengan garis pulau tetangga, Pulau Bintan, HTH, Harian/Kumulatif Bintan).',
+      },
+      {
+        id: 'panduan-logbook',
+        group: 'PANDUAN',
+        groupLabel: 'Panduan DSS-PIK',
+        term: '4. Halaman Logbook Operasional (Analitik, Matriks, Progres 2027 & SKP)',
+        shortDesc: 'Pencatatan kinerja operasional Tim API, jadwal dinas bulanan, tracker Inspeksi PHK & PIC Buletin 2027, serta ekspor Excel e-Kinerja.',
+        content:
+          'Langkah penggunaan:\n' +
+          '• Sub-tab Ringkasan: Pantau tren aktivitas 12 bulan (klik batang bulan untuk berpindah), komposisi kategori, capaian KPI Triwulan, jam dinas personel (R/AK vs OBS), progres Buletin & Inspeksi PHK 2027, serta daftar kendala operasional (klik untuk melompat ke matriks).\n' +
+          '• Sub-tab Matriks Logbook: Catat 41 kegiatan (Harian, Dasarian, Bulanan, Musiman; 10 KPI Utama) dengan pengisian otomatis petugas On-Duty dari Jadwal Dinas, pratinjau skor ketepatan waktu, verifikasi Paraf tunggal/massal, opsi Force Majeure pada kendala, serta bilah "Saran dari DSS-PIK".\n' +
+          '• Sub-tab Tambahan & Progres 2027: Kelola Pelayanan Data (SLA lintas bulan <= 3 hari = 100%), Koordinasi, Narasumber, Kompetensi, Tracker Inspeksi PHK 2027 (Khusus 17 Pos Bintan + 6 Rutin), dan Tracker PIC Buletin 2027 (3 milestone + sinkronisasi 1-klik ke BUL_10).\n' +
+          '• Sub-tab Jadwal Dinas & SKP: Atur jadwal shift bulanan (R/AK/OBS/L/C/LN/CB) beserta pola cepat (4 AK/2 L, Reguler R, Semua OBS), tinjau Rekap 35 baris SKP (termasuk Fklim ×6), dan unduh workbook Excel 10-sheet siap e-Kinerja.',
       },
       {
         id: 'panduan-kamus',
         group: 'PANDUAN',
         groupLabel: 'Panduan DSS-PIK',
-        term: '4. Halaman Kamus (Istilah Umum & Panduan Sistem)',
-        shortDesc: 'Rujukan definisi istilah iklim/operasional serta petunjuk ringkas penggunaan keempat halaman DSS-PIK.',
+        term: '5. Halaman Kamus & Pengalih Tema (Ikon Matahari / Bulan)',
+        shortDesc: 'Rujukan definisi istilah iklim/operasional, panduan lengkap 5 halaman utama DSS-PIK, serta pengalih tema Terang/Gelap.',
         content:
-          'Gunakan kotak pencarian untuk menemukan arti singkatan (CH, HTH, SPI, PDKM, PDCHT, ASH/PSH, Vintage, Soft-Void) serta aturan ambang batas resmi BMKG. Gunakan filter kategori di atas untuk beralih antara Panduan DSS-PIK, Istilah Umum, dan Istilah Operasional.',
+          'Gunakan kotak pencarian untuk menemukan arti singkatan (CH, HTH, SPI, PDKM, PDCHT, TTU/8888, 9999, ASH/PSH, Vintage, Soft-Void, Logbook, Paraf, Force Majeure, SKP, R/AK/OBS) serta aturan ambang batas resmi BMKG. Untuk berganti tema tampilan antara mode Terang dan Gelap, gunakan tombol ikon Matahari | Bulan di bilah atas atau halaman masuk.',
       },
     ].filter((item) => {
       if (activeGroupFilter !== 'ALL' && activeGroupFilter !== 'PANDUAN') return false;
@@ -638,7 +691,7 @@ export default function KamusPage() {
                   <div className="kamus-group-header-left">
                     <Compass size={18} className="text-blue" />
                     <h3 id="section-panduan-dsspik" className="kamus-group-title">
-                      Cara Menjalankan DSS-PIK (4 Halaman Utama)
+                      Cara Menjalankan DSS-PIK (5 Halaman Utama)
                     </h3>
                   </div>
                   <span className="badge-count-pill">{panduanItems.length} Halaman</span>

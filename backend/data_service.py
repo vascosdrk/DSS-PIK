@@ -9,7 +9,7 @@ Service layer for DSS-PIK Data Center:
 
 import io
 import csv
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple
 import pandas as pd
@@ -19,6 +19,8 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from backend.database import get_db
 from backend.station_order import get_canonical_rank
 from config.paths import PATH_STATION_METADATA
+
+WIB_TZ = timezone(timedelta(hours=7))
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SPI_RAW_DIR = ROOT_DIR / "data" / "raw" / "spi"
@@ -70,25 +72,97 @@ def get_station_detailed_info(station_id: str) -> Dict[str, Any]:
     is_arg = sid.endswith("B") or "ARG" in sname.upper()
     station_type = "Stasiun ARG" if is_arg else "Pos Hujan Manual"
 
-    # Query MariaDB for physical observations for this station
-    # Query MariaDB for physical observations for this station (Paket 3 Semantics)
+    # Real-time operational anchor in WIB (Asia/Jakarta)
+    today_wib = datetime.now(WIB_TZ).date()
+
+    # Mutually exclusive Paket 3 / Sprint 3.3 classification using COALESCE so NULL
+    # original_symbol NEVER drops 0.0 mm dry observations from valid_count.
+    # Valid observations include: >= 1.0 mm, 0.1-0.9 mm, 0.0 mm / '-', and TTU / 8888.
+    # Incomplete / Missing includes ONLY: 9999 / MISSING / DAMAGED + unrecorded dates up to today WIB.
     query_sql = """
-        SELECT 
+        SELECT
             MIN(observation_date) AS first_obs_date,
             MAX(observation_date) AS last_obs_date,
-            COUNT(*) AS total_records,
-            SUM(CASE WHEN rainfall_mm >= 1.0 AND obs_status IN ('OBSERVED_VALID', 'VALID') THEN 1 ELSE 0 END) AS rain_days_count,
-            SUM(CASE WHEN (rainfall_mm = 0.0 OR obs_status = 'OBSERVED_ZERO') AND obs_status != 'TTU' AND original_symbol != 'TTU' AND obs_status NOT LIKE 'MISSING%%' THEN 1 ELSE 0 END) AS dry_zero_days,
-            SUM(CASE WHEN rainfall_mm > 0.0 AND rainfall_mm < 1.0 AND obs_status IN ('OBSERVED_VALID', 'VALID') THEN 1 ELSE 0 END) AS dry_sub1mm_days,
-            SUM(CASE WHEN obs_status = 'TTU' OR original_symbol = 'TTU' THEN 1 ELSE 0 END) AS ttu_days,
-            SUM(CASE WHEN obs_status LIKE 'MISSING%%' OR original_symbol IN ('X', 'M') THEN 1 ELSE 0 END) AS explicit_missing_days
+            COUNT(DISTINCT observation_date) AS total_records,
+            SUM(CASE
+                WHEN UPPER(TRIM(COALESCE(obs_status, ''))) LIKE 'MISSING%%'
+                  OR UPPER(TRIM(COALESCE(obs_status, ''))) IN ('DAMAGED', 'AMBIGUOUS')
+                  OR UPPER(TRIM(COALESCE(original_symbol, ''))) IN ('9999', '9999.0', '9999.9', 'X', 'M')
+                  OR UPPER(TRIM(COALESCE(original_symbol, ''))) LIKE '%%(9999)%%'
+                  OR (rainfall_mm IS NOT NULL AND rainfall_mm >= 9999.0)
+                  OR (rainfall_mm IS NULL AND UPPER(TRIM(COALESCE(obs_status, ''))) NOT IN ('OBSERVED_ZERO', 'TTU'))
+                THEN 1 ELSE 0
+            END) AS explicit_missing_days,
+            SUM(CASE
+                WHEN NOT (
+                    UPPER(TRIM(COALESCE(obs_status, ''))) LIKE 'MISSING%%'
+                    OR UPPER(TRIM(COALESCE(obs_status, ''))) IN ('DAMAGED', 'AMBIGUOUS')
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) IN ('9999', '9999.0', '9999.9', 'X', 'M')
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) LIKE '%%(9999)%%'
+                    OR (rainfall_mm IS NOT NULL AND rainfall_mm >= 9999.0)
+                    OR (rainfall_mm IS NULL AND UPPER(TRIM(COALESCE(obs_status, ''))) NOT IN ('OBSERVED_ZERO', 'TTU'))
+                )
+                AND (
+                    UPPER(TRIM(COALESCE(obs_status, ''))) = 'TTU'
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) IN ('TTU', 'T.T.U', '8888', '8888.0', '8888,0')
+                    OR (rainfall_mm IS NOT NULL AND ABS(rainfall_mm - 8888.0) < 0.001)
+                )
+                THEN 1 ELSE 0
+            END) AS ttu_days,
+            SUM(CASE
+                WHEN NOT (
+                    UPPER(TRIM(COALESCE(obs_status, ''))) LIKE 'MISSING%%'
+                    OR UPPER(TRIM(COALESCE(obs_status, ''))) IN ('DAMAGED', 'AMBIGUOUS')
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) IN ('9999', '9999.0', '9999.9', 'X', 'M')
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) LIKE '%%(9999)%%'
+                    OR (rainfall_mm IS NOT NULL AND rainfall_mm >= 9999.0)
+                    OR (rainfall_mm IS NULL AND UPPER(TRIM(COALESCE(obs_status, ''))) NOT IN ('OBSERVED_ZERO', 'TTU'))
+                    OR UPPER(TRIM(COALESCE(obs_status, ''))) = 'TTU'
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) IN ('TTU', 'T.T.U', '8888', '8888.0', '8888,0')
+                    OR (rainfall_mm IS NOT NULL AND ABS(rainfall_mm - 8888.0) < 0.001)
+                )
+                AND rainfall_mm >= 1.0
+                THEN 1 ELSE 0
+            END) AS rain_days_count,
+            SUM(CASE
+                WHEN NOT (
+                    UPPER(TRIM(COALESCE(obs_status, ''))) LIKE 'MISSING%%'
+                    OR UPPER(TRIM(COALESCE(obs_status, ''))) IN ('DAMAGED', 'AMBIGUOUS')
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) IN ('9999', '9999.0', '9999.9', 'X', 'M')
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) LIKE '%%(9999)%%'
+                    OR (rainfall_mm IS NOT NULL AND rainfall_mm >= 9999.0)
+                    OR (rainfall_mm IS NULL AND UPPER(TRIM(COALESCE(obs_status, ''))) NOT IN ('OBSERVED_ZERO', 'TTU'))
+                    OR UPPER(TRIM(COALESCE(obs_status, ''))) = 'TTU'
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) IN ('TTU', 'T.T.U', '8888', '8888.0', '8888,0')
+                    OR (rainfall_mm IS NOT NULL AND ABS(rainfall_mm - 8888.0) < 0.001)
+                )
+                AND rainfall_mm > 0.0 AND rainfall_mm < 1.0
+                THEN 1 ELSE 0
+            END) AS dry_sub1mm_days,
+            SUM(CASE
+                WHEN NOT (
+                    UPPER(TRIM(COALESCE(obs_status, ''))) LIKE 'MISSING%%'
+                    OR UPPER(TRIM(COALESCE(obs_status, ''))) IN ('DAMAGED', 'AMBIGUOUS')
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) IN ('9999', '9999.0', '9999.9', 'X', 'M')
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) LIKE '%%(9999)%%'
+                    OR (rainfall_mm IS NOT NULL AND rainfall_mm >= 9999.0)
+                    OR (rainfall_mm IS NULL AND UPPER(TRIM(COALESCE(obs_status, ''))) NOT IN ('OBSERVED_ZERO', 'TTU'))
+                    OR UPPER(TRIM(COALESCE(obs_status, ''))) = 'TTU'
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) IN ('TTU', 'T.T.U', '8888', '8888.0', '8888,0')
+                    OR (rainfall_mm IS NOT NULL AND ABS(rainfall_mm - 8888.0) < 0.001)
+                )
+                AND (rainfall_mm = 0.0 OR UPPER(TRIM(COALESCE(obs_status, ''))) = 'OBSERVED_ZERO')
+                THEN 1 ELSE 0
+            END) AS dry_zero_days
         FROM cews_rainfall_daily
-        WHERE station_id = %s;
+        WHERE station_id = %s
+          AND observation_date <= %s
+          AND UPPER(TRIM(COALESCE(obs_status, ''))) NOT IN ('VOID', 'CANCELLED', 'DELETED');
     """
 
     with get_db() as conn:
         with conn.cursor() as cur:
-            cur.execute(query_sql, (sid,))
+            cur.execute(query_sql, (sid, today_wib))
             obs_row = cur.fetchone()
 
     first_date_val = obs_row["first_obs_date"]
@@ -103,21 +177,31 @@ def get_station_detailed_info(station_id: str) -> Dict[str, Any]:
     ttu_count = int(obs_row["ttu_days"] or 0)
     explicit_missing = int(obs_row["explicit_missing_days"] or 0)
 
-    # Calculate actual calendar days between first and last date
+    # Strict calendar conservation from first_obs_date up to real-time today WIB:
+    #   valid_count = rain_days + dry_sub1mm + dry_zero + ttu_count
+    #   missing_count = explicit_missing + unrecorded_days
+    #   operating_calendar_days === valid_count + missing_count (exact 100.0%)
     calendar_days = 0
     completeness_pct = 0.0
+    missing_pct = 0.0
     unrecorded_days = 0
     total_missing = 0
-    valid_count = 0
+    valid_count = rain_days + dry_zero + dry_sub1mm + ttu_count
     total_dry_days = dry_zero + dry_sub1mm + ttu_count
 
-    if first_date_val and last_date_val:
-        calendar_days = (last_date_val - first_date_val).days + 1
-        unrecorded_days = max(0, calendar_days - total_records)
+    if first_date_val:
+        end_anchor = today_wib if today_wib >= first_date_val else first_date_val
+        calendar_days = (end_anchor - first_date_val).days + 1
+        unrecorded_days = max(0, calendar_days - (valid_count + explicit_missing))
         total_missing = explicit_missing + unrecorded_days
-        valid_count = rain_days + dry_zero + dry_sub1mm + ttu_count
         if calendar_days > 0:
-            completeness_pct = round((valid_count / calendar_days) * 100, 2)
+            completeness_pct = round((valid_count / calendar_days) * 100.0, 2)
+            missing_pct = round(100.0 - completeness_pct, 2)
+
+    rain_pct_of_valid = round((rain_days / valid_count) * 100.0, 1) if valid_count > 0 else 0.0
+    dry_zero_pct_of_valid = round((dry_zero / valid_count) * 100.0, 1) if valid_count > 0 else 0.0
+    dry_sub1mm_pct_of_valid = round((dry_sub1mm / valid_count) * 100.0, 1) if valid_count > 0 else 0.0
+    ttu_pct_of_valid = round((ttu_count / valid_count) * 100.0, 1) if valid_count > 0 else 0.0
 
     # Compute running HTH backwards from last_date_val with uncertainty
     running_hth = 0
@@ -129,12 +213,13 @@ def get_station_detailed_info(station_id: str) -> Dict[str, Any]:
         sql_recent = """
             SELECT observation_date, rainfall_mm, obs_status, original_symbol
             FROM cews_rainfall_daily
-            WHERE station_id = %s AND observation_date >= %s
+            WHERE station_id = %s AND observation_date >= %s AND observation_date <= %s
+              AND UPPER(TRIM(COALESCE(obs_status, ''))) NOT IN ('VOID', 'CANCELLED', 'DELETED')
             ORDER BY observation_date DESC;
         """
         with get_db() as conn:
             with conn.cursor() as cur:
-                cur.execute(sql_recent, (sid, cutoff_history))
+                cur.execute(sql_recent, (sid, cutoff_history, last_date_val))
                 recent_rows = {r["observation_date"]: r for r in cur.fetchall()}
 
         curr_date = last_date_val
@@ -143,18 +228,18 @@ def get_station_detailed_info(station_id: str) -> Dict[str, Any]:
             if not row:
                 hth_uncertain = True
             else:
-                st = str(row.get("obs_status", "")).upper()
-                sym = str(row.get("original_symbol", "")).upper()
+                st = str(row.get("obs_status") or "").strip().upper()
+                sym = str(row.get("original_symbol") or "").strip().upper()
                 rf = float(row.get("rainfall_mm", 0.0)) if row.get("rainfall_mm") is not None else None
 
-                if "MISSING" in st or sym in ('X', 'M'):
+                if "MISSING" in st or st in ("DAMAGED", "AMBIGUOUS") or sym in ("X", "M", "9999", "9999.0") or (rf is not None and rf >= 9999.0):
                     hth_uncertain = True
+                elif st == "TTU" or sym in ("TTU", "8888", "8888.0") or (rf is not None and abs(rf - 8888.0) < 1e-6):
+                    running_hth += 1
                 elif rf is not None and rf >= 1.0:
                     last_rain_date = curr_date.strftime("%Y-%m-%d")
                     break
                 elif rf is not None and rf < 1.0:
-                    running_hth += 1
-                elif st == "TTU" or sym == "TTU":
                     running_hth += 1
             curr_date -= timedelta(days=1)
 
@@ -171,6 +256,7 @@ def get_station_detailed_info(station_id: str) -> Dict[str, Any]:
         "nozom_prov": nozom,
         "first_observation_date": first_str,
         "last_observation_date": last_str,
+        "reference_today_wib": today_wib.isoformat(),
         "operating_calendar_days": calendar_days,
         "total_records": total_records,
         "valid_count": valid_count,
@@ -183,6 +269,11 @@ def get_station_detailed_info(station_id: str) -> Dict[str, Any]:
         "unrecorded_days_count": unrecorded_days,
         "missing_count": total_missing,
         "completeness_pct": completeness_pct,
+        "missing_pct": missing_pct,
+        "rain_pct_of_valid": rain_pct_of_valid,
+        "dry_zero_pct_of_valid": dry_zero_pct_of_valid,
+        "dry_sub1mm_pct_of_valid": dry_sub1mm_pct_of_valid,
+        "ttu_pct_of_valid": ttu_pct_of_valid,
         "running_hth": running_hth,
         "hth_uncertain": hth_uncertain,
         "last_rain_date": last_rain_date,
@@ -1144,7 +1235,8 @@ def export_rainfall_data(
             sid_u = str(r["station_id"]).strip().upper()
             val_str: Any
             obs_st = (r.get("obs_status") or "").strip().upper()
-            if obs_st == "TTU" or r.get("original_symbol") == "TTU":
+            orig_sym_u = str(r.get("original_symbol") or "").strip().upper()
+            if obs_st == "TTU" or orig_sym_u in ("TTU", "8888", "8888.0", "8888,0"):
                 val_str = "TTU"
             elif obs_st in ("MISSING", "MISSING_INTERNAL", "DAMAGED", "AMBIGUOUS", "VOID") or obs_st.startswith("MISSING") or r.get("rainfall_mm") is None:
                 val_str = "9999"
@@ -1152,7 +1244,10 @@ def export_rainfall_data(
                 val_str = "-"
             else:
                 num_v = float(r["rainfall_mm"])
-                val_str = "9999" if num_v >= 8888.0 else round(num_v, 1)
+                if abs(num_v - 8888.0) < 1e-6:
+                    val_str = "TTU"
+                else:
+                    val_str = "9999" if num_v >= 9999.0 else round(num_v, 1)
             obs_map[(d_str, sid_u)] = val_str
 
         sorted_dates = sorted(date_meta_map.keys())

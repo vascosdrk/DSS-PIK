@@ -11,7 +11,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { API_ENDPOINTS, INSTITUTION_SHORT_NAME, setStoredAuthToken } from '../config';
-import { useTheme } from '../utils/theme';
+import { useTheme, THEME_LIGHT, THEME_NORDIC_SLATE } from '../utils/theme';
 
 export default function LoginPage({ onLoginSuccess }) {
   const [username, setUsername] = useState('');
@@ -19,7 +19,7 @@ export default function LoginPage({ onLoginSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
-  const { isNordicSlate, toggleTheme } = useTheme();
+  const { isNordicSlate, setTheme } = useTheme();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -72,17 +72,32 @@ export default function LoginPage({ onLoginSuccess }) {
 
   return (
     <div className="login-page-container">
-      <button
-        type="button"
-        className="login-theme-toggle ds-lens"
-        onClick={toggleTheme}
-        aria-pressed={isNordicSlate}
-        aria-label={isNordicSlate ? 'Ganti ke mode Terang' : 'Ganti ke mode Gelap'}
-        title={isNordicSlate ? 'Mode aktif: Gelap (klik untuk ganti ke mode Terang)' : 'Mode aktif: Terang (klik untuk ganti ke mode Gelap)'}
+      <div
+        className="login-theme-toggle ds-theme-icon-switch ds-lens"
+        role="group"
+        aria-label="Pilih tema tampilan"
       >
-        {isNordicSlate ? <Moon size={14} /> : <Sun size={14} />}
-        <span>{isNordicSlate ? 'Gelap' : 'Terang'}</span>
-      </button>
+        <button
+          type="button"
+          className={`ds-theme-icon-btn ds-theme-sun ${!isNordicSlate ? 'active' : ''}`}
+          onClick={() => setTheme(THEME_LIGHT)}
+          aria-pressed={!isNordicSlate}
+          aria-label="Mode Terang"
+          title="Mode Terang"
+        >
+          <Sun size={15} />
+        </button>
+        <button
+          type="button"
+          className={`ds-theme-icon-btn ds-theme-moon ${isNordicSlate ? 'active' : ''}`}
+          onClick={() => setTheme(THEME_NORDIC_SLATE)}
+          aria-pressed={isNordicSlate}
+          aria-label="Mode Gelap"
+          title="Mode Gelap"
+        >
+          <Moon size={15} />
+        </button>
+      </div>
 
       <div className="login-card-surface ds-card">
         {/* Institutional Branding: Logo DSS-PIK & Identitas */}

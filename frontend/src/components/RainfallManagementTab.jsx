@@ -317,7 +317,7 @@ export default function RainfallManagementTab({ onDataChanged }) {
     <div className="space-y-4">
       {/* Sub-navigation inside Tab 3 */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="ds-segmented odm-submode-segmented">
           {[
             { id: 'RECORDS', label: 'Data & Koreksi Rekaman' },
             { id: 'PERIOD_VOID', label: 'Pembatalan Berdasarkan Periode (VOID)' },
@@ -327,11 +327,7 @@ export default function RainfallManagementTab({ onDataChanged }) {
               key={t.id}
               type="button"
               onClick={() => setSubMode(t.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                subMode === t.id
-                  ? 'bg-emerald-700 text-white border-emerald-700'
-                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-              }`}
+              className={`ds-segmented-btn ${subMode === t.id ? 'active' : ''}`}
             >
               {t.label}
             </button>
@@ -437,21 +433,21 @@ export default function RainfallManagementTab({ onDataChanged }) {
                 type="button"
                 onClick={fetchRecords}
                 disabled={loadingRecords}
-                className="flex-1 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold inline-flex items-center justify-center gap-1"
+                className="ds-btn-primary flex-1 justify-center"
               >
-                <Search size={12} /> <span>Cari</span>
+                <Search size={13} /> <span>Cari</span>
               </button>
             </div>
           </div>
 
           {/* Observation Records Table */}
-          <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
-            <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs text-slate-600">
-              <span>Menampilkan <strong>{records.length}</strong> dari <strong>{totalRecords.toLocaleString('id-ID')}</strong> rekaman aktif</span>
-              <span className="text-[11px] text-slate-400">Standar: <code>-</code> (0 mm) &bull; <code>TTU</code> &bull; <code>9999</code> (Missing/Rusak)</span>
+          <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+            <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <span>Menampilkan <strong className="tabular-nums">{records.length}</strong> dari <strong className="tabular-nums">{totalRecords.toLocaleString('id-ID')}</strong> rekaman aktif</span>
+              <span className="text-[11px] text-slate-400">Standar: <code>-</code> (0 mm) &bull; <code>TTU</code> (termasuk kode 8888) &bull; <code>9999</code> (Missing/Rusak)</span>
             </div>
             <div className="overflow-x-auto max-h-80">
-              <table className="w-full text-xs text-left">
+              <table className="w-full text-xs odm-records-table">
                 <thead className="bg-white sticky top-0 border-b border-slate-200 text-slate-600">
                   <tr>
                     <th className="py-2 px-2.5 w-8">
@@ -463,11 +459,11 @@ export default function RainfallManagementTab({ onDataChanged }) {
                     </th>
                     <th className="py-2 px-2.5">Tanggal</th>
                     <th className="py-2 px-2.5">Kabupaten/Kota</th>
-                    <th className="py-2 px-2.5">Stasiun</th>
-                    <th className="py-2 px-2.5 text-right">Curah Hujan</th>
+                    <th className="py-2 px-2.5 col-align-left">Stasiun</th>
+                    <th className="py-2 px-2.5">Curah Hujan</th>
                     <th className="py-2 px-2.5">Status Observasi</th>
                     <th className="py-2 px-2.5">Sumber</th>
-                    <th className="py-2 px-2.5 text-center">Aksi</th>
+                    <th className="py-2 px-2.5">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -478,6 +474,13 @@ export default function RainfallManagementTab({ onDataChanged }) {
                   ) : (
                     records.map((r) => {
                       const k = rowKey(r);
+                      const is8888 =
+                        r.obs_status === 'TTU' ||
+                        String(r.display_value || '').trim() === '8888' ||
+                        String(r.display_value || '').trim() === '8888.0' ||
+                        (typeof r.rainfall_mm === 'number' && Math.abs(r.rainfall_mm - 8888) < 1e-6);
+                      const dispVal = is8888 ? 'TTU' : r.display_value;
+                      const dispStatus = is8888 ? 'Hujan Tidak Terukur (TTU)' : r.status_label;
                       return (
                         <tr key={k} className="hover:bg-slate-50/70">
                           <td className="py-1.5 px-2.5">
@@ -487,29 +490,31 @@ export default function RainfallManagementTab({ onDataChanged }) {
                               onChange={() => toggleSelectRow(r)}
                             />
                           </td>
-                          <td className="py-1.5 px-2.5 font-mono text-slate-700">{r.observation_date}</td>
+                          <td className="py-1.5 px-2.5 font-mono tabular-nums text-slate-700">{r.observation_date}</td>
                           <td className="py-1.5 px-2.5 text-slate-600">{r.kabupaten}</td>
-                          <td className="py-1.5 px-2.5">
+                          <td className="py-1.5 px-2.5 col-align-left">
                             <div className="font-semibold text-slate-800">{r.station_name}</div>
                             <div className="font-mono text-[10px] text-slate-400">{r.station_id}</div>
                           </td>
-                          <td className="py-1.5 px-2.5 text-right font-mono font-bold text-slate-900">{r.display_value}</td>
-                          <td className="py-1.5 px-2.5 text-slate-700">{r.status_label}</td>
+                          <td className="py-1.5 px-2.5 font-mono font-bold tabular-nums text-slate-900">{dispVal}</td>
+                          <td className="py-1.5 px-2.5 text-slate-700">{dispStatus}</td>
                           <td className="py-1.5 px-2.5 font-mono text-[10px] text-slate-500">{r.rainfall_source}</td>
-                          <td className="py-1.5 px-2.5 text-center">
+                          <td className="py-1.5 px-2.5">
                             <button
                               type="button"
                               onClick={() => {
                                 setCorrectTarget(r);
                                 setCorrValueType(
-                                  ['OBSERVED_VALID', 'OBSERVED_ZERO', 'TTU', 'MISSING', 'DAMAGED'].includes(r.obs_status)
-                                    ? r.obs_status
-                                    : 'OBSERVED_VALID'
+                                  is8888
+                                    ? 'TTU'
+                                    : ['OBSERVED_VALID', 'OBSERVED_ZERO', 'TTU', 'MISSING', 'DAMAGED'].includes(r.obs_status)
+                                      ? r.obs_status
+                                      : 'OBSERVED_VALID'
                                 );
-                                setCorrRainfallMm(r.rainfall_mm !== null && r.rainfall_mm > 0 ? String(r.rainfall_mm) : '');
+                                setCorrRainfallMm(!is8888 && r.rainfall_mm !== null && r.rainfall_mm > 0 ? String(r.rainfall_mm) : '');
                                 setCorrReason('');
                               }}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-semibold"
+                              className="ds-btn-secondary odm-koreksi-btn"
                             >
                               <Edit3 size={11} /> Koreksi
                             </button>

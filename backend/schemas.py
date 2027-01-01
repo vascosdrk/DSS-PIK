@@ -556,6 +556,7 @@ class StationDetailedInfoResponse(BaseModel):
     nozom_prov: Optional[str] = None
     first_observation_date: Optional[str] = None
     last_observation_date: Optional[str] = None
+    reference_today_wib: Optional[str] = None
     operating_calendar_days: int
     total_records: int
     valid_count: int
@@ -568,6 +569,11 @@ class StationDetailedInfoResponse(BaseModel):
     unrecorded_days_count: Optional[int] = 0
     missing_count: int
     completeness_pct: float
+    missing_pct: Optional[float] = 0.0
+    rain_pct_of_valid: Optional[float] = 0.0
+    dry_zero_pct_of_valid: Optional[float] = 0.0
+    dry_sub1mm_pct_of_valid: Optional[float] = 0.0
+    ttu_pct_of_valid: Optional[float] = 0.0
     running_hth: Optional[int] = None
     hth_uncertain: Optional[bool] = False
     last_rain_date: Optional[str] = None

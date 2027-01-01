@@ -331,7 +331,7 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
             </div>
             <div className="legend-chip">
               <span className="sample-cell ttu-badge-sample">TTU</span>
-              <span>Hujan Tidak Terukur (TTU)</span>
+              <span>Hujan Tidak Terukur (TTU / kode 8888)</span>
             </div>
             <div className="legend-chip">
               <span className="sample-cell missing-cell">9999</span>
@@ -437,9 +437,15 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
                         );
                       }
 
-                      if (cellData.obs_status === 'TTU') {
+                      const isTtuCell =
+                        cellData.obs_status === 'TTU' ||
+                        String(cellData.original_symbol || '').trim().toUpperCase() === 'TTU' ||
+                        String(cellData.original_symbol || '').trim() === '8888' ||
+                        (typeof cellData.rainfall_mm === 'number' && Math.abs(cellData.rainfall_mm - 8888) < 1e-6);
+
+                      if (isTtuCell) {
                         return (
-                          <td key={sid} className="data-cell cell-ttu" title={`${col.harian_name} (${row.date}): Hujan Tidak Terukur (TTU)`}>
+                          <td key={sid} className="data-cell cell-ttu" title={`${col.harian_name} (${row.date}): Hujan Tidak Terukur (TTU / kode 8888)`}>
                             <span className="cell-badge-ttu">TTU</span>
                           </td>
                         );

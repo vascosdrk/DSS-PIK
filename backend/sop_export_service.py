@@ -239,7 +239,7 @@ def parse_kartu_hujan_raw_value(raw_value: Any) -> Optional[Tuple[float, str, st
     Returns:
       - None if blank/whitespace (skip without overwriting untouched stations)
       - (0.0, 'OBSERVED_ZERO', '-') for '-' or '0'
-      - (8888.0, 'TTU', 'TTU') for 'TTU'/'ttu'/'8888'
+      - (0.0, 'TTU', 'TTU') for 'TTU'/'ttu'/'8888' (canonical MariaDB TTU representation)
       - (val, 'OBSERVED_VALID', str(val)) for positive numeric (supports '.' or ',')
     Raises ValueError on negative numbers, sentinel 9999, or non-numeric text.
     """
@@ -253,7 +253,7 @@ def parse_kartu_hujan_raw_value(raw_value: Any) -> Optional[Tuple[float, str, st
     if upper in ("-", "—", "–"):
         return (0.0, "OBSERVED_ZERO", "-")
     if upper in ("TTU", "8888", "8888.0", "8888,0"):
-        return (8888.0, "TTU", "TTU")
+        return (0.0, "TTU", "TTU")
 
     normalized_num = text.replace(",", ".")
     try:
@@ -268,7 +268,7 @@ def parse_kartu_hujan_raw_value(raw_value: Any) -> Optional[Tuple[float, str, st
     if val < 0.0:
         raise ValueError(f"Nilai curah hujan tidak boleh negatif ('{text}').")
     if abs(val - 8888.0) < 1e-6:
-        return (8888.0, "TTU", "TTU")
+        return (0.0, "TTU", "TTU")
     if val >= 8888.0:
         raise ValueError(
             f"Nilai '{text}' melebihi batas wajar curah hujan harian (gunakan 'TTU' atau kosongkan jika tidak ada data)."

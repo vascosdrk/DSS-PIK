@@ -48,7 +48,8 @@ def test_observed_valid_and_corrected_preserve_actual_values():
     assert normalize_rainfall_for_numeric(0.0, "OBSERVED_VALID") == 0.0
     assert math.isnan(normalize_rainfall_for_numeric(None, "OBSERVED_VALID"))
     assert math.isnan(normalize_rainfall_for_numeric(9999.0, "OBSERVED_VALID"))
-    assert math.isnan(normalize_rainfall_for_numeric(8888.0, "OBSERVED_VALID"))
+    # Sprint 3.3: BMKG trace code 8888 normalizes identically to TTU (0.0 mm)
+    assert normalize_rainfall_for_numeric(8888.0, "OBSERVED_VALID") == 0.0
 
 
 def test_missing_and_missing_internal_always_nan_even_with_positive_value():
@@ -100,9 +101,9 @@ def test_ch_display_and_export_preserve_ttu_symbol():
     assert format_standard_display(0.0, "TTU") == "TTU"
     assert format_standard_display(0.0, "OBSERVED_ZERO") == "-"
     assert format_standard_display(None, "MISSING") == "9999"
-    # Verify export_rainfall_data in backend/data_service.py still maps TTU -> 'TTU'
+    # Verify export_rainfall_data in backend/data_service.py maps TTU and 8888 -> 'TTU'
     ds_src = Path("backend/data_service.py").read_text(encoding="utf-8")
-    assert 'if obs_st == "TTU" or r.get("original_symbol") == "TTU":' in ds_src
+    assert 'if obs_st == "TTU" or orig_sym_u in ("TTU", "8888", "8888.0", "8888,0"):' in ds_src
     assert 'val_str = "TTU"' in ds_src
 
 

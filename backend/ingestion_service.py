@@ -79,6 +79,9 @@ SYMBOL_MAP = {
     "TTU ": (0.0, "TTU", "TTU"),
     "ttu": (0.0, "TTU", "TTU"),
     "T.T.U": (0.0, "TTU", "TTU"),
+    "8888": (0.0, "TTU", "TTU"),
+    "8888.0": (0.0, "TTU", "TTU"),
+    "8888,0": (0.0, "TTU", "TTU"),
     "X": (None, "MISSING", "X"),
     "NO DATA": (None, "MISSING", "NO DATA"),
     "": (None, "MISSING", None),
@@ -576,8 +579,11 @@ def parse_rainfall_excel(
                         })
                         continue
                     rf_mm = round(float(raw_val), 2)
-                    obs_status = "OBSERVED_ZERO" if rf_mm == 0.0 else "OBSERVED_VALID"
-                    orig_sym = str(raw_val)
+                    if abs(rf_mm - 8888.0) < 1e-6:
+                        rf_mm, obs_status, orig_sym = 0.0, "TTU", "TTU"
+                    else:
+                        obs_status = "OBSERVED_ZERO" if rf_mm == 0.0 else "OBSERVED_VALID"
+                        orig_sym = str(raw_val)
                 else:
                     s_val = str(raw_val).strip()
                     s_upper = s_val.upper()
@@ -625,8 +631,11 @@ def parse_rainfall_excel(
                                 f_val = float(s_val.replace(",", "."))
                                 if f_val >= 0:
                                     rf_mm = round(f_val, 2)
-                                    obs_status = "OBSERVED_ZERO" if rf_mm == 0.0 else "OBSERVED_VALID"
-                                    orig_sym = s_val
+                                    if abs(rf_mm - 8888.0) < 1e-6:
+                                        rf_mm, obs_status, orig_sym = 0.0, "TTU", "TTU"
+                                    else:
+                                        obs_status = "OBSERVED_ZERO" if rf_mm == 0.0 else "OBSERVED_VALID"
+                                        orig_sym = s_val
                                 else:
                                     total_invalid += 1
                                     anomalies.append({"sheet": bintan_sheet_name, "row": row_idx, "type": "NEGATIVE", "raw": s_val})
@@ -825,8 +834,11 @@ def parse_rainfall_excel(
                         })
                         continue
                     rf_mm = round(float(raw_val), 2)
-                    obs_status = "OBSERVED_ZERO" if rf_mm == 0.0 else "OBSERVED_VALID"
-                    orig_sym = str(raw_val)
+                    if abs(rf_mm - 8888.0) < 1e-6:
+                        rf_mm, obs_status, orig_sym = 0.0, "TTU", "TTU"
+                    else:
+                        obs_status = "OBSERVED_ZERO" if rf_mm == 0.0 else "OBSERVED_VALID"
+                        orig_sym = str(raw_val)
                 else:
                     s_val = str(raw_val).strip()
                     s_upper = s_val.upper()
@@ -878,8 +890,11 @@ def parse_rainfall_excel(
                                 f_val = float(s_val.replace(",", "."))
                                 if f_val >= 0:
                                     rf_mm = round(f_val, 2)
-                                    obs_status = "OBSERVED_ZERO" if rf_mm == 0.0 else "OBSERVED_VALID"
-                                    orig_sym = s_val
+                                    if abs(rf_mm - 8888.0) < 1e-6:
+                                        rf_mm, obs_status, orig_sym = 0.0, "TTU", "TTU"
+                                    else:
+                                        obs_status = "OBSERVED_ZERO" if rf_mm == 0.0 else "OBSERVED_VALID"
+                                        orig_sym = s_val
                                 else:
                                     total_invalid += 1
                                     anomalies.append({"sheet": sname, "row": row_idx, "type": "NEGATIVE", "raw": s_val})
@@ -2638,19 +2653,25 @@ def correct_rainfall_record(
             old_rf = float(existing["rainfall_mm"]) if existing["rainfall_mm"] is not None else None
             old_st = existing["obs_status"]
 
+            # Normalize BMKG trace code 8888 -> canonical TTU (0.0 mm)
+            if abs(float(new_rainfall_mm) - 8888.0) < 1e-6:
+                eff_rf, eff_st, eff_sym = 0.0, "TTU", "TTU"
+            else:
+                eff_rf, eff_st, eff_sym = float(new_rainfall_mm), "CORRECTED", str(new_rainfall_mm)
+
             # Update rainfall record
             cur.execute("""
                 UPDATE cews_rainfall_daily
-                SET rainfall_mm = %s, obs_status = 'CORRECTED', is_missing = 0, updated_at = CURRENT_TIMESTAMP
+                SET rainfall_mm = %s, obs_status = %s, original_symbol = %s, is_missing = 0, updated_at = CURRENT_TIMESTAMP
                 WHERE station_id = %s AND observation_date = %s
-            """, (new_rainfall_mm, station_id, observation_date))
+            """, (eff_rf, eff_st, eff_sym, station_id, observation_date))
 
             # Audit log
             cur.execute("""
                 INSERT INTO cews_rainfall_correction_log
                 (station_id, observation_date, old_rainfall_mm, new_rainfall_mm, old_obs_status, new_obs_status, reason, approved_by, corrected_at)
-                VALUES (%s, %s, %s, %s, %s, 'CORRECTED', %s, %s, CURRENT_TIMESTAMP)
-            """, (station_id, observation_date, old_rf, new_rainfall_mm, old_st, reason, operator))
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+            """, (station_id, observation_date, old_rf, eff_rf, old_st, eff_st, reason, operator))
 
         conn.commit()
     except Exception as e:
@@ -2664,12 +2685,16 @@ def correct_rainfall_record(
         "station_id": station_id,
         "observation_date": observation_date,
         "old_rainfall_mm": old_rf,
-        "new_rainfall_mm": new_rainfall_mm,
+        "new_rainfall_mm": eff_rf,
         "old_obs_status": old_st,
-        "new_obs_status": "CORRECTED",
+        "new_obs_status": eff_st,
         "reason": reason,
         "approved_by": operator,
-        "message": f"Rekor observasi pos {station_id} tanggal {observation_date} berhasil dikoreksi menjadi {new_rainfall_mm} mm."
+        "message": (
+            f"Rekor observasi pos {station_id} tanggal {observation_date} berhasil dikoreksi menjadi TTU (kode 8888)."
+            if eff_st == "TTU"
+            else f"Rekor observasi pos {station_id} tanggal {observation_date} berhasil dikoreksi menjadi {eff_rf} mm."
+        )
     }
 
 

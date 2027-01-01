@@ -139,7 +139,7 @@ export default function StationInfoModal({
           >
             {stationsMaster.map((stn) => (
               <option key={stn.station_id} value={stn.station_id}>
-                {stn.station_id} — {stn.station_name} ({stn.kabupaten}) ''
+                {stn.station_id} — {stn.station_name} ({stn.kabupaten})
               </option>
             ))}
           </select>
@@ -221,7 +221,10 @@ export default function StationInfoModal({
               <div className="info-section-card metrics-card">
                 <div className="info-section-title-row">
                   <Activity size={15} className="text-forest" />
-                  <h5 className="info-section-title">Profil Operasional Observasi (cews_rainfall_daily)</h5>
+                  <h5 className="info-section-title">
+                    Profil Operasional Observasi
+                    {stationInfo.reference_today_wib ? ` (s.d. ${formatDateIndo(stationInfo.reference_today_wib)} WIB)` : ''}
+                  </h5>
                 </div>
 
                 <div className="metrics-summary-grid">
@@ -273,106 +276,108 @@ export default function StationInfoModal({
 
                 {/* Detailed Counts Breakdown */}
                 <div className="obs-counts-table-wrapper">
-                  <table className="obs-counts-table">
+                  <table className="obs-counts-table ds-station-info-table">
                     <thead>
                       <tr>
-                        <th>Status Data</th>
-                        <th className="text-right">Jumlah Hari</th>
-                        <th className="text-right">Persentase</th>
-                        <th>Keterangan</th>
+                        <th className="col-align-left">Status Data</th>
+                        <th>Jumlah Hari</th>
+                        <th>Persentase</th>
+                        <th className="col-align-left">Keterangan</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
-                        <td>
+                        <td className="col-align-left">
                           <div className="count-label-row">
                             <span className="count-dot dot-emerald"></span>
                             <span className="font-medium">Data Terisi / Valid</span>
                           </div>
                         </td>
-                        <td className="text-right font-mono font-bold">
+                        <td className="font-mono font-bold tabular-nums">
                           {stationInfo.valid_count.toLocaleString('id-ID')}
                         </td>
-                        <td className="text-right font-mono">
-                          {stationInfo.operating_calendar_days ? `${((stationInfo.valid_count / stationInfo.operating_calendar_days) * 100).toFixed(1)}%` : '—'}
+                        <td className="font-mono tabular-nums">
+                          {stationInfo.completeness_pct != null ? `${stationInfo.completeness_pct.toFixed(1)}%` : '—'}
                         </td>
-                        <td className="text-muted text-xs">Total observasi terukur valid (&ge; 0 mm) & TTU</td>
+                        <td className="col-align-left text-muted text-xs">
+                          Total observasi sah (&ge; 1.0 mm, 0.1–0.9 mm, 0.0 mm / &lsquo;-&rsquo;, dan TTU / kode 8888)
+                        </td>
                       </tr>
                       <tr>
-                        <td>
+                        <td className="col-align-left">
                           <div className="count-label-row">
                             <span className="count-dot dot-blue"></span>
                             <span>Hari Hujan (&ge; 1.0 mm)</span>
                           </div>
                         </td>
-                        <td className="text-right font-mono font-bold text-blue">
+                        <td className="font-mono font-bold text-blue tabular-nums">
                           {stationInfo.rain_days_count.toLocaleString('id-ID')}
                         </td>
-                        <td className="text-right font-mono">
+                        <td className="font-mono tabular-nums">
                           {stationInfo.valid_count ? `${((stationInfo.rain_days_count / stationInfo.valid_count) * 100).toFixed(1)}%` : '—'}
                         </td>
-                        <td className="text-muted text-xs">Curah hujan terukur &ge; 1.0 mm</td>
+                        <td className="col-align-left text-muted text-xs">Dari Data Valid · curah hujan terukur &ge; 1.0 mm</td>
                       </tr>
                       <tr>
-                        <td>
+                        <td className="col-align-left">
                           <div className="count-label-row">
                             <span className="count-dot dot-amber"></span>
-                            <span>Hari Kering Terukur (0.0 mm)</span>
+                            <span>Hari Kering Terukur (0.0 mm / &lsquo;-&rsquo;)</span>
                           </div>
                         </td>
-                        <td className="text-right font-mono font-bold text-amber">
+                        <td className="font-mono font-bold text-amber tabular-nums">
                           {(stationInfo.dry_zero_days_count ?? 0).toLocaleString('id-ID')}
                         </td>
-                        <td className="text-right font-mono">
+                        <td className="font-mono tabular-nums">
                           {stationInfo.valid_count ? `${(((stationInfo.dry_zero_days_count ?? 0) / stationInfo.valid_count) * 100).toFixed(1)}%` : '—'}
                         </td>
-                        <td className="text-muted text-xs">Observasi terukur tanpa hujan (0.0 mm)</td>
+                        <td className="col-align-left text-muted text-xs">Dari Data Valid · observasi terukur tanpa hujan (0.0 mm / &lsquo;-&rsquo;)</td>
                       </tr>
                       <tr>
-                        <td>
+                        <td className="col-align-left">
                           <div className="count-label-row">
                             <span className="count-dot dot-sky"></span>
-                            <span>Hari Kering Ringan (0.1–0.9 mm)</span>
+                            <span>Hujan Ringan (0.1–0.9 mm)</span>
                           </div>
                         </td>
-                        <td className="text-right font-mono font-bold text-sky">
+                        <td className="font-mono font-bold text-sky tabular-nums">
                           {(stationInfo.dry_sub1mm_days_count ?? 0).toLocaleString('id-ID')}
                         </td>
-                        <td className="text-right font-mono">
+                        <td className="font-mono tabular-nums">
                           {stationInfo.valid_count ? `${(((stationInfo.dry_sub1mm_days_count ?? 0) / stationInfo.valid_count) * 100).toFixed(1)}%` : '—'}
                         </td>
-                        <td className="text-muted text-xs">Curah hujan 0.1–0.9 mm (di bawah ambang hari hujan)</td>
+                        <td className="col-align-left text-muted text-xs">Dari Data Valid · curah hujan 0.1–0.9 mm (di bawah ambang hari hujan)</td>
                       </tr>
                       <tr>
-                        <td>
+                        <td className="col-align-left">
                           <div className="count-label-row">
                             <span className="count-dot dot-indigo"></span>
-                            <span>Jejak Hujan (TTU)</span>
+                            <span>Jejak Hujan (TTU / 8888)</span>
                           </div>
                         </td>
-                        <td className="text-right font-mono font-bold">
+                        <td className="font-mono font-bold tabular-nums">
                           {stationInfo.ttu_count.toLocaleString('id-ID')}
                         </td>
-                        <td className="text-right font-mono">
+                        <td className="font-mono tabular-nums">
                           {stationInfo.valid_count ? `${((stationInfo.ttu_count / stationInfo.valid_count) * 100).toFixed(1)}%` : '—'}
                         </td>
-                        <td className="text-muted text-xs">Hujan tidak terukur (&lt; 0.5 mm) dihitung hari kering</td>
+                        <td className="col-align-left text-muted text-xs">Dari Data Valid · hujan tidak terukur (&lt; 0.5 mm, termasuk kode 8888)</td>
                       </tr>
                       <tr>
-                        <td>
+                        <td className="col-align-left">
                           <div className="count-label-row">
                             <span className="count-dot dot-red"></span>
-                            <span className="text-red font-medium">Data Missing / Tanpa Record</span>
+                            <span className="text-red font-medium">Data Tidak Lengkap (9999 / Kosong)</span>
                           </div>
                         </td>
-                        <td className="text-right font-mono font-bold text-red">
+                        <td className="font-mono font-bold text-red tabular-nums">
                           {stationInfo.missing_count.toLocaleString('id-ID')}
                         </td>
-                        <td className="text-right font-mono">
+                        <td className="font-mono tabular-nums">
                           {stationInfo.operating_calendar_days ? `${((stationInfo.missing_count / stationInfo.operating_calendar_days) * 100).toFixed(1)}%` : '—'}
                         </td>
-                        <td className="text-muted text-xs">
-                          {stationInfo.explicit_missing_count ?? 0} hari tercatat missing, {stationInfo.unrecorded_days_count ?? 0} hari tanpa baris record
+                        <td className="col-align-left text-muted text-xs">
+                          {(stationInfo.explicit_missing_count ?? 0).toLocaleString('id-ID')} hari tercatat 9999/missing, {(stationInfo.unrecorded_days_count ?? 0).toLocaleString('id-ID')} hari tanpa catatan s.d. hari ini WIB
                         </td>
                       </tr>
                     </tbody>
@@ -382,8 +387,8 @@ export default function StationInfoModal({
                 <div className="info-footnote-box">
                   <Info size={13} className="text-forest inline-icon" />
                   <span>
-                    <strong>Validasi Konsistensi Metrik:</strong> Data 0.0 mm dan TTU adalah data observasi kering yang sah dan tidak diperlakukan sebagai missing. 
-                    Konsistensi kalender terpenuhi: Total Hari Operasi ({stationInfo.operating_calendar_days?.toLocaleString('id-ID')}) = Data Valid ({stationInfo.valid_count?.toLocaleString('id-ID')}) + Data Missing ({stationInfo.missing_count?.toLocaleString('id-ID')}).
+                    <strong>Validasi Konsistensi Metrik:</strong> Observasi 0.0 mm (&lsquo;-&rsquo;) dan TTU (termasuk kode 8888) dihitung sebagai data sah; hanya kode 9999 dan tanggal tanpa catatan s.d. hari ini WIB yang dihitung tidak lengkap.
+                    Total Hari Operasi ({stationInfo.operating_calendar_days?.toLocaleString('id-ID')}) = Data Valid ({stationInfo.valid_count?.toLocaleString('id-ID')}) + Data Tidak Lengkap ({stationInfo.missing_count?.toLocaleString('id-ID')}) = 100,0%.
                   </span>
                 </div>
               </div>

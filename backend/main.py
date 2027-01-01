@@ -474,6 +474,7 @@ from backend.backup_service import (
 )
 from backend.routers.logbook import register_logbook_routes
 from backend.services.logbook_service import ensure_logbook_tables_and_seed
+from backend.rainfall_normalization import is_bmkg_8888_sentinel, normalize_existing_8888_rows_to_ttu
 
 
 @asynccontextmanager
@@ -483,6 +484,12 @@ async def app_lifespan(_app: FastAPI):
             ensure_logbook_tables_and_seed()
         except Exception as exc:
             print(f"[Warning] Logbook table initialization deferred: {exc}")
+        try:
+            norm_8888 = normalize_existing_8888_rows_to_ttu()
+            if norm_8888 > 0:
+                print(f"[Startup Migration] Normalized {norm_8888} legacy rainfall rows (8888 -> TTU).")
+        except Exception as exc:
+            print(f"[Warning] 8888->TTU normalization deferred: {exc}")
     stop_event = asyncio.Event()
     scheduler_task = None
     if is_auto_backup_enabled():
@@ -1904,11 +1911,19 @@ def get_rainfall_daily_table(
         s_id = str(r["station_id"]).strip().upper()
         if d_key not in obs_by_date:
             obs_by_date[d_key] = {}
-        obs_by_date[d_key][s_id] = {
-            "rainfall_mm": float(r["rainfall_mm"]) if r["rainfall_mm"] is not None else None,
-            "obs_status": r["obs_status"],
-            "original_symbol": r["original_symbol"]
-        }
+        rf_val_raw = float(r["rainfall_mm"]) if r["rainfall_mm"] is not None else None
+        if is_bmkg_8888_sentinel(rf_val_raw, r.get("original_symbol")):
+            obs_by_date[d_key][s_id] = {
+                "rainfall_mm": 0.0,
+                "obs_status": "TTU",
+                "original_symbol": "TTU",
+            }
+        else:
+            obs_by_date[d_key][s_id] = {
+                "rainfall_mm": rf_val_raw,
+                "obs_status": r["obs_status"],
+                "original_symbol": r["original_symbol"],
+            }
 
     # 5. Build wide-format rows
     wide_rows = []
@@ -2194,6 +2209,9 @@ def validate_preview_rainfall_input(payload: RainfallInputPreviewRequest):
                     d_str = e.observation_date.strip()
                     rf_in = e.rainfall_mm
                     obs_in = e.obs_status.strip().upper()
+                    if is_bmkg_8888_sentinel(rf_in, e.original_symbol):
+                        rf_in = 0.0
+                        obs_in = "TTU"
 
                     # 1. Station verification
                     if sid not in valid_stations:
@@ -2406,6 +2424,10 @@ def commit_rainfall_input(payload: RainfallInputCommitRequest):
                 rf_val = e.rainfall_mm
                 obs_st = e.obs_status.strip().upper()
                 orig_sym = e.original_symbol or (str(rf_val) if rf_val is not None else ("TTU" if obs_st == "TTU" else "X"))
+                if is_bmkg_8888_sentinel(rf_val, orig_sym):
+                    rf_val = 0.0
+                    obs_st = "TTU"
+                    orig_sym = "TTU"
 
                 is_obs = 0 if obs_st == "MISSING" else 1
                 is_mis = 1 if obs_st == "MISSING" else 0

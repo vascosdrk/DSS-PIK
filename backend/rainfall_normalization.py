@@ -93,9 +93,72 @@ def _parse_valid_numeric_mm(rainfall_mm: Any) -> float:
         return float("nan")
     if math.isnan(val) or math.isinf(val):
         return float("nan")
+    if abs(val - 8888.0) < 1e-6:
+        return 0.0
     if val < 0.0 or val >= _LEGACY_SENTINEL_THRESHOLD:
         return float("nan")
     return val
+
+
+def is_bmkg_8888_sentinel(
+    rainfall_mm: Any,
+    original_symbol: Optional[str] = None,
+) -> bool:
+    """
+    Returns True if a daily rainfall record carries BMKG trace code `8888`
+    (either as numeric 8888 / 8888.0 or string '8888' / '8888.0' / '8888,0').
+    """
+    if rainfall_mm is not None:
+        try:
+            fval = float(rainfall_mm)
+            if not (math.isnan(fval) or math.isinf(fval)) and abs(fval - 8888.0) < 1e-6:
+                return True
+        except (TypeError, ValueError):
+            pass
+
+    if original_symbol is not None:
+        sym = str(original_symbol).strip().upper()
+        if sym in ("8888", "8888.0", "8888,0"):
+            return True
+    return False
+
+
+def normalize_existing_8888_rows_to_ttu(db_context_factory=None) -> int:
+    """
+    Idempotent startup migration/cleanup that converts any existing `cews_rainfall_daily`
+    rows containing BMKG trace code 8888 / 8888.0 into canonical TTU representation:
+      rainfall_mm = 0.0, obs_status = 'TTU', original_symbol = 'TTU',
+      data_quality = 'OBSERVED', is_observed = 1, is_missing = 0.
+    Returns the number of normalized rows.
+    """
+    if db_context_factory is None:
+        from backend.database import get_db as db_context_factory
+
+    with db_context_factory() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE cews_rainfall_daily
+                SET rainfall_mm = 0.0,
+                    obs_status = 'TTU',
+                    original_symbol = 'TTU',
+                    data_quality = 'OBSERVED',
+                    is_observed = 1,
+                    is_missing = 0,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE (
+                    (rainfall_mm IS NOT NULL AND ABS(rainfall_mm - 8888.0) < 0.001)
+                    OR UPPER(TRIM(COALESCE(original_symbol, ''))) IN ('8888', '8888.0', '8888,0')
+                )
+                  AND NOT (
+                    rainfall_mm = 0.0
+                    AND UPPER(TRIM(COALESCE(obs_status, ''))) = 'TTU'
+                    AND UPPER(TRIM(COALESCE(original_symbol, ''))) = 'TTU'
+                  )
+                """
+            )
+            affected = int(cur.rowcount or 0)
+    return affected
 
 
 def is_bmkg_9999_sentinel(

@@ -523,7 +523,7 @@ export default function DataDownloadModal({
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                PUSAT UNDUH DATA DSS-PIK
+                Pusat Unduh Data DSS-PIK
               </h2>
               <p className="text-[11px] text-slate-500">
                 Ekspor resmi berbasis ketersediaan data aktual (Curah Hujan, Indeks SPI, Prakiraan ECMWF)
@@ -533,10 +533,10 @@ export default function DataDownloadModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition"
+            className="ds-modal-close-circle"
             aria-label="Tutup"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
@@ -544,7 +544,7 @@ export default function DataDownloadModal({
         <form onSubmit={handleExecuteDownload} className="flex-1 overflow-y-auto p-5 space-y-4">
           {/* 1. Kategori Dataset */}
           <div className="space-y-2">
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <label className="block text-xs font-semibold text-slate-600">
               1. Kategori Dataset
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -631,10 +631,10 @@ export default function DataDownloadModal({
 
               {/* Resolusi CH: Harian | Dasarian | Bulanan */}
               <div>
-                <span className="block text-[11px] font-semibold text-slate-600 mb-1">
+                <span className="block text-[11px] font-semibold text-slate-600 mb-1.5">
                   Resolusi Agregasi
                 </span>
-                <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-200/70">
+                <div className="ds-segmented w-full grid grid-cols-3">
                   {[
                     { v: 'HARIAN', lbl: 'Harian' },
                     { v: 'DASARIAN', lbl: 'Dasarian' },
@@ -644,11 +644,7 @@ export default function DataDownloadModal({
                       key={opt.v}
                       type="button"
                       onClick={() => setRainfallResolution(opt.v)}
-                      className={`py-1.5 rounded-md text-xs font-semibold transition ${
-                        rainfallResolution === opt.v
-                          ? 'bg-blue-900 text-white shadow-xs'
-                          : 'text-slate-700 hover:bg-white/70'
-                      }`}
+                      className={`ds-segmented-btn justify-center ${rainfallResolution === opt.v ? 'active' : ''}`}
                     >
                       {opt.lbl}
                     </button>
@@ -756,10 +752,10 @@ export default function DataDownloadModal({
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  <span className="block text-[11px] font-semibold text-slate-600 mb-1.5">
                     Resolusi SPI
                   </span>
-                  <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-200/70">
+                  <div className="ds-segmented w-full grid grid-cols-3">
                     {[
                       { v: 'DASARIAN', lbl: 'Dasarian' },
                       { v: 'DAILY', lbl: 'Harian' },
@@ -774,10 +770,8 @@ export default function DataDownloadModal({
                           type="button"
                           onClick={() => setSpiPeriodType(opt.v)}
                           disabled={!hasAny}
-                          className={`py-1.5 rounded-md text-xs font-semibold transition disabled:opacity-40 ${
-                            spiPeriodType === opt.v
-                              ? 'bg-blue-900 text-white shadow-xs'
-                              : 'text-slate-700 hover:bg-white/70'
+                          className={`ds-segmented-btn justify-center disabled:opacity-40 ${
+                            spiPeriodType === opt.v ? 'active' : ''
                           }`}
                         >
                           {opt.lbl}
@@ -788,10 +782,10 @@ export default function DataDownloadModal({
                 </div>
 
                 <div>
-                  <span className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  <span className="block text-[11px] font-semibold text-slate-600 mb-1.5">
                     Skala Akumulasi
                   </span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-200/70">
+                  <div className="ds-segmented w-full grid grid-cols-2">
                     {[
                       { v: '30D', lbl: spiPeriodType === 'BULANAN' ? '1 Bulan (30D)' : '30 Hari (30D)' },
                       { v: '90D', lbl: spiPeriodType === 'BULANAN' ? '3 Bulan (90D)' : '90 Hari (90D)' },
@@ -803,10 +797,8 @@ export default function DataDownloadModal({
                           type="button"
                           onClick={() => setSpiTimescale(opt.v)}
                           disabled={!isAvail}
-                          className={`py-1.5 rounded-md text-xs font-semibold transition disabled:opacity-40 ${
-                            spiTimescale === opt.v
-                              ? 'bg-blue-900 text-white shadow-xs'
-                              : 'text-slate-700 hover:bg-white/70'
+                          className={`ds-segmented-btn justify-center disabled:opacity-40 ${
+                            spiTimescale === opt.v ? 'active' : ''
                           }`}
                         >
                           {opt.lbl}
@@ -896,20 +888,16 @@ export default function DataDownloadModal({
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  <span className="block text-[11px] font-semibold text-slate-600 mb-1.5">
                     Resolusi Prakiraan
                   </span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-200/70">
+                  <div className="ds-segmented w-full grid grid-cols-2">
                     {['DASARIAN', 'BULANAN'].map((res) => (
                       <button
                         key={res}
                         type="button"
                         onClick={() => setEcmwfResolution(res)}
-                        className={`py-1.5 rounded-md text-xs font-semibold transition ${
-                          ecmwfResolution === res
-                            ? 'bg-blue-900 text-white shadow-xs'
-                            : 'text-slate-700 hover:bg-white/70'
-                        }`}
+                        className={`ds-segmented-btn justify-center ${ecmwfResolution === res ? 'active' : ''}`}
                       >
                         {res === 'DASARIAN' ? 'Dasarian' : 'Bulanan'}
                       </button>
@@ -918,29 +906,21 @@ export default function DataDownloadModal({
                 </div>
 
                 <div>
-                  <span className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  <span className="block text-[11px] font-semibold text-slate-600 mb-1.5">
                     Jenis Data
                   </span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-200/70">
+                  <div className="ds-segmented w-full grid grid-cols-2">
                     <button
                       type="button"
                       onClick={() => setEcmwfDataType('PROBABILITAS')}
-                      className={`py-1.5 rounded-md text-xs font-semibold transition ${
-                        ecmwfDataType === 'PROBABILITAS'
-                          ? 'bg-blue-900 text-white shadow-xs'
-                          : 'text-slate-700 hover:bg-white/70'
-                      }`}
+                      className={`ds-segmented-btn justify-center ${ecmwfDataType === 'PROBABILITAS' ? 'active' : ''}`}
                     >
                       Probabilitas (%)
                     </button>
                     <button
                       type="button"
                       onClick={() => setEcmwfDataType('DETERMINISTIK')}
-                      className={`py-1.5 rounded-md text-xs font-semibold transition ${
-                        ecmwfDataType === 'DETERMINISTIK'
-                          ? 'bg-blue-900 text-white shadow-xs'
-                          : 'text-slate-700 hover:bg-white/70'
-                      }`}
+                      className={`ds-segmented-btn justify-center ${ecmwfDataType === 'DETERMINISTIK' ? 'active' : ''}`}
                     >
                       Deterministik (mm)
                     </button>
@@ -1022,7 +1002,7 @@ export default function DataDownloadModal({
           {/* 3. Pilihan Wilayah & Pos Pengamatan */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <label className="block text-xs font-semibold text-slate-600">
                 2. Pilihan Wilayah &amp; Pos Pengamatan
               </label>
               <select
@@ -1040,7 +1020,7 @@ export default function DataDownloadModal({
               </select>
             </div>
 
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
+            <div className="ds-segmented w-full grid grid-cols-3">
               {[
                 { v: 'ALL', lbl: `Semua Pos (${visibleStations.length || 57})` },
                 { v: 'SINGLE', lbl: 'Satu Pos' },
@@ -1055,11 +1035,7 @@ export default function DataDownloadModal({
                       setSelectedStationIds([visibleStations[0].station_id]);
                     }
                   }}
-                  className={`py-1.5 rounded-md text-xs font-semibold transition ${
-                    stationSelectionMode === opt.v
-                      ? 'bg-blue-900 text-white shadow-xs'
-                      : 'text-slate-700 hover:bg-white'
-                  }`}
+                  className={`ds-segmented-btn justify-center ${stationSelectionMode === opt.v ? 'active' : ''}`}
                 >
                   {opt.lbl}
                 </button>
@@ -1231,7 +1207,7 @@ export default function DataDownloadModal({
               type="button"
               onClick={onClose}
               disabled={downloading}
-              className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-600 disabled:opacity-50"
+              className="ds-btn-secondary disabled:opacity-50"
             >
               Batal
             </button>
@@ -1239,7 +1215,7 @@ export default function DataDownloadModal({
               type="button"
               onClick={handleExecuteDownload}
               disabled={!canSubmit}
-              className="px-4 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="ds-btn-primary inline-flex items-center gap-1.5 disabled:opacity-50"
             >
               {downloading ? (
                 <>

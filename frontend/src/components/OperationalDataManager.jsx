@@ -813,85 +813,75 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
       </div>
 
       {/* BAGIAN B: TAB NAVIGASI TERSTRUKTUR */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
-        <div className="flex border-b border-slate-200 overflow-x-auto bg-slate-50">
-          <button
-            type="button"
-            className={`px-4 py-3 text-xs font-bold border-b-2 transition flex items-center space-x-2 whitespace-nowrap ${
-              managerTab === 'STORAGE'
-                ? 'border-emerald-600 text-emerald-900 bg-white'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-            onClick={() => setManagerTab('STORAGE')}
-          >
-            <Database size={15} className={managerTab === 'STORAGE' ? 'text-emerald-700' : 'text-slate-400'} />
-            <span>1. Ringkasan Penyimpanan</span>
-          </button>
+      <div className="ds-card odm-main-shell overflow-hidden">
+        <div className="odm-tabs-wrap px-3.5 py-2.5 border-b border-slate-200 overflow-x-auto">
+          <div className="ds-segmented odm-main-segmented" role="tablist" aria-label="Menu Pengelolaan Data Operasional">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={managerTab === 'STORAGE'}
+              className={`ds-segmented-btn ${managerTab === 'STORAGE' ? 'active' : ''}`}
+              onClick={() => setManagerTab('STORAGE')}
+            >
+              <Database size={14} />
+              <span>1. Ringkasan Penyimpanan</span>
+            </button>
 
-          <button
-            type="button"
-            className={`px-4 py-3 text-xs font-bold border-b-2 transition flex items-center space-x-2 whitespace-nowrap ${
-              managerTab === 'BATCHES'
-                ? 'border-emerald-600 text-emerald-900 bg-white'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-            onClick={() => setManagerTab('BATCHES')}
-          >
-            <Layers size={15} className={managerTab === 'BATCHES' ? 'text-emerald-700' : 'text-slate-400'} />
-            <span>2. Riwayat Batch Ingestion ({batchesTotal})</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={managerTab === 'BATCHES'}
+              className={`ds-segmented-btn ${managerTab === 'BATCHES' ? 'active' : ''}`}
+              onClick={() => setManagerTab('BATCHES')}
+            >
+              <Layers size={14} />
+              <span>2. Riwayat Batch Ingestion ({batchesTotal})</span>
+            </button>
 
-          <button
-            type="button"
-            className={`px-4 py-3 text-xs font-bold border-b-2 transition flex items-center space-x-2 whitespace-nowrap ${
-              managerTab === 'CORRECTIONS'
-                ? 'border-emerald-600 text-emerald-900 bg-white'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-            onClick={() => setManagerTab('CORRECTIONS')}
-          >
-            <Edit3 size={15} className={managerTab === 'CORRECTIONS' ? 'text-emerald-700' : 'text-slate-400'} />
-            <span>3. Kelola Data (Koreksi &amp; Pembatalan)</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={managerTab === 'CORRECTIONS'}
+              className={`ds-segmented-btn ${managerTab === 'CORRECTIONS' ? 'active' : ''}`}
+              onClick={() => setManagerTab('CORRECTIONS')}
+            >
+              <Edit3 size={14} />
+              <span>3. Kelola Data (Koreksi &amp; Pembatalan)</span>
+            </button>
 
-          <button
-            type="button"
-            className={`px-4 py-3 text-xs font-bold border-b-2 transition flex items-center space-x-2 whitespace-nowrap ${
-              managerTab === 'VINTAGES'
-                ? 'border-emerald-600 text-emerald-900 bg-white'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-            onClick={() => setManagerTab('VINTAGES')}
-          >
-            <TrendingUp size={15} className={managerTab === 'VINTAGES' ? 'text-emerald-700' : 'text-slate-400'} />
-            <span>4. Kelola Vintage ECMWF ({vintages.length})</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={managerTab === 'VINTAGES'}
+              className={`ds-segmented-btn ${managerTab === 'VINTAGES' ? 'active' : ''}`}
+              onClick={() => setManagerTab('VINTAGES')}
+            >
+              <TrendingUp size={14} />
+              <span>4. Kelola Vintage ECMWF ({vintages.length})</span>
+            </button>
 
-          <button
-            type="button"
-            className={`px-4 py-3 text-xs font-bold border-b-2 transition flex items-center space-x-2 whitespace-nowrap ${
-              managerTab === 'BACKUPS'
-                ? 'border-emerald-600 text-emerald-900 bg-white'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-            onClick={() => setManagerTab('BACKUPS')}
-          >
-            <Archive size={15} className={managerTab === 'BACKUPS' ? 'text-emerald-700' : 'text-slate-400'} />
-            <span>5. Cadangan Data (Backup) ({backupsList.length})</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={managerTab === 'BACKUPS'}
+              className={`ds-segmented-btn ${managerTab === 'BACKUPS' ? 'active' : ''}`}
+              onClick={() => setManagerTab('BACKUPS')}
+            >
+              <Archive size={14} />
+              <span>5. Cadangan Data (Backup) ({backupsList.length})</span>
+            </button>
 
-          <button
-            type="button"
-            className={`px-4 py-3 text-xs font-bold border-b-2 transition flex items-center space-x-2 whitespace-nowrap ${
-              managerTab === 'EXTERNAL_API'
-                ? 'border-emerald-600 text-emerald-900 bg-white'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-            onClick={() => setManagerTab('EXTERNAL_API')}
-          >
-            <Key size={15} className={managerTab === 'EXTERNAL_API' ? 'text-emerald-700' : 'text-slate-400'} />
-            <span>6. Akses API Data</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={managerTab === 'EXTERNAL_API'}
+              className={`ds-segmented-btn ${managerTab === 'EXTERNAL_API' ? 'active' : ''}`}
+              onClick={() => setManagerTab('EXTERNAL_API')}
+            >
+              <Key size={14} />
+              <span>6. Akses API Data</span>
+            </button>
+          </div>
         </div>
 
         {/* TAB 1: RINGKASAN PENYIMPANAN (CANONICAL STORAGE STATUS) */}
@@ -1134,30 +1124,28 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                   <strong>Pusat Audit Koreksi &amp; Pembatalan Rekaman BMKG:</strong> Seluruh tindakan koreksi dan pembatalan (void) direkam ke dalam audit log sistem dengan identitas operator, stempel waktu WIB, dan alasan penyesuaian.
                 </div>
               </div>
-              <div className="flex items-center flex-wrap gap-1.5 shrink-0">
-                <span className="text-[11px] font-semibold text-amber-800">Filter Dataset:</span>
-                {['ALL', 'CURAH_HUJAN', 'SPI', 'PROBABILITAS', 'ENSMEAN'].map((ds) => (
-                  <button
-                    key={ds}
-                    type="button"
-                    onClick={() => setCorrectionDatasetFilter(ds)}
-                    className={`px-2 py-1 rounded text-[11px] font-semibold border transition ${
-                      correctionDatasetFilter === ds
-                        ? 'bg-amber-700 text-white border-amber-800'
-                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    {ds === 'ALL'
-                      ? 'Semua'
-                      : ds === 'CURAH_HUJAN'
-                        ? 'Kelola Data Curah Hujan'
-                        : ds === 'SPI'
-                          ? 'Kelola Data SPI'
-                          : ds === 'PROBABILITAS'
-                            ? 'ECMWF Probabilitas (%)'
-                            : 'ECMWF Deterministik (mm)'}
-                  </button>
-                ))}
+              <div className="flex items-center flex-wrap gap-2 shrink-0">
+                <span className="text-[11px] font-semibold">Filter Dataset:</span>
+                <div className="ds-segmented odm-dataset-segmented">
+                  {['ALL', 'CURAH_HUJAN', 'SPI', 'PROBABILITAS', 'ENSMEAN'].map((ds) => (
+                    <button
+                      key={ds}
+                      type="button"
+                      onClick={() => setCorrectionDatasetFilter(ds)}
+                      className={`ds-segmented-btn ${correctionDatasetFilter === ds ? 'active' : ''}`}
+                    >
+                      {ds === 'ALL'
+                        ? 'Semua'
+                        : ds === 'CURAH_HUJAN'
+                          ? 'Kelola Data Curah Hujan'
+                          : ds === 'SPI'
+                            ? 'Kelola Data SPI'
+                            : ds === 'PROBABILITAS'
+                              ? 'ECMWF Probabilitas (%)'
+                              : 'ECMWF Deterministik (mm)'}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1813,12 +1801,12 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                       }`}
                     >
                       {backupScheduler?.enabled !== false
-                        ? `Aktif · ${backupScheduler?.schedule_label || 'Setiap tanggal 2, 12, dan 22 pukul 02.00 WIB'} · Simpan ${backupScheduler?.retention_count ?? 36} arsip otomatis (1 tahun)`
+                        ? `Aktif · ${backupScheduler?.schedule_label || 'Otomatis Bulanan — Setiap Tanggal 7, pukul 02.00 WIB'} · Simpan ${backupScheduler?.retention_count ?? 36} arsip otomatis`
                         : 'Jadwal Otomatis Nonaktif'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600">
-                    Arsip cadangan dasarian otomatis mencakup data pengamatan, indeks SPI, prakiraan, serta laporan Excel Pos Hujan Bintan, HTH Pusat, ASH/PSH, Verifikasi, dan Peringatan Dini (tanpa berkas peta).
+                    Arsip cadangan bulanan otomatis (setiap tanggal 7 pukul 02.00 WIB) mencakup data pengamatan, indeks SPI, prakiraan, serta laporan Excel Pos Hujan Bintan, HTH Pusat, ASH/PSH, Verifikasi, dan Peringatan Dini (tanpa berkas peta).
                   </p>
                   <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500 pt-0.5">
                     <span className="inline-flex items-center gap-1">
@@ -1845,7 +1833,7 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                   type="button"
                   onClick={fetchBackups}
                   disabled={loadingBackups}
-                  className="inline-flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-slate-700 text-xs font-semibold transition"
+                  className="ds-btn-secondary"
                 >
                   <RefreshCw size={13} className={loadingBackups ? 'animate-spin' : ''} />
                   <span>Segarkan</span>
@@ -1854,7 +1842,7 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                   type="button"
                   onClick={handleCreateBackupNow}
                   disabled={creatingBackup}
-                  className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-[#1e3a5f] hover:bg-[#162d4a] text-white rounded-lg text-xs font-semibold transition disabled:opacity-60"
+                  className="ds-btn-primary"
                 >
                   <Archive size={14} className={creatingBackup ? 'animate-pulse' : ''} />
                   <span>{creatingBackup ? 'Membuat Cadangan...' : 'Buat Cadangan Sekarang'}</span>

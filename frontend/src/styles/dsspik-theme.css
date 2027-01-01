@@ -8778,3 +8778,232 @@
   background: var(--surface-2) !important;
   border-top: 2px solid var(--separator);
 }
+
+/* ============================================================================
+   SPRINT 3.3 — ICON-ONLY THEME TOGGLE (SUN | MOON), LEGACY MODALS & ODM POLISH
+   ============================================================================ */
+
+/* Side-by-Side Icon-Only Segmented Capsule Theme Switcher (Header & LoginPage) */
+.ds-theme-icon-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--ground-2);
+  border: 1px solid var(--separator);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="nordic-slate"] .ds-theme-icon-switch {
+  background: rgba(15, 20, 28, 0.65);
+  border-color: var(--separator);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.ds-theme-icon-btn {
+  width: 28px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--label-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ds-theme-icon-btn:hover:not(.active) {
+  color: var(--label);
+}
+
+.ds-theme-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.ds-theme-icon-btn:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 1px;
+}
+
+.ds-theme-icon-btn.active {
+  background: var(--surface);
+  border-color: var(--separator);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme="nordic-slate"] .ds-theme-icon-btn.active {
+  background: var(--surface-2);
+  border-color: rgba(216, 236, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.16),
+    0 1px 4px rgba(0, 0, 0, 0.38);
+}
+
+.ds-theme-icon-btn.ds-theme-sun.active {
+  color: #d97706;
+}
+
+.ds-theme-icon-btn.ds-theme-moon.active {
+  color: #7ab3e0;
+}
+
+/* Shared Circular Modal Close Button & Wizard Stepper Pills */
+.ds-modal-close-circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  border: 1px solid var(--separator);
+  background: var(--surface-2);
+  color: var(--label-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ds-modal-close-circle:hover {
+  border-color: var(--tint);
+  color: var(--label);
+}
+
+.ds-wizard-stepper {
+  background: var(--surface) !important;
+  border-bottom-color: var(--separator) !important;
+}
+
+.ds-wizard-step.is-active {
+  background: var(--tint-soft);
+  color: var(--tint-text);
+  border: 1px solid var(--tint);
+}
+
+.ds-wizard-step.is-done {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+
+:root[data-theme="nordic-slate"] .ds-wizard-step.is-done {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+.ds-wizard-step.is-idle {
+  background: var(--ground-2);
+  color: var(--label-3);
+}
+
+/* Shared Dozen Skin Primary & Secondary Capsule Buttons across Modals & ODM */
+:root .ds-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 15px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: var(--tint);
+  color: var(--on-tint);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    filter 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root .ds-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+:root .ds-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:root .ds-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 9999px;
+  border: 1px solid var(--separator);
+  background: var(--surface-2);
+  color: var(--label);
+  font-size: 0.78rem;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root .ds-btn-secondary:hover:not(:disabled) {
+  border-color: var(--tint);
+}
+
+:root .ds-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* OperationalDataManager & RainfallManagementTab Unified Dozen Skin */
+.odm-main-shell {
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+}
+
+.odm-tabs-wrap {
+  background: var(--surface) !important;
+  border-bottom-color: var(--separator) !important;
+}
+
+.odm-main-segmented,
+.odm-dataset-segmented,
+.odm-submode-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--ground-2);
+  border: 1px solid var(--separator);
+}
+
+.odm-koreksi-btn {
+  padding: 4px 10px !important;
+  font-size: 0.72rem !important;
+}
+
+/* StationInfoModal Completeness Table Polish */
+:root table.ds-station-info-table th,
+:root table.ds-station-info-table td {
+  vertical-align: middle !important;
+}
+
+:root table.ds-station-info-table th:not(.col-align-left),
+:root table.ds-station-info-table td:not(.col-align-left) {
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:root table.ds-station-info-table th.col-align-left,
+:root table.ds-station-info-table td.col-align-left {
+  text-align: left !important;
+}

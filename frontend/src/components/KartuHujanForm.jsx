@@ -47,7 +47,8 @@ function formatShortDateIndo(isoDate) {
 
 function parseNumericMm(raw) {
   const txt = String(raw ?? '').trim().replace(',', '.');
-  if (!txt || txt === '-' || txt.toUpperCase() === 'TTU') return null;
+  const up = txt.toUpperCase();
+  if (!txt || txt === '-' || up === 'TTU' || up === '8888' || up === '8888.0' || up === '8888,0') return null;
   const num = Number(txt);
   return Number.isFinite(num) ? num : null;
 }
@@ -329,7 +330,7 @@ export default function KartuHujanForm({
         <span>
           <code>Angka (mm)</code>
           &nbsp;&middot;&nbsp; <code>-</code> / <code>0</code> = Tidak Hujan
-          &nbsp;&middot;&nbsp; <code>TTU</code> = Tidak Terukur
+          &nbsp;&middot;&nbsp; <code>TTU</code> / <code>8888</code> = Tidak Terukur
         </span>
         <span className="kh-filled-meta font-mono">
           Terisi: {filledCount}/{stations.length} pos
