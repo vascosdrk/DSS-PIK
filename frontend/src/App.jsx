@@ -11,6 +11,7 @@ import StationDetailDrawer from './components/StationDetailDrawer';
 import DailyRainfallTable from './components/DailyRainfallTable';
 import DataCenter from './components/DataCenter';
 import SopVerificationWorkspace from './components/SopVerificationWorkspace';
+import LogbookPage from './components/logbook/LogbookPage';
 import KamusPage from './components/KamusPage';
 import LoginPage from './components/LoginPage';
 import OfficialMapModal from './components/OfficialMapModal';
@@ -1136,7 +1137,16 @@ export default function App() {
         </main>
       )}
 
-      {/* Tab 4: Kamus (Istilah, Indikator, dan Ketentuan DSS-PIK) */}
+      {/* Tab 4: Logbook Operasional & Jadwal Dinas (Sprint 3.1) */}
+      {activeTab === 'logbook' && (
+        <main className="main-content logbook-tab-main">
+          <ErrorBoundary name="Logbook Operasional">
+            <LogbookPage currentUser={currentUser} />
+          </ErrorBoundary>
+        </main>
+      )}
+
+      {/* Tab 5: Kamus (Istilah, Indikator, dan Ketentuan DSS-PIK) */}
       {activeTab === 'kamus' && (
         <main className="main-content kamus-tab-main">
           <ErrorBoundary name="Kamus Istilah & Regulasi">

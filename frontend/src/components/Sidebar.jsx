@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldAlert, Database, ClipboardCheck, BookOpen } from 'lucide-react';
+import { ShieldAlert, Database, ClipboardCheck, NotebookPen, BookOpen } from 'lucide-react';
 
 // Extensible navigation registry — add future DSS-PIK pages in 1 line
 export const NAV_ITEMS = [
@@ -20,6 +20,12 @@ export const NAV_ITEMS = [
     label: 'Operasional',
     shortLabel: 'Operasional',
     icon: ClipboardCheck,
+  },
+  {
+    id: 'logbook',
+    label: 'Logbook Operasional',
+    shortLabel: 'Logbook',
+    icon: NotebookPen,
   },
   {
     id: 'kamus',

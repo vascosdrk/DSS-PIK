@@ -522,5 +522,32 @@ export const API_ENDPOINTS = {
   SYSTEM_EXTERNAL_API_KEYS: `${API_BASE_URL}/api/system/external-api-keys`,
   SYSTEM_EXTERNAL_API_KEY_REVOKE: (keyId) =>
     `${API_BASE_URL}/api/system/external-api-keys/${encodeURIComponent(keyId)}`,
+
+  // Sprint 3.1: Operational Logbook, Monthly Duty Schedule & Timeliness Scoring
+  LOGBOOK_META: `${API_BASE_URL}/api/logbook/meta`,
+  LOGBOOK_MATRIX: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/logbook/matrix${qs ? `?${qs}` : ''}`;
+  },
+  LOGBOOK_ENTRIES: `${API_BASE_URL}/api/logbook/entries`,
+  LOGBOOK_ENTRY_DELETE: (entryId) =>
+    `${API_BASE_URL}/api/logbook/entries/${encodeURIComponent(entryId)}`,
+  LOGBOOK_ENTRY_PARAF: (entryId) =>
+    `${API_BASE_URL}/api/logbook/entries/${encodeURIComponent(entryId)}/paraf`,
+  LOGBOOK_ENTRIES_PARAF_BATCH: `${API_BASE_URL}/api/logbook/entries/paraf-batch`,
+  LOGBOOK_SCHEDULE: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+    });
+    const qs = q.toString();
+    return `${API_BASE_URL}/api/logbook/schedule${qs ? `?${qs}` : ''}`;
+  },
+  LOGBOOK_SCHEDULE_CELL: `${API_BASE_URL}/api/logbook/schedule/cell`,
+  LOGBOOK_SCHEDULE_BULK: `${API_BASE_URL}/api/logbook/schedule/bulk`,
 };
 

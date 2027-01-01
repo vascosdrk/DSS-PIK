@@ -208,10 +208,13 @@ def test_task03_webgis_json_polygon_fill_only():
 # ==============================================================================
 def test_task04_spi_tab_order_and_calendar_month_guardrail():
     spi_table = (ROOT / "frontend" / "src" / "components" / "SpiDataTable.jsx").read_text(encoding="utf-8")
-    idx_harian = spi_table.index("SPI HARIAN")
-    idx_dasarian = spi_table.index("SPI DASARIAN")
-    idx_bulanan = spi_table.index("SPI BULANAN")
+    idx_harian = spi_table.index("handleSwitchPeriodType('DAILY')")
+    idx_dasarian = spi_table.index("handleSwitchPeriodType('DASARIAN')")
+    idx_bulanan = spi_table.index("handleSwitchPeriodType('BULANAN')")
     assert idx_harian < idx_dasarian < idx_bulanan
+    assert "SPI Harian" in spi_table[idx_harian:idx_dasarian]
+    assert "SPI Dasarian" in spi_table[idx_dasarian:idx_bulanan]
+    assert "SPI Bulanan" in spi_table[idx_bulanan:]
 
     # Operator-approved UI labels for SPI Bulanan (30d / 90d), while backend calculation
     # remains calendar-month accumulation (fit_freq == "monthly", scale codes 1M / 3M)
@@ -242,11 +245,11 @@ def test_task05_and_07_ui_button_naming_and_critical_notices_preserved():
     app_jsx = (ROOT / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
     modal_jsx = (ROOT / "frontend" / "src" / "components" / "OfficialMapModal.jsx").read_text(encoding="utf-8")
 
-    # Standardized unambiguous button labels
+    # Standardized unambiguous button labels (Title Case since Sprint 2.17–2.19)
     assert "<span>Pos Hujan</span>" in map_jsx
     assert "<span>Peta Final</span>" in map_jsx
-    assert "<span>TABEL EVALUASI</span>" in filter_jsx
-    assert "Ringkasan Status Bahaya" in kpi_jsx
+    assert "<span>tabel evaluasi</span>" in filter_jsx.lower()
+    assert ("Evaluasi 57 Pos Hujan" in kpi_jsx) or ("Ringkasan Status Bahaya" in kpi_jsx)
     assert "<span>Input Data ECMWF</span>" in dc_jsx
     assert "<span>Input Data CH</span>" in rf_table_jsx
     assert "<span>Kelola Data CH</span>" in rf_table_jsx

@@ -472,10 +472,17 @@ from backend.backup_service import (
     resolve_backup_download_path,
     run_daily_backup_scheduler,
 )
+from backend.routers.logbook import register_logbook_routes
+from backend.services.logbook_service import ensure_logbook_tables_and_seed
 
 
 @asynccontextmanager
 async def app_lifespan(_app: FastAPI):
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            ensure_logbook_tables_and_seed()
+        except Exception as exc:
+            print(f"[Warning] Logbook table initialization deferred: {exc}")
     stop_event = asyncio.Event()
     scheduler_task = None
     if is_auto_backup_enabled():
@@ -6084,6 +6091,10 @@ def external_v1_rainfall_endpoint(
         return Response(content=csv_bytes, media_type="text/csv; charset=utf-8", headers=headers)
 
     return JSONResponse(content=result, headers=_EXTERNAL_CORS_HEADERS)
+
+
+# Sprint 3.1: Operational Logbook, Monthly Duty Schedule & Timeliness Scoring Router
+register_logbook_routes(app)
 
 
 # ==============================================================================

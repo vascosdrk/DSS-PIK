@@ -6280,3 +6280,1703 @@
   text-align: center !important;
   vertical-align: middle !important;
 }
+
+/* ============================================================================
+   SPRINT 3.1 — OPERATIONAL LOGBOOK & MONTHLY DUTY SCHEDULE (GELAP & TERANG)
+   Unified Dozen Skin Architecture (16px Cards, Capsule Controls, AA Contrast)
+   ============================================================================ */
+
+.logbook-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--label);
+}
+
+.logbook-page .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.logbook-page .ds-card {
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+}
+
+:root[data-theme="nordic-slate"] .logbook-page .ds-card {
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.06),
+    var(--card-shadow);
+}
+
+/* Header Card */
+.logbook-header-card {
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.logbook-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logbook-title-icon {
+  color: var(--tint-text);
+  flex-shrink: 0;
+}
+
+.logbook-page-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--label);
+}
+
+.logbook-page-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--label-2);
+}
+
+.logbook-header-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Shared Buttons inside Logbook */
+.logbook-page .ds-btn-primary,
+.logbook-modal-shell .ds-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: var(--tint);
+  color: var(--on-tint);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 150ms var(--ease-out),
+    transform 130ms var(--ease-out),
+    opacity 150ms var(--ease-out);
+}
+
+.logbook-page .ds-btn-primary:hover:not(:disabled),
+.logbook-modal-shell .ds-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.logbook-page .ds-btn-primary:active:not(:disabled),
+.logbook-modal-shell .ds-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.logbook-page .ds-btn-primary:disabled,
+.logbook-modal-shell .ds-btn-primary:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.logbook-page .ds-btn-secondary,
+.logbook-modal-shell .ds-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 9999px;
+  border: 1px solid var(--separator);
+  background: var(--surface-2);
+  color: var(--label);
+  font-size: 0.8rem;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 130ms var(--ease-out);
+}
+
+.logbook-page .ds-btn-secondary:hover:not(:disabled),
+.logbook-modal-shell .ds-btn-secondary:hover:not(:disabled) {
+  border-color: var(--tint);
+}
+
+.logbook-page .ds-btn-secondary:active:not(:disabled),
+.logbook-modal-shell .ds-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.logbook-icon-btn {
+  padding: 6px 8px !important;
+}
+
+/* Segmented Controls in Logbook */
+.logbook-page .ds-segmented,
+.logbook-modal-shell .ds-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--ground-2);
+  border: 1px solid var(--separator);
+}
+
+.logbook-page .ds-segmented-btn,
+.logbook-modal-shell .ds-segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--label-2);
+  font-size: 0.78rem;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 130ms var(--ease-out);
+}
+
+.logbook-page .ds-segmented-btn:hover:not(.active),
+.logbook-modal-shell .ds-segmented-btn:hover:not(.active) {
+  color: var(--label);
+}
+
+.logbook-page .ds-segmented-btn.active,
+.logbook-modal-shell .ds-segmented-btn.active {
+  background: var(--surface);
+  color: var(--label);
+  border-color: var(--separator);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="nordic-slate"] .logbook-page .ds-segmented-btn.active,
+:root[data-theme="nordic-slate"] .logbook-modal-shell .ds-segmented-btn.active {
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.14),
+    0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.logbook-page .ds-segmented-btn.active svg,
+.logbook-modal-shell .ds-segmented-btn.active svg {
+  color: var(--tint-text);
+}
+
+/* 4 Compact KPI Summary Cards */
+.logbook-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1120px) {
+  .logbook-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .logbook-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.logbook-kpi-card {
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.logbook-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.logbook-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 550;
+  color: var(--label-2);
+}
+
+.logbook-kpi-icon-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logbook-kpi-icon-badge.tone-tint {
+  background: var(--tint-soft);
+  color: var(--tint-text);
+}
+
+.logbook-kpi-icon-badge.tone-gold {
+  background: rgba(234, 179, 8, 0.16);
+  color: #b45309;
+}
+
+:root[data-theme="nordic-slate"] .logbook-kpi-icon-badge.tone-gold {
+  background: rgba(234, 179, 8, 0.18);
+  color: #fde047;
+}
+
+.logbook-kpi-icon-badge.tone-emerald {
+  background: rgba(16, 185, 129, 0.15);
+  color: #047857;
+}
+
+:root[data-theme="nordic-slate"] .logbook-kpi-icon-badge.tone-emerald {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+.logbook-kpi-icon-badge.tone-sky {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0369a1;
+}
+
+:root[data-theme="nordic-slate"] .logbook-kpi-icon-badge.tone-sky {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+.logbook-kpi-value {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--label);
+}
+
+.logbook-kpi-denom {
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--label-3);
+}
+
+.logbook-kpi-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+}
+
+.logbook-kpi-muted {
+  font-size: 0.74rem;
+  color: var(--label-3);
+}
+
+.logbook-kpi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.logbook-kpi-chip.tone-danger {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+  border: 1px solid rgba(239, 68, 68, 0.28);
+}
+
+:root[data-theme="nordic-slate"] .logbook-kpi-chip.tone-danger {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.42);
+}
+
+.logbook-kpi-chip.tone-amber {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+:root[data-theme="nordic-slate"] .logbook-kpi-chip.tone-amber {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.42);
+}
+
+.logbook-kpi-chip.tone-emerald {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.28);
+}
+
+:root[data-theme="nordic-slate"] .logbook-kpi-chip.tone-emerald {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.42);
+}
+
+.logbook-onduty-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+  align-items: center;
+}
+
+.logbook-onduty-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--label);
+}
+
+/* Toolbar Card */
+.logbook-matrix-section,
+.logbook-schedule-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.logbook-toolbar-card {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.logbook-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.logbook-period-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.logbook-select,
+.logbook-input,
+.logbook-textarea {
+  background: var(--surface-2);
+  color: var(--label);
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+
+.logbook-select:focus-visible,
+.logbook-input:focus-visible,
+.logbook-textarea:focus-visible {
+  border-color: var(--tint);
+  box-shadow: 0 0 0 2px var(--tint-soft);
+}
+
+.logbook-search-box {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 420px;
+  display: flex;
+  align-items: center;
+}
+
+.logbook-search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--label-3);
+  pointer-events: none;
+}
+
+.logbook-search-input {
+  width: 100%;
+  padding: 6px 30px 6px 32px;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  color: var(--label);
+  border: 1px solid var(--separator);
+  font-size: 0.8rem;
+  outline: none;
+}
+
+.logbook-search-input:focus-visible {
+  border-color: var(--tint);
+  box-shadow: 0 0 0 2px var(--tint-soft);
+}
+
+.logbook-search-clear {
+  position: absolute;
+  right: 8px;
+  border: none;
+  background: transparent;
+  color: var(--label-3);
+  cursor: pointer;
+  display: inline-flex;
+  padding: 2px;
+}
+
+.logbook-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.logbook-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--separator);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    transform 130ms var(--ease-out);
+}
+
+.logbook-toggle-pill:active {
+  transform: scale(0.98);
+}
+
+.logbook-toggle-pill.active {
+  background: rgba(234, 179, 8, 0.16);
+  border-color: rgba(234, 179, 8, 0.48);
+  color: #92400e;
+}
+
+:root[data-theme="nordic-slate"] .logbook-toggle-pill.active {
+  background: rgba(234, 179, 8, 0.22);
+  border-color: rgba(250, 204, 21, 0.52);
+  color: #fde047;
+}
+
+/* Alerts & Toasts */
+.logbook-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.34);
+  color: #b91c1c;
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+
+:root[data-theme="nordic-slate"] .logbook-error-banner {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+.logbook-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+  color: #065f46;
+  font-size: 0.79rem;
+  font-weight: 600;
+}
+
+:root[data-theme="nordic-slate"] .logbook-toast {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+}
+
+/* Matrix & Schedule Table Cards */
+.logbook-table-card,
+.logbook-recap-card {
+  overflow: hidden;
+  padding: 0;
+}
+
+.logbook-card-header-bar {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--separator);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.logbook-recap-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tint-text);
+}
+
+.logbook-card-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: var(--label);
+}
+
+.logbook-card-hint {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--label-3);
+}
+
+.logbook-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+
+.logbook-matrix-table,
+.logbook-schedule-table,
+.logbook-recap-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.76rem;
+}
+
+.logbook-matrix-table thead th,
+.logbook-schedule-table thead th,
+.logbook-recap-table thead th {
+  background: var(--surface-2);
+  color: var(--label-2);
+  font-weight: 600;
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--separator);
+  border-right: 1px solid var(--separator);
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.logbook-matrix-table tbody td,
+.logbook-schedule-table tbody td,
+.logbook-recap-table tbody td {
+  background: var(--surface);
+  color: var(--label);
+  border-bottom: 1px solid var(--separator);
+  border-right: 1px solid var(--separator);
+  padding: 5px 5px;
+}
+
+/* Preserve crisp left alignment strictly on descriptive / name columns */
+:root table.logbook-matrix-table th.logbook-col-desc,
+:root table.logbook-matrix-table td.logbook-cell-desc,
+:root table.logbook-matrix-table td.logbook-category-label,
+:root table.logbook-schedule-table th.logbook-col-person,
+:root table.logbook-schedule-table td.logbook-cell-person,
+:root table.logbook-recap-table th.logbook-col-recap-name,
+:root table.logbook-recap-table td.logbook-recap-name-cell {
+  text-align: left !important;
+}
+
+/* Sticky Left Column + Scroll Shadow */
+.logbook-sticky-col {
+  position: sticky !important;
+  left: 0;
+  z-index: 4 !important;
+  box-shadow: 6px 0 12px -6px rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme="nordic-slate"] .logbook-sticky-col {
+  box-shadow: 6px 0 14px -6px rgba(0, 0, 0, 0.45);
+}
+
+.logbook-matrix-table thead th.logbook-sticky-col,
+.logbook-schedule-table thead th.logbook-sticky-col {
+  z-index: 6 !important;
+}
+
+.logbook-col-desc,
+.logbook-cell-desc {
+  min-width: 280px;
+  max-width: 340px;
+  padding: 7px 12px !important;
+  white-space: normal !important;
+}
+
+.logbook-desc-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  line-height: 1.35;
+}
+
+.logbook-desc-inner.is-sub-item {
+  padding-left: 18px;
+  color: var(--label-2);
+  font-size: 0.74rem;
+}
+
+.logbook-item-no {
+  color: var(--label-3);
+  font-weight: 600;
+  flex-shrink: 0;
+  min-width: 18px;
+}
+
+.logbook-desc-text {
+  display: inline;
+}
+
+.logbook-kpi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  vertical-align: middle;
+  background: rgba(234, 179, 8, 0.18);
+  border: 1px solid rgba(202, 138, 4, 0.42);
+  color: #854d0e;
+}
+
+:root[data-theme="nordic-slate"] .logbook-kpi-badge {
+  background: rgba(234, 179, 8, 0.2);
+  border-color: rgba(250, 204, 21, 0.48);
+  color: #fde047;
+}
+
+.logbook-category-divider td {
+  background: var(--ground-2) !important;
+  padding: 6px 12px !important;
+  font-weight: 650;
+  font-size: 0.75rem;
+  color: var(--tint-text);
+}
+
+.logbook-cat-count {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  background: var(--tint-soft);
+  color: var(--tint-text);
+}
+
+.logbook-col-dl,
+.logbook-cell-dl {
+  min-width: 72px;
+  padding: 6px 8px !important;
+}
+
+.logbook-dl-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--label);
+  white-space: nowrap;
+}
+
+.logbook-col-pen,
+.logbook-cell-pen {
+  min-width: 112px;
+  max-width: 148px;
+  padding: 6px 8px !important;
+  white-space: normal !important;
+}
+
+.logbook-pen-text {
+  font-size: 0.7rem;
+  color: var(--label-2);
+  line-height: 1.25;
+}
+
+.logbook-col-day {
+  min-width: 44px;
+  padding: 5px 3px !important;
+}
+
+.logbook-day-num-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.logbook-today-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--tint);
+  display: inline-block;
+}
+
+.logbook-col-fod {
+  font-size: 0.64rem !important;
+  font-weight: 500 !important;
+  color: var(--label-3) !important;
+  padding: 3px 2px !important;
+}
+
+/* Weekend & Today Column Shading */
+.logbook-matrix-table .is-weekend,
+.logbook-schedule-table .is-weekend {
+  background: rgba(148, 163, 184, 0.08) !important;
+}
+
+:root[data-theme="nordic-slate"] .logbook-matrix-table .is-weekend,
+:root[data-theme="nordic-slate"] .logbook-schedule-table .is-weekend {
+  background: rgba(148, 163, 184, 0.07) !important;
+}
+
+.logbook-matrix-table .is-today,
+.logbook-schedule-table .is-today {
+  background: var(--tint-soft) !important;
+}
+
+/* Interactive Matrix Cells */
+.logbook-cell-day {
+  padding: 3px !important;
+  min-width: 44px;
+}
+
+.logbook-cell-btn {
+  width: 100%;
+  min-height: 28px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--label-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 2px 3px;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+
+.logbook-cell-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--tint);
+}
+
+.logbook-cell-btn:active {
+  transform: scale(0.96);
+}
+
+.logbook-cell-plus {
+  opacity: 0;
+  color: var(--tint-text);
+  display: inline-flex;
+  transition: opacity 140ms var(--ease-out);
+}
+
+.logbook-cell-btn.is-empty:hover .logbook-cell-plus {
+  opacity: 1;
+}
+
+.logbook-cell-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 88px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logbook-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logbook-cell-pill.cell-score-full {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  color: #065f46;
+}
+
+:root[data-theme="nordic-slate"] .logbook-cell-pill.cell-score-full {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+.logbook-cell-pill.cell-score-partial {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(217, 119, 6, 0.4);
+  color: #92400e;
+}
+
+:root[data-theme="nordic-slate"] .logbook-cell-pill.cell-score-partial {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.46);
+  color: #fde68a;
+}
+
+.logbook-cell-pill.cell-score-zero,
+.logbook-cell-pill.pill-kendala {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(220, 38, 38, 0.38);
+  color: #991b1b;
+}
+
+:root[data-theme="nordic-slate"] .logbook-cell-pill.cell-score-zero,
+:root[data-theme="nordic-slate"] .logbook-cell-pill.pill-kendala {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.48);
+  color: #fca5a5;
+}
+
+.logbook-fm-tag {
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.25);
+}
+
+.logbook-paraf-check {
+  flex-shrink: 0;
+  color: #059669;
+}
+
+:root[data-theme="nordic-slate"] .logbook-paraf-check {
+  color: #6ee7b7;
+}
+
+.logbook-empty-state {
+  padding: 28px 16px !important;
+  color: var(--label-3) !important;
+  font-size: 0.82rem;
+}
+
+/* ============================================================================
+   DUTY SCHEDULE TAB (JADWAL DINAS) & SHIFT BADGES
+   ============================================================================ */
+.logbook-bulk-helper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.logbook-bulk-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.logbook-col-person,
+.logbook-cell-person {
+  min-width: 195px;
+  padding: 7px 12px !important;
+}
+
+.logbook-person-cell-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.logbook-person-fullname {
+  font-size: 0.68rem;
+  color: var(--label-3);
+}
+
+.logbook-sched-cell {
+  padding: 3px !important;
+  min-width: 36px;
+}
+
+.logbook-sched-cell-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.logbook-shift-badge,
+.logbook-shift-mini,
+.logbook-shift-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.logbook-shift-badge {
+  min-width: 30px;
+  height: 26px;
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.logbook-shift-badge:hover {
+  transform: scale(1.06);
+  border-color: var(--tint);
+}
+
+.logbook-shift-mini {
+  padding: 1px 5px;
+  font-size: 0.64rem;
+  border-radius: 5px;
+}
+
+/* Shift Color Semantics (Light & Nordic Slate AA-verified) */
+.shift-r {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.36);
+  color: #065f46;
+}
+:root[data-theme="nordic-slate"] .shift-r {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+}
+
+.shift-ak {
+  background: rgba(37, 99, 235, 0.14);
+  border-color: rgba(37, 99, 235, 0.34);
+  color: #1d4ed8;
+}
+:root[data-theme="nordic-slate"] .shift-ak {
+  background: rgba(122, 179, 224, 0.22);
+  border-color: rgba(122, 179, 224, 0.48);
+  color: #bae6fd;
+}
+
+.shift-obs {
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(139, 92, 246, 0.34);
+  color: #6d28d9;
+}
+:root[data-theme="nordic-slate"] .shift-obs {
+  background: rgba(167, 139, 250, 0.2);
+  border-color: rgba(196, 181, 253, 0.42);
+  color: #ddd6fe;
+}
+
+.shift-l {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #475569;
+}
+:root[data-theme="nordic-slate"] .shift-l {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
+}
+
+.shift-c {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(217, 119, 6, 0.36);
+  color: #92400e;
+}
+:root[data-theme="nordic-slate"] .shift-c {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.shift-ln {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(220, 38, 38, 0.34);
+  color: #991b1b;
+}
+:root[data-theme="nordic-slate"] .shift-ln {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+.shift-cb {
+  background: rgba(236, 72, 153, 0.14);
+  border-color: rgba(219, 39, 119, 0.34);
+  color: #9d174d;
+}
+:root[data-theme="nordic-slate"] .shift-cb {
+  background: rgba(244, 114, 182, 0.2);
+  border-color: rgba(249, 168, 212, 0.42);
+  color: #fbcfe8;
+}
+
+.shift-empty {
+  background: transparent;
+  border-color: var(--separator);
+  color: var(--label-3);
+}
+
+/* Inline Shift Popover */
+.logbook-shift-popover {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  min-width: 156px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+}
+
+:root[data-theme="nordic-slate"] .logbook-shift-popover {
+  background: var(--surface-2);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+
+.logbook-shift-popover-title {
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: var(--label-2);
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.logbook-shift-popover-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.logbook-shift-opt {
+  height: 26px;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.logbook-shift-opt.is-current {
+  outline: 2px solid var(--tint);
+  outline-offset: 1px;
+}
+
+.logbook-col-stat,
+.logbook-cell-stat {
+  min-width: 48px;
+  font-weight: 650;
+}
+
+/* Legend Bar */
+.logbook-legend-bar {
+  padding: 11px 16px;
+  border-top: 1px solid var(--separator);
+  background: var(--ground-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 0.74rem;
+  color: var(--label-2);
+}
+
+.logbook-legend-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--label);
+}
+
+.logbook-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.logbook-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.logbook-role-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.logbook-role-pill.role-ketua_tim {
+  background: var(--tint-soft);
+  color: var(--tint-text);
+  border: 1px solid var(--tint);
+}
+
+.logbook-role-pill.role-anggota {
+  background: var(--surface-2);
+  color: var(--label-2);
+  border: 1px solid var(--separator);
+}
+
+/* ============================================================================
+   UNIFIED DOZEN SKIN MODAL (LOGBOOK ENTRY & BATCH PARAF)
+   ============================================================================ */
+.logbook-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(10, 15, 24, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .logbook-modal-backdrop {
+    backdrop-filter: none;
+    background: rgba(10, 15, 24, 0.78);
+  }
+}
+
+.logbook-modal-shell {
+  width: 100%;
+  max-width: 660px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--label);
+  border: 1px solid var(--separator);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+}
+
+.logbook-modal-shell.logbook-modal-sm {
+  max-width: 440px;
+}
+
+.logbook-modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--separator);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.logbook-modal-head-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.logbook-modal-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.logbook-cat-pill,
+.logbook-code-pill,
+.logbook-date-pill {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+
+.logbook-cat-pill {
+  background: var(--tint-soft);
+  color: var(--tint-text);
+}
+
+.logbook-code-pill,
+.logbook-date-pill {
+  background: var(--surface-2);
+  color: var(--label-2);
+  border: 1px solid var(--separator);
+}
+
+.logbook-modal-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 650;
+  color: var(--label);
+  line-height: 1.35;
+}
+
+.logbook-modal-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: var(--label-2);
+}
+
+.logbook-modal-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--label-2);
+}
+
+.logbook-modal-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  border: 1px solid var(--separator);
+  background: var(--surface-2);
+  color: var(--label-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.logbook-modal-close:hover {
+  color: var(--label);
+  border-color: var(--tint);
+}
+
+.logbook-modal-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.logbook-mode-score-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.logbook-score-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  border: 1px solid var(--separator);
+}
+
+.logbook-score-preview-label {
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.logbook-score-preview.tone-emerald {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.36);
+  color: #065f46;
+}
+:root[data-theme="nordic-slate"] .logbook-score-preview.tone-emerald {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+}
+
+.logbook-score-preview.tone-amber {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(217, 119, 6, 0.38);
+  color: #92400e;
+}
+:root[data-theme="nordic-slate"] .logbook-score-preview.tone-amber {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.46);
+  color: #fde68a;
+}
+
+.logbook-score-preview.tone-danger {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(220, 38, 38, 0.36);
+  color: #991b1b;
+}
+:root[data-theme="nordic-slate"] .logbook-score-preview.tone-danger {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.46);
+  color: #fca5a5;
+}
+
+.logbook-score-preview.tone-neutral {
+  background: var(--surface-2);
+  color: var(--label-2);
+}
+
+.logbook-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.logbook-group-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.logbook-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--label);
+}
+
+.logbook-field-hint {
+  font-size: 0.71rem;
+  color: var(--label-3);
+  line-height: 1.3;
+}
+
+.logbook-prefill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.logbook-quick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--separator);
+  background: var(--surface-2);
+  color: var(--tint-text);
+  font-size: 0.71rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.logbook-quick-chip:hover {
+  border-color: var(--tint);
+}
+
+.logbook-personnel-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.logbook-person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--separator);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font-size: 0.78rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+
+.logbook-person-chip:active {
+  transform: scale(0.98);
+}
+
+.logbook-person-chip.selected {
+  background: var(--tint-soft);
+  border-color: var(--tint);
+  color: var(--label);
+  font-weight: 650;
+}
+
+.logbook-onduty-tag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #065f46;
+}
+
+:root[data-theme="nordic-slate"] .logbook-onduty-tag {
+  background: rgba(16, 185, 129, 0.24);
+  color: #6ee7b7;
+}
+
+.logbook-soft-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(217, 119, 6, 0.34);
+  color: #92400e;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+:root[data-theme="nordic-slate"] .logbook-soft-warning {
+  background: rgba(227, 169, 75, 0.16);
+  border-color: rgba(227, 169, 75, 0.42);
+  color: #fde68a;
+}
+
+.logbook-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .logbook-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.logbook-kendala-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.06);
+  border: 1px solid rgba(239, 68, 68, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:root[data-theme="nordic-slate"] .logbook-kendala-box {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(248, 113, 113, 0.34);
+}
+
+.logbook-kendala-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.logbook-kendala-chip {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--separator);
+  background: var(--surface);
+  color: var(--label-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.logbook-kendala-chip.active {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(220, 38, 38, 0.5);
+  color: #991b1b;
+}
+
+:root[data-theme="nordic-slate"] .logbook-kendala-chip.active {
+  background: rgba(239, 68, 68, 0.26);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
+}
+
+.logbook-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--label);
+  cursor: pointer;
+}
+
+/* Built-in Paraf Bar */
+.logbook-paraf-bar {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.logbook-paraf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.logbook-paraf-status-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: var(--label);
+}
+
+.logbook-paraf-pill {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+
+.logbook-paraf-pill.approved {
+  background: rgba(16, 185, 129, 0.16);
+  color: #065f46;
+}
+:root[data-theme="nordic-slate"] .logbook-paraf-pill.approved {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.logbook-paraf-pill.pending {
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400e;
+}
+:root[data-theme="nordic-slate"] .logbook-paraf-pill.pending {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+}
+
+.logbook-paraf-meta {
+  font-size: 0.72rem;
+  color: var(--label-3);
+}
+
+.logbook-paraf-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.logbook-paraf-select {
+  flex: 1 1 220px;
+}
+
+.logbook-paraf-approve-btn {
+  border-color: rgba(16, 185, 129, 0.45) !important;
+  color: #065f46 !important;
+}
+
+:root[data-theme="nordic-slate"] .logbook-paraf-approve-btn {
+  color: #6ee7b7 !important;
+}
+
+.logbook-modal-footer {
+  padding: 13px 20px;
+  border-top: 1px solid var(--separator);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.logbook-modal-footer-left,
+.logbook-modal-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logbook-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.1);
+  color: #b91c1c;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:root[data-theme="nordic-slate"] .logbook-btn-danger {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logbook-page *,
+  .logbook-modal-shell * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
