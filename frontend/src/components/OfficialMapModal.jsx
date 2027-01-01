@@ -955,12 +955,12 @@ export default function OfficialMapModal({
           </div>
 
           <div className="official-map-header-actions">
-            <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 gap-0.5 shrink-0" role="group" aria-label="Pilih Rekomendasi Awal">
+            <div className="official-rec-segmented ds-segmented inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 gap-0.5 shrink-0" role="group" aria-label="Pilih Rekomendasi Awal">
               <button
                 type="button"
-                className={`px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
+                className={`official-rec-btn official-rec-pdkm ds-segmented-btn px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
                   activeRecPreset === 'PDKM'
-                    ? 'bg-[#b45309] text-white'
+                    ? 'active bg-[#b45309] text-white'
                     : 'text-slate-700 hover:bg-white'
                 }`}
                 onClick={() => handleApplyRecommendationPreset('PDKM')}
@@ -972,9 +972,9 @@ export default function OfficialMapModal({
               </button>
               <button
                 type="button"
-                className={`px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
+                className={`official-rec-btn official-rec-pdcht ds-segmented-btn px-2.5 py-1 rounded-[5px] text-[11px] font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
                   activeRecPreset === 'PDCHT'
-                    ? 'bg-[#1d4ed8] text-white'
+                    ? 'active bg-[#1d4ed8] text-white'
                     : 'text-slate-700 hover:bg-white'
                 }`}
                 onClick={() => handleApplyRecommendationPreset('PDCHT')}

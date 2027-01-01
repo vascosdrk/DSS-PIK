@@ -278,7 +278,7 @@ export default function SpiDataTable({
           {onOpenGenerator && (
             <button
               type="button"
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-semibold rounded-md transition-colors"
+              className="btn-spi-generator-cta inline-flex items-center space-x-1.5 px-3 py-1.5 bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-semibold rounded-md transition-colors"
               onClick={() => onOpenGenerator(periodType, timescale)}
               title="Hitung nilai SPI observasi maupun Prediksi SPI (ECMWF) dari data curah hujan harian"
             >
@@ -289,7 +289,7 @@ export default function SpiDataTable({
           {onOpenManagement && (
             <button
               type="button"
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-md border border-slate-300 transition-colors"
+              className="btn-spi-manage-secondary inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-md border border-slate-300 transition-colors"
               onClick={() => onOpenManagement('CORRECTIONS', 'SPI')}
               title="Buka panel Kelola Data SPI (Pembatalan Data)"
             >
@@ -337,21 +337,21 @@ export default function SpiDataTable({
                 }
                 onClick={() => handleSwitchPeriodType('DAILY')}
               >
-                SPI HARIAN
+                SPI Harian
               </button>
               <button
                 type="button"
                 className={`switch-btn ${periodType === 'DASARIAN' ? 'active' : ''}`}
                 onClick={() => handleSwitchPeriodType('DASARIAN')}
               >
-                SPI DASARIAN
+                SPI Dasarian
               </button>
               <button
                 type="button"
                 className={`switch-btn ${periodType === 'BULANAN' ? 'active' : ''}`}
                 onClick={() => handleSwitchPeriodType('BULANAN')}
               >
-                SPI BULANAN
+                SPI Bulanan
               </button>
             </div>
           </div>

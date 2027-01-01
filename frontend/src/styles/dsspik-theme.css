@@ -4376,3 +4376,1044 @@
 :root .btn-login-submit:active:not(:disabled) {
   transform: scale(0.98);
 }
+
+
+/* ============================================================================
+   15. SPRINT 2.18b — UNIFIED GELAP & TERANG DOZEN SKIN ARCHITECTURE (PHASE 2)
+       Pusat Data, Operasional & GIS, Kamus, and All Modals / Dialogs
+   ========================================================================== */
+
+/* ----------------------------------------------------------------------------
+   15A. PUSAT DATA — HEADER, CAPSULE SUB-TABS, RAINFALL, SPI, ECMWF & MGMT
+   -------------------------------------------------------------------------- */
+:root .data-center-nav-header {
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 16px !important;
+  padding: 14px 18px !important;
+  margin-bottom: 12px !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root[data-theme="nordic-slate"] .data-center-nav-header {
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.06),
+    var(--card-shadow) !important;
+}
+
+:root .data-center-heading {
+  color: var(--label) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em !important;
+}
+
+:root .data-center-subheading {
+  color: var(--label-2) !important;
+}
+
+:root .badge-dataset-count {
+  border-radius: 9999px !important;
+  padding: 2px 10px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Strictly 1 tinted primary CTA in Pusat Data header: Pusat Unduh Data */
+:root .btn-action-download-global {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 15px !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .btn-action-download-global:hover {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root .btn-action-download-global:active {
+  transform: scale(0.98);
+}
+
+:root .btn-action-info-pos {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 14px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .btn-action-info-pos:hover {
+  border-color: rgba(122, 179, 224, 0.42) !important;
+}
+
+:root .btn-action-info-pos:active {
+  transform: scale(0.98);
+}
+
+/* Pusat Data 4 Main Sub-Tabs — Cohesive Capsule Segmented Bar */
+:root .data-subtabs-bar {
+  background: var(--ground-2) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 16px !important;
+  padding: 4px !important;
+  gap: 4px !important;
+  margin-bottom: 14px !important;
+}
+
+:root .data-subtab-btn {
+  border-radius: 12px !important;
+  padding: 8px 14px !important;
+  color: var(--label-2) !important;
+  font-weight: 600 !important;
+  transition:
+    background-color 170ms var(--ease-out),
+    color 170ms var(--ease-out),
+    box-shadow 170ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .data-subtab-btn:active {
+  transform: scale(0.985);
+}
+
+:root[data-theme="nordic-slate"] .data-subtab-btn.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.14),
+    0 1px 3px rgba(4, 9, 16, 0.34) !important;
+}
+
+:root[data-theme="light"] .data-subtab-btn.active {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+}
+
+:root .data-subtab-btn.active svg {
+  color: var(--tint);
+}
+
+:root .data-subtab-content {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+/* 15A-1. Data Curah Hujan Harian */
+:root .rainfall-page-header,
+:root .rainfall-toolbar,
+:root .rainfall-table-container,
+:root .rainfall-pagination-bar {
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root .rainfall-title-icon-box {
+  border-radius: 12px !important;
+  background: var(--tint-soft) !important;
+  color: var(--tint-text) !important;
+}
+
+:root .badge-meta-box {
+  border-radius: 12px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+}
+
+:root .badge-meta-label {
+  text-transform: none !important;
+  letter-spacing: -0.005em !important;
+  color: var(--label-3) !important;
+}
+
+:root .badge-meta-value {
+  color: var(--tint-text) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sole tinted CTA on Rainfall header: Input Data CH */
+:root .btn-input-rainfall-cta {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 14px !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .btn-input-rainfall-cta:hover {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root .btn-input-rainfall-cta:active {
+  transform: scale(0.98);
+}
+
+:root .rainfall-header-meta button,
+:root .btn-kartu-hujan-cta,
+:root .btn-sort-toggle,
+:root .btn-reset-toolbar {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 13px !important;
+}
+
+:root .btn-kartu-hujan-cta,
+:root .btn-sort-toggle,
+:root .btn-reset-toolbar {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .btn-kartu-hujan-cta:active,
+:root .btn-sort-toggle:active,
+:root .btn-reset-toolbar:active {
+  transform: scale(0.98);
+}
+
+:root .rainfall-toolbar .toolbar-select,
+:root .rainfall-toolbar .toolbar-input-date,
+:root .page-size-select {
+  border-radius: 10px !important;
+}
+
+/* Sticky Scroll Shadow on 57-Station Rainfall Frozen Date Block */
+:root[data-theme="nordic-slate"] .spreadsheet-table .col-dasarian {
+  box-shadow: 6px 0 12px -6px rgba(0, 0, 0, 0.36) !important;
+}
+
+:root[data-theme="light"] .spreadsheet-table .col-dasarian {
+  box-shadow: 6px 0 12px -6px rgba(15, 23, 42, 0.1) !important;
+}
+
+/* 15A-2. Data SPI — Capsule Segmented Controls & Single Tinted Generator CTA */
+:root .spi-data-table-container {
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root .spi-controls-card,
+:root .spi-trend-chart-card {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 14px !important;
+}
+
+:root .spi-table-wrapper {
+  border-radius: 12px !important;
+  border-color: var(--separator) !important;
+}
+
+:root .switch-label,
+:root .filter-tiny-label {
+  text-transform: none !important;
+  letter-spacing: -0.005em !important;
+  font-weight: 600 !important;
+  color: var(--label-2) !important;
+}
+
+/* Convert all SPI segmented switches into calm capsule tracks (zero competing blue bars) */
+:root .segmented-switch {
+  background: var(--ground-2) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 9999px !important;
+  padding: 3px !important;
+  gap: 2px;
+}
+
+:root .segmented-switch .switch-btn {
+  border-radius: 9999px !important;
+  padding: 5px 12px !important;
+  color: var(--label-2) !important;
+  font-weight: 600 !important;
+  border: 1px solid transparent !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .segmented-switch .switch-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .segmented-switch .switch-btn.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: rgba(216, 236, 255, 0.16) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.14),
+    0 1px 3px rgba(4, 9, 16, 0.34) !important;
+}
+
+:root[data-theme="light"] .segmented-switch .switch-btn.active {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border-color: rgba(29, 29, 31, 0.08) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+}
+
+/* Sole tinted primary CTA on SPI bar: Generator SPI */
+:root .btn-spi-generator-cta {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 14px !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .btn-spi-generator-cta:hover {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root .btn-spi-generator-cta:active {
+  transform: scale(0.98);
+}
+
+:root .btn-spi-manage-secondary,
+:root .btn-reset-spi {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 13px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root .spi-filter-date,
+:root .spi-filter-select,
+:root .spi-trend-select-months {
+  border-radius: 10px !important;
+}
+
+:root .spi-search-input {
+  border-radius: 9999px !important;
+}
+
+:root .spi-chip,
+:root .spi-cell {
+  border-radius: 6px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 15A-3. Data Probabilitas & Deterministik + Inline Adjustment */
+:root .prob-v2-header,
+:root .ecmwf-hierarchy-card,
+:root .prob-v2-controls-card,
+:root .prob-v2-table-card {
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root .ecmwf-level-label,
+:root .prob-v2-seg-label,
+:root .prob-v2-meta-label {
+  text-transform: none !important;
+  letter-spacing: -0.005em !important;
+}
+
+:root .ecmwf-level-seg,
+:root .prob-v2-segmented {
+  background: var(--ground-2) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 9999px !important;
+  padding: 3px !important;
+}
+
+:root .ecmwf-level-btn,
+:root .prob-v2-seg-btn {
+  border-radius: 9999px !important;
+  color: var(--label-2) !important;
+  border: 1px solid transparent !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .ecmwf-level-btn:active,
+:root .prob-v2-seg-btn:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .ecmwf-level-btn.active,
+:root[data-theme="nordic-slate"] .prob-v2-seg-btn.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: rgba(216, 236, 255, 0.16) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.14),
+    0 1px 3px rgba(4, 9, 16, 0.34) !important;
+}
+
+:root[data-theme="light"] .ecmwf-level-btn.active,
+:root[data-theme="light"] .prob-v2-seg-btn.active {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border-color: rgba(29, 29, 31, 0.08) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+}
+
+:root .ecmwf-level-btn.active .ecmwf-level-unit {
+  background: var(--tint-soft) !important;
+  color: var(--tint-text) !important;
+}
+
+/* Sole tinted primary CTA on ECMWF header: Input Data ECMWF */
+:root .prob-v2-btn-primary {
+  border-radius: 9999px !important;
+  height: 34px;
+  padding: 0 15px !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+}
+
+:root .prob-v2-btn-primary:hover {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root .prob-v2-btn-secondary,
+:root .prob-v2-btn-reset,
+:root .fc-edit-toggle-btn {
+  border-radius: 9999px !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .fc-edit-toggle-btn.active {
+  background: var(--tint-soft) !important;
+  border-color: rgba(122, 179, 224, 0.45) !important;
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="light"] .fc-edit-toggle-btn.active {
+  border-color: rgba(20, 99, 224, 0.34) !important;
+}
+
+:root .prob-v2-select {
+  border-radius: 10px !important;
+}
+
+:root .prob-v2-input {
+  border-radius: 9999px !important;
+}
+
+/* 15A-4. Manajemen Data Operasional (Backup & External API Tab) */
+:root .data-panel-fade-in .rounded-xl {
+  border-radius: 16px !important;
+}
+
+/* ----------------------------------------------------------------------------
+   15B. OPERASIONAL & PEMETAAN OTOMATIS (GIS) — ZERO COMPETING BLUE BUTTONS
+   -------------------------------------------------------------------------- */
+:root .sop-header-bar,
+:root .sop-panel {
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root[data-theme="nordic-slate"] .sop-header-bar,
+:root[data-theme="nordic-slate"] .sop-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.06),
+    var(--card-shadow) !important;
+}
+
+:root .sop-eyebrow {
+  text-transform: none !important;
+  letter-spacing: -0.005em !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+  color: var(--tint-text) !important;
+}
+
+/* Operasional 4 Sub-Tabs — Recessed Capsule Segmented Bar */
+:root .sop-subtabs {
+  background: var(--ground-2) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 16px !important;
+  padding: 4px !important;
+  gap: 3px !important;
+}
+
+:root .sop-subtab-btn {
+  border-radius: 9999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--label-2) !important;
+  padding: 7px 14px !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .sop-subtab-btn:hover:not(.active) {
+  color: var(--label) !important;
+  background: var(--fill-2) !important;
+}
+
+:root .sop-subtab-btn:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .sop-subtab-btn.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: rgba(216, 236, 255, 0.16) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.14),
+    0 1px 3px rgba(4, 9, 16, 0.34) !important;
+}
+
+:root[data-theme="light"] .sop-subtab-btn.active {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border-color: rgba(29, 29, 31, 0.08) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+}
+
+:root .sop-subtab-btn.active svg {
+  color: var(--tint);
+}
+
+/* All Operasional & GIS Segmented Groups (Analisis/Prediksi, Kepri/Per Pulau/Bintan, ASH/PSH) */
+:root .sop-seg-group {
+  background: var(--ground-2) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 9999px !important;
+  padding: 3px !important;
+  gap: 2px;
+  overflow: visible !important;
+}
+
+:root .sop-seg-btn {
+  border-radius: 9999px !important;
+  border: 1px solid transparent !important;
+  border-right: none !important;
+  background: transparent !important;
+  color: var(--label-2) !important;
+  padding: 5px 12px !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .sop-seg-btn:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .sop-seg-btn.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: rgba(216, 236, 255, 0.16) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.14),
+    0 1px 3px rgba(4, 9, 16, 0.34) !important;
+}
+
+:root[data-theme="light"] .sop-seg-btn.active {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border-color: rgba(29, 29, 31, 0.08) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+}
+
+/* GIS 5 Product Selector Cards — Calm Tactile Pills */
+:root .gis-product-pills {
+  background: var(--ground-2);
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 4px !important;
+}
+
+:root .gis-product-pill {
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  min-height: 40px !important;
+  box-shadow: none !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .gis-product-pill:hover:not(.active) {
+  background: var(--fill-2) !important;
+}
+
+:root .gis-product-pill:active {
+  transform: scale(0.985);
+}
+
+:root[data-theme="nordic-slate"] .gis-product-pill.active {
+  background: var(--surface-2) !important;
+  border-color: rgba(122, 179, 224, 0.38) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 236, 255, 0.14),
+    0 1px 3px rgba(4, 9, 16, 0.32) !important;
+}
+
+:root[data-theme="light"] .gis-product-pill.active {
+  background: var(--surface) !important;
+  border-color: rgba(20, 99, 224, 0.3) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+}
+
+:root .gis-product-pill.active .gis-pill-title {
+  color: var(--tint-text) !important;
+}
+
+/* GIS Multi-Select Parameter Toggles (CH / SH / HH / SPI) — Soft Tint Capsules */
+:root .gis-multi-pill {
+  border-radius: 9999px !important;
+  padding: 0 13px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label-2) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .gis-multi-pill:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:root .gis-multi-pill.active {
+  background: var(--tint-soft) !important;
+  border-color: rgba(122, 179, 224, 0.48) !important;
+  color: var(--tint-text) !important;
+}
+
+:root[data-theme="light"] .gis-multi-pill.active {
+  border-color: rgba(20, 99, 224, 0.36) !important;
+}
+
+/* GIS Controls Card, Inputs, Action Buttons & Preview Frame */
+:root .gis-controls-card {
+  border-radius: 14px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  padding: 14px 16px !important;
+}
+
+:root .gis-checkbox-label {
+  border-radius: 9999px !important;
+  padding: 5px 12px !important;
+}
+
+:root .sop-input,
+:root .sop-select,
+:root .drcp-trigger {
+  border-radius: 10px !important;
+}
+
+/* Single Tinted Primary CTA on GIS & Operasional Toolbars */
+:root .sop-btn-primary {
+  border-radius: 9999px !important;
+  height: 36px;
+  padding: 0 16px !important;
+  background: var(--tint) !important;
+  border: 1px solid var(--tint) !important;
+  color: var(--on-tint) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .sop-btn-primary:hover:not(:disabled) {
+  background: var(--tint-hover) !important;
+  border-color: var(--tint-hover) !important;
+}
+
+:root .sop-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:root .sop-btn-secondary {
+  border-radius: 9999px !important;
+  height: 36px;
+  padding: 0 14px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .sop-btn-secondary:hover:not(:disabled) {
+  border-color: rgba(122, 179, 224, 0.42) !important;
+}
+
+:root .sop-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:root .sop-btn-danger {
+  border-radius: 9999px !important;
+  height: 36px;
+  padding: 0 15px !important;
+}
+
+:root .gis-preview-box {
+  border-radius: 16px !important;
+  overflow: hidden !important;
+  border: 1px solid var(--separator) !important;
+}
+
+:root .gis-batch-pill {
+  border-radius: 9999px !important;
+}
+
+:root .sop-table-wrap,
+:root .sop-region-card,
+:root .sop-kpi-card,
+:root .sop-wa-box,
+:root .sop-sh-summary-box,
+:root .sop-alert-banner {
+  border-radius: 12px !important;
+}
+
+:root .sop-kpi-card strong,
+:root .sop-table td.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------------------
+   15C. KAMUS PAGE (UNIFIED GELAP & TERANG)
+   -------------------------------------------------------------------------- */
+:root .kamus-badge-pill {
+  border-radius: 9999px !important;
+  padding: 4px 12px !important;
+}
+
+:root .kamus-search-card,
+:root .kamus-card-item,
+:root .kamus-empty-state {
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+:root .kamus-card-item {
+  transition:
+    border-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out) !important;
+}
+
+:root .kamus-card-item:hover {
+  border-color: rgba(122, 179, 224, 0.36) !important;
+}
+
+:root[data-theme="light"] .kamus-card-item:hover {
+  border-color: rgba(20, 99, 224, 0.28) !important;
+}
+
+:root .kamus-search-input {
+  border-radius: 9999px !important;
+  height: 40px;
+}
+
+:root .kamus-categories-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--ground-2);
+  border: 1px solid var(--separator);
+  width: fit-content;
+  max-width: 100%;
+}
+
+:root .kamus-cat-pill {
+  border-radius: 9999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--label-2) !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .kamus-cat-pill:active {
+  transform: scale(0.98);
+}
+
+:root[data-theme="nordic-slate"] .kamus-cat-pill.active {
+  background: var(--surface-2) !important;
+  color: var(--label) !important;
+  border-color: rgba(216, 236, 255, 0.16) !important;
+  box-shadow: 0 1px 3px rgba(4, 9, 16, 0.32) !important;
+}
+
+:root[data-theme="light"] .kamus-cat-pill.active {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border-color: rgba(29, 29, 31, 0.08) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+}
+
+:root .kamus-cat-pill.active svg {
+  color: var(--tint);
+}
+
+:root .kamus-results-meta {
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="light"] .kamus-full-content {
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .kamus-card-body {
+  background: var(--surface-2) !important;
+  border-top-color: var(--separator) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   15D. UNIFIED MODAL SHELLS, BACKDROPS, ENTRANCE MOTION & OFFICIAL MAP MODAL
+   -------------------------------------------------------------------------- */
+@keyframes dsModalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+:root .modal-overlay,
+:root .modal-backdrop,
+:root .modal-backdrop-custom,
+:root .kh-modal-overlay,
+:root .fc-adj-modal-backdrop,
+:root .json-preview-overlay,
+:root .custom-period-modal-backdrop,
+:root .kh-confirm-dialog::backdrop {
+  -webkit-backdrop-filter: blur(8px) !important;
+  backdrop-filter: blur(8px) !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root .modal-overlay,
+  :root .modal-backdrop,
+  :root .modal-backdrop-custom,
+  :root .kh-modal-overlay,
+  :root .fc-adj-modal-backdrop,
+  :root .json-preview-overlay,
+  :root .custom-period-modal-backdrop,
+  :root .kh-confirm-dialog::backdrop {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+:root .modal-content,
+:root .modal-dialog,
+:root .modal-dialog-content,
+:root .official-map-modal,
+:root .mat-upload-modal,
+:root .kh-modal-shell,
+:root .kh-confirm-card,
+:root .fc-adj-modal-card,
+:root .download-modal-card,
+:root .station-info-drawer,
+:root .ingestion-modal-container,
+:root .custom-period-modal-card,
+:root .json-preview-modal {
+  border-radius: 18px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--separator) !important;
+  animation: dsModalEnter 160ms var(--ease-out) both;
+}
+
+/* Circular Close Buttons Across All Modals */
+:root .btn-close-compact,
+:root .kh-modal-close-btn,
+:root .fc-adj-close-btn,
+:root .btn-modal-close {
+  border-radius: 9999px !important;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .btn-close-compact:active,
+:root .kh-modal-close-btn:active,
+:root .fc-adj-close-btn:active {
+  transform: scale(0.95);
+}
+
+/* Generator Output (80 Kecamatan) — Segmented Header, Kab/Kota Bar, Rows & Actions */
+:root .official-rec-segmented.ds-segmented {
+  padding: 3px !important;
+}
+
+:root .official-rec-btn.ds-segmented-btn {
+  padding: 5px 11px !important;
+  font-size: 0.72rem !important;
+}
+
+:root[data-theme="nordic-slate"] .official-rec-pdkm.active {
+  background: rgba(227, 169, 75, 0.22) !important;
+  border-color: rgba(227, 169, 75, 0.45) !important;
+  color: #fde68a !important;
+}
+
+:root[data-theme="nordic-slate"] .official-rec-pdcht.active {
+  background: rgba(122, 179, 224, 0.22) !important;
+  border-color: rgba(122, 179, 224, 0.45) !important;
+  color: #9ad0f5 !important;
+}
+
+:root[data-theme="light"] .official-rec-pdkm.active {
+  background: #fef3c7 !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+}
+
+:root[data-theme="light"] .official-rec-pdcht.active {
+  background: #dbeafe !important;
+  border-color: #93c5fd !important;
+  color: #1e40af !important;
+}
+
+:root .kabkot-nav-tabs {
+  border-radius: 12px !important;
+  padding: 6px !important;
+  background: var(--ground-2) !important;
+  border: 1px solid var(--separator) !important;
+}
+
+:root .kabkot-tab-btn {
+  border-radius: 9999px !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .kabkot-tab-btn.active {
+  background: var(--surface-2) !important;
+  border-color: rgba(216, 236, 255, 0.16) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="light"] .kabkot-tab-btn.active {
+  background: var(--surface) !important;
+  border-color: rgba(29, 29, 31, 0.08) !important;
+  color: var(--label) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+}
+
+:root .unified-filter-action-bar {
+  border-radius: 12px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+}
+
+:root .compact-search-input {
+  border-radius: 9999px !important;
+}
+
+:root .streamlined-kecamatan-row {
+  border-radius: 12px !important;
+}
+
+:root .streamlined-status-select,
+:root .fast-bulk-select,
+:root .fc-adj-input {
+  border-radius: 10px !important;
+}
+
+:root .dual-output-action-strip {
+  border-radius: 14px !important;
+}
+
+:root .dual-output-btn-group button {
+  border-radius: 9999px !important;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 130ms var(--ease-out) !important;
+}
+
+:root .dual-output-btn-group button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:root .btn-primary,
+:root .btn-secondary,
+:root .btn-secondary-compact,
+:root .fc-adj-btn-save,
+:root .fc-adj-btn-cancel,
+:root .fc-adj-btn-reset {
+  border-radius: 9999px !important;
+}
+
+/* Strictly preserve crisp white paper sheet for printable BMKG Bulletin Table preview */
+:root .json-preview-modal .bg-white[style*="Arial"] {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}

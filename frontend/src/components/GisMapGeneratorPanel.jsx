@@ -862,7 +862,7 @@ export default function GisMapGeneratorPanel({
 
             <button
               type="button"
-              className="sop-btn-primary"
+              className="sop-btn-secondary"
               disabled={Boolean(downloadingFmt)}
               onClick={() => runDownload('ZIP')}
               title={
