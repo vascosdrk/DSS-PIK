@@ -118,11 +118,14 @@ export default function KpiCards({
 
   return (
     <div className="dual-hazard-kpi-container mb-3">
-      {/* 1. Hazard Summary Header & Capsule Segmented Mode Switcher */}
-      <div className="hazard-summary-bar ds-card flex flex-wrap items-center justify-between gap-3 mb-2.5 bg-white px-3.5 py-2.5 rounded-lg border border-slate-200">
+      {/* 1. Hazard Summary Header & Global Synced Segmented Mode Switcher */}
+      <div className="hazard-summary-bar ds-card flex flex-wrap items-center justify-between gap-3 mb-2 bg-white px-3.5 py-2 rounded-lg border border-slate-200">
         <div className="flex items-center space-x-2">
-          <span className="hazard-summary-heading text-xs font-semibold text-slate-700 tracking-wide uppercase">
-            Ringkasan Status Bahaya
+          <span className="hazard-summary-heading text-xs font-semibold text-slate-700 tracking-wide">
+            Evaluasi 57 Pos Hujan
+          </span>
+          <span className="hazard-scope-pill text-[11px] font-medium text-slate-500">
+            Indikator Observasi &amp; Model
           </span>
         </div>
 

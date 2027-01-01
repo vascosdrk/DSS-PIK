@@ -49,6 +49,7 @@ export default function App() {
 
   // Navigation Tab: 'dashboard' | 'data' | 'sop' | 'kamus'
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [dataCenterInitialSubTab, setDataCenterInitialSubTab] = useState('rainfall');
   const [pendingGisPreset, setPendingGisPreset] = useState(null);
 
   // Icon-Only Vertical Rail Sidebar (open by default on load; toggled strictly by clicking the DSS-PIK logo)
@@ -652,10 +653,105 @@ export default function App() {
     });
   }, [filteredStations, activeHazardTab]);
 
-  const handleOpenOfficialMap = (type = 'PDKM') => {
+  const handleOpenOfficialMap = (type = activeHazardTab) => {
     setOfficialMapType(type);
     setOfficialMapModalOpen(true);
   };
+
+  // Single global hazard switcher syncing KPI, Map (Pos Hujan & Peta Final), Evaluation Table & 80-Kecamatan panel
+  const handleSelectGlobalHazard = useCallback((hz) => {
+    setActiveHazardTab(hz);
+    setSelectedHistoricalKecId(null);
+    const avail = Array.isArray(historicalMapData?.available_hazards)
+      ? historicalMapData.available_hazards
+      : [];
+    if (avail.includes(hz)) {
+      setSelectedSavedHazard(hz);
+    } else if (avail.includes('AMAN') && !avail.includes('PDKM') && !avail.includes('PDCHT')) {
+      setSelectedSavedHazard('AMAN');
+    } else {
+      setSelectedSavedHazard(hz);
+    }
+  }, [historicalMapData]);
+
+  // Helper to jump directly to a specific Pusat Data sub-tab (e.g., from Data Tertinggal or Readiness Strip)
+  const handleNavigateDataCenter = useCallback((subTab = 'rainfall') => {
+    setDataCenterInitialSubTab(subTab);
+    setActiveTab('data');
+  }, []);
+
+  // Linked Kabupaten/Kota setter that normalizes between SavedKecamatanStatusPanel & FilterBar names
+  const handleLinkedKabupatenChange = useCallback((rawKab) => {
+    if (!rawKab || rawKab === 'ALL') {
+      setSelectedKabupaten('ALL');
+      return;
+    }
+    const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
+    const target = norm(rawKab);
+    const match = kabupatenList.find((k) => {
+      const nk = norm(k);
+      return nk === target || nk.includes(target) || target.includes(nk);
+    });
+    setSelectedKabupaten(match || 'ALL');
+  }, [kabupatenList]);
+
+  // Derived 1-Row Kesiapan Rilis Dasarian progress strip (zero extra API calls)
+  const releasePipelineSteps = useMemo(() => {
+    const manualStations = stations.filter(
+      (s) => !(s.is_arg || ['21010603B', '21010802B', '21020402B', '21040101B', '21710501B'].includes(s.station_id))
+    );
+    const obsLagging = Boolean(readinessInfo?.is_lagging);
+    const covPct = readinessInfo?.coverage_percentage != null ? Math.round(readinessInfo.coverage_percentage) : null;
+    const obsState = !readinessInfo ? 'pending' : (!obsLagging && (covPct == null || covPct >= 85) ? 'ok' : 'warn');
+
+    const spiCount = manualStations.filter((s) => typeof s.spi_value_90d === 'number').length;
+    const spiTotal = manualStations.length || 52;
+    const spiState = stations.length === 0 ? 'pending' : (spiCount >= Math.round(spiTotal * 0.85) ? 'ok' : 'warn');
+
+    const ecmwfCount = manualStations.filter(
+      (s) => typeof s.prob_below20 === 'number' || typeof s.prob_above150 === 'number'
+    ).length;
+    const ecmwfState = stations.length === 0 ? 'pending' : (ecmwfCount >= Math.round(spiTotal * 0.85) ? 'ok' : 'warn');
+
+    const hasFinal = Boolean(historicalMapData?.has_saved_maps);
+    const savedList = Array.isArray(historicalMapData?.available_hazards) ? historicalMapData.available_hazards : [];
+    const finalState = historicalLoading ? 'pending' : (hasFinal ? 'ok' : 'warn');
+
+    return [
+      {
+        id: 'obs-ch',
+        label: '1. Obs CH',
+        detail: obsLagging ? 'Tertinggal' : (covPct != null ? `${covPct}%` : ''),
+        state: obsState,
+        title: 'Klik untuk membuka Data Curah Hujan di Pusat Data',
+        onClick: () => handleNavigateDataCenter('rainfall'),
+      },
+      {
+        id: 'spi',
+        label: '2. SPI',
+        detail: stations.length > 0 ? `${spiCount}/${spiTotal}` : '',
+        state: spiState,
+        title: 'Klik untuk membuka Data SPI di Pusat Data',
+        onClick: () => handleNavigateDataCenter('spi'),
+      },
+      {
+        id: 'ecmwf',
+        label: '3. ECMWF',
+        detail: stations.length > 0 ? `${ecmwfCount}/${spiTotal}` : '',
+        state: ecmwfState,
+        title: 'Klik untuk membuka Data Probabilitas & Deterministik di Pusat Data',
+        onClick: () => handleNavigateDataCenter('probability'),
+      },
+      {
+        id: 'final-80',
+        label: '4. Final 80 Kec',
+        detail: hasFinal ? savedList.join('/') : 'Belum',
+        state: finalState,
+        title: 'Klik untuk meninjau & menyimpan Keputusan Final 80 Kecamatan',
+        onClick: () => handleOpenOfficialMap(activeHazardTab),
+      },
+    ];
+  }, [stations, readinessInfo, historicalMapData, historicalLoading, activeHazardTab, handleNavigateDataCenter]);
 
   const currentPeriodLabel = useMemo(() => {
     const p = periods.find((x) => x.period_id === selectedPeriodId);
@@ -716,8 +812,10 @@ export default function App() {
             onSelectPeriod={handleSelectPeriod}
             onSwitchToRealtime={handleSwitchToRealtime}
             periodLoading={loading}
-            onOpenOfficialMap={handleOpenOfficialMap}
+            onOpenOfficialMap={() => handleOpenOfficialMap(activeHazardTab)}
             readinessInfo={readinessInfo}
+            onNavigateDataCenter={handleNavigateDataCenter}
+            pipelineSteps={releasePipelineSteps}
           />
 
           {/* Main Content Area */}
@@ -833,7 +931,7 @@ export default function App() {
                   pdkmCounts={pdkmCounts}
                   pdchtCounts={pdchtCounts}
                   activeHazardTab={activeHazardTab}
-                  onSelectHazardTab={setActiveHazardTab}
+                  onSelectHazardTab={handleSelectGlobalHazard}
                   pdchtResolutions={pdchtResolutions}
                   onTogglePdchtResolution={handleTogglePdchtResolution}
                   pdchtResolution={pdchtResolution}
@@ -899,12 +997,16 @@ export default function App() {
                           error={historicalError}
                           historicalData={historicalMapData}
                           selectedHazard={selectedSavedHazard}
+                          activeGlobalHazard={activeHazardTab}
                           onSelectHazard={(hz) => {
                             setSelectedSavedHazard(hz);
                             setSelectedHistoricalKecId(null);
                           }}
                           selectedKecamatanId={selectedHistoricalKecId}
                           onSelectKecamatan={(kec) => handleSelectHistoricalKecamatan(kec, true)}
+                          externalKabkot={selectedKabupaten}
+                          onExternalKabkotChange={handleLinkedKabupatenChange}
+                          onOpenGenerator={() => handleOpenOfficialMap(activeHazardTab)}
                         />
                       ) : selectedStationId ? (
                         <StationDetailDrawer
@@ -985,6 +1087,7 @@ export default function App() {
                       onSelectStation={(stn) => setSelectedStationId(stn.station_id)}
                       prevDasarianLabel={meta?.prev_dasarian_label}
                       periodId={selectedPeriodId}
+                      activeHazardTab={activeHazardTab}
                     />
                   </div>
                 )}
@@ -999,6 +1102,8 @@ export default function App() {
         <main className="main-content data-tab-main">
           <ErrorBoundary name="Pusat Data (Data Center)">
             <DataCenter
+              key={`dc-${dataCenterInitialSubTab}`}
+              initialSubTab={dataCenterInitialSubTab}
               activePeriodId={selectedPeriodId}
               onDataIngestionCommitted={(commitRes) => {
                 // Instantly sync dashboard evaluation, HTH, maps, and period readiness without manual reload

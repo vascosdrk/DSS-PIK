@@ -5417,3 +5417,866 @@
   background-color: #ffffff !important;
   color: #000000 !important;
 }
+
+
+/* ============================================================================
+   16. SPRINT 2.19 — WORKFLOW UX OPTIMIZATION, COMPACT ABOVE-THE-FOLD LAYOUT,
+       EXHAUSTIVE MODAL/POPUP THEMING & GLOBAL TABLE DATA CENTERING
+   ========================================================================== */
+
+/* ----------------------------------------------------------------------------
+   16A. READABLE SHORT LABELS ON LEFT SIDEBAR RAIL (74px DESKTOP)
+   -------------------------------------------------------------------------- */
+:root {
+  --sidebar-rail-width: 76px;
+}
+
+:root .sidebar-rail-btn,
+:root .sidebar-rail-item {
+  width: 60px !important;
+  height: auto !important;
+  min-height: 50px;
+  padding: 7px 4px 6px !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+}
+
+:root .sidebar-rail-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ----------------------------------------------------------------------------
+   16B. COMPACT ABOVE-THE-FOLD DASHBOARD STACK, READINESS STRIP & WARNING BAR
+   -------------------------------------------------------------------------- */
+:root .institutional-banner.compact-operational-bar {
+  margin: 10px 20px 0 20px !important;
+  padding: 10px 16px !important;
+  gap: 8px !important;
+}
+
+@media (max-width: 1440px) {
+  :root .institutional-banner.compact-operational-bar {
+    margin: 8px 16px 0 16px !important;
+    padding: 9px 14px !important;
+  }
+}
+
+:root .main-content {
+  padding: 10px 20px 18px !important;
+  gap: 10px !important;
+}
+
+@media (max-width: 1440px) {
+  :root .main-content {
+    padding: 8px 16px 14px !important;
+    gap: 8px !important;
+  }
+}
+
+/* Secondary Generator Output Shortcut on Top Strip (avoids competing primary blue CTA) */
+:root .btn-official-map-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+  color: var(--label);
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 130ms var(--ease-out);
+}
+
+:root .btn-official-map-shortcut:hover {
+  border-color: var(--tint);
+  color: var(--tint-text);
+}
+
+:root .btn-official-map-shortcut:active {
+  transform: scale(0.98);
+}
+
+/* Actionable Readiness Badge (Data Tertinggal / Parsial -> Pusat Data CH) */
+:root .readiness-clickable-badge {
+  cursor: pointer;
+  transition:
+    transform 140ms var(--ease-out),
+    filter 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
+}
+
+:root .readiness-clickable-badge:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+:root .readiness-clickable-badge:active {
+  transform: scale(0.98);
+}
+
+/* Compact 1-Row Kesiapan Rilis Dasarian Progress Strip */
+:root .release-readiness-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--separator);
+}
+
+:root .release-readiness-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--label-3);
+  white-space: nowrap;
+}
+
+:root .release-readiness-steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+:root .release-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  border: 1px solid var(--separator);
+  background: var(--surface-2);
+  color: var(--label-2);
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 130ms var(--ease-out);
+}
+
+:root .release-step-pill:hover {
+  border-color: var(--tint);
+}
+
+:root .release-step-pill:active {
+  transform: scale(0.98);
+}
+
+:root .release-step-detail {
+  font-size: 0.67rem;
+  opacity: 0.88;
+  font-variant-numeric: tabular-nums;
+}
+
+:root .release-step-arrow {
+  color: var(--label-4);
+  flex-shrink: 0;
+}
+
+:root[data-theme="nordic-slate"] .release-step-pill.step-ok {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.34);
+  color: #6ee7b7;
+}
+
+:root[data-theme="nordic-slate"] .release-step-pill.step-warn {
+  background: rgba(227, 169, 75, 0.14);
+  border-color: rgba(227, 169, 75, 0.38);
+  color: #fde68a;
+}
+
+:root[data-theme="light"] .release-step-pill.step-ok {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+:root[data-theme="light"] .release-step-pill.step-warn {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+/* Slim Single-Line Collapsible Operational Warning Strip */
+:root .period-lagging-warning-bar.warning-collapsible {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+:root .warning-collapse-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 0.75rem;
+  line-height: 1.38;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root .warning-collapsible.collapsed .warning-collapse-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root .warning-collapsible.expanded .warning-collapse-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+}
+
+:root .warning-collapse-chevron {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.8;
+}
+
+/* Compact 6-Card KPI Instrument Strip (~32% shorter so Map & 80 Kec sit above the fold) */
+:root .dual-hazard-kpi-container {
+  margin-bottom: 0 !important;
+}
+
+:root .hazard-summary-bar {
+  padding: 8px 14px !important;
+  margin-bottom: 8px !important;
+}
+
+:root .hazard-scope-pill {
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+  color: var(--label-3) !important;
+}
+
+:root .kpi-grid {
+  gap: 10px !important;
+}
+
+:root .kpi-card {
+  padding: 10px 13px 9px !important;
+  border-radius: 14px !important;
+}
+
+:root .kpi-card-header {
+  margin-bottom: 4px !important;
+}
+
+:root .kpi-card-title {
+  font-size: 0.73rem !important;
+}
+
+:root .kpi-icon-wrapper {
+  width: 26px !important;
+  height: 26px !important;
+}
+
+:root .kpi-card-body {
+  margin: 0 0 5px 0 !important;
+}
+
+:root .kpi-count {
+  font-size: 1.52rem !important;
+  line-height: 1.05 !important;
+}
+
+:root .kpi-card-footer {
+  padding-top: 5px !important;
+}
+
+:root .kpi-desc {
+  font-size: 0.69rem !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root .filter-bar {
+  padding: 8px 14px !important;
+  border-radius: 14px !important;
+}
+
+/* Keputusan Final 80 Kecamatan Header & Contextual Primary CTA */
+:root .kec-final-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px !important;
+}
+
+:root .kec-final-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+:root .kec-final-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:root .kec-saved-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  font-size: 0.67rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="nordic-slate"] .kec-saved-pill.saved-ok {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  color: #6ee7b7;
+}
+
+:root[data-theme="nordic-slate"] .kec-saved-pill.saved-pending {
+  background: rgba(227, 169, 75, 0.14);
+  border: 1px solid rgba(227, 169, 75, 0.36);
+  color: #fde68a;
+}
+
+:root[data-theme="light"] .kec-saved-pill.saved-ok {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+:root[data-theme="light"] .kec-saved-pill.saved-pending {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+:root .btn-kec-generate-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 31px;
+  padding: 0 13px !important;
+  font-size: 0.73rem !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Quiet Synced Hazard Pill inside MapFloating Controls */
+:root[data-theme="nordic-slate"] .map-synced-mode-pill.mode-pdkm {
+  background: rgba(227, 169, 75, 0.22);
+  color: #fde68a;
+}
+
+:root[data-theme="nordic-slate"] .map-synced-mode-pill.mode-pdcht {
+  background: rgba(122, 179, 224, 0.22);
+  color: #bae6fd;
+}
+
+:root[data-theme="nordic-slate"] .map-synced-mode-pill.mode-aman {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+:root[data-theme="light"] .map-synced-mode-pill.mode-pdkm {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+:root[data-theme="light"] .map-synced-mode-pill.mode-pdcht {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+:root[data-theme="light"] .map-synced-mode-pill.mode-aman {
+  background: #dcfce7;
+  color: #166534;
+}
+
+/* Vertical Compacting on DailyRainfallTable & GIS Panel */
+:root .rainfall-header-compact {
+  padding: 10px 16px !important;
+}
+
+:root .rainfall-title-inline-stack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+:root .rainfall-inline-summary-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+:root .rainfall-summary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+  font-size: 0.72rem;
+  color: var(--tint-text);
+  font-variant-numeric: tabular-nums;
+}
+
+:root .rainfall-summary-pill-lbl {
+  color: var(--label-3);
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+:root .rainfall-toolbar {
+  padding: 9px 14px !important;
+  gap: 7px !important;
+}
+
+:root .rainfall-legend-bar {
+  padding-top: 6px !important;
+  gap: 6px 12px !important;
+}
+
+:root .spreadsheet-wrapper {
+  max-height: calc(100vh - 295px) !important;
+}
+
+:root .gis-panel {
+  padding: 12px 16px !important;
+  gap: 10px !important;
+}
+
+:root .gis-panel .sop-panel-head {
+  padding-bottom: 8px !important;
+}
+
+:root .gis-controls-card {
+  padding: 10px 14px !important;
+  gap: 8px !important;
+}
+
+:root .gis-action-bar {
+  padding-top: 8px !important;
+}
+
+/* ----------------------------------------------------------------------------
+   16C. HthTable FOCUS MODE & OfficialMapModal TWO-ZONE FOOTER CLARITY
+   -------------------------------------------------------------------------- */
+:root .hth-focus-toggle.ds-segmented {
+  flex-shrink: 0;
+}
+
+:root .hth-focus-btn.ds-segmented-btn {
+  padding: 5px 13px !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+}
+
+:root .official-two-zone-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px 16px !important;
+  padding: 10px 14px !important;
+}
+
+:root .official-action-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:root .official-zone-label {
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--label-3);
+  letter-spacing: -0.005em;
+}
+
+:root .official-zone-divider {
+  width: 1px;
+  align-self: stretch;
+  min-height: 36px;
+  background: var(--separator);
+  flex-shrink: 0;
+}
+
+@media (max-width: 820px) {
+  :root .official-zone-divider {
+    display: none;
+  }
+}
+
+:root .btn-official-primary-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 15px !important;
+  font-size: 0.77rem !important;
+  cursor: pointer;
+}
+
+:root .btn-official-secondary-hz {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  color: var(--label);
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 130ms var(--ease-out);
+}
+
+:root .btn-official-secondary-hz:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--tint);
+}
+
+:root .btn-official-secondary-hz.btn-hz-pdkm svg {
+  color: #e3a94b;
+}
+
+:root .btn-official-secondary-hz.btn-hz-pdcht svg {
+  color: var(--tint);
+}
+
+:root .btn-official-secondary-hz.btn-hz-aman svg {
+  color: #34d399;
+}
+
+:root[data-theme="light"] .btn-official-secondary-hz.btn-hz-pdkm svg {
+  color: #b45309;
+}
+
+:root[data-theme="light"] .btn-official-secondary-hz.btn-hz-aman svg {
+  color: #15803d;
+}
+
+/* ----------------------------------------------------------------------------
+   16D. EXHAUSTIVE 100% MODAL, GENERATOR, DRAWER, DROPZONE, TOAST & POPUP COVERAGE
+   -------------------------------------------------------------------------- */
+
+/* All Tailwind-based Modals (DataDownloadModal, SpiGeneratorModal, RainfallInputModal,
+   EcmwfForecastInputModal, RainfallManagementTab, OperationalDataManager) */
+:root .fixed.inset-0[class*="bg-slate-900"] {
+  -webkit-backdrop-filter: blur(8px) !important;
+  backdrop-filter: blur(8px) !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root .fixed.inset-0[class*="bg-slate-900"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+:root .fixed.inset-0[class*="bg-slate-900"] > div {
+  border-radius: 18px !important;
+  border-color: var(--separator) !important;
+  animation: dsModalEnter 160ms var(--ease-out) both;
+}
+
+/* Native date/select controls color-scheme alignment */
+:root[data-theme="nordic-slate"] input[type="date"],
+:root[data-theme="nordic-slate"] select {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] input[type="date"],
+:root[data-theme="light"] select {
+  color-scheme: light;
+}
+
+/* Exhaustive App.css Modal/Drawer/Wizard/Input/Toast/Badge Dark-Mode Coverage */
+:root[data-theme="nordic-slate"] .drawer-icon-box,
+:root[data-theme="nordic-slate"] .connection-probe-icon-box,
+:root[data-theme="nordic-slate"] .badge-manual-info,
+:root[data-theme="nordic-slate"] .badge-cat-c,
+:root[data-theme="nordic-slate"] .readiness-candidate-badge,
+:root[data-theme="nordic-slate"] .chip-pb20,
+:root[data-theme="nordic-slate"] .badge-validation-status.badge-verified,
+:root[data-theme="nordic-slate"] .metric-box.bg-emerald,
+:root[data-theme="nordic-slate"] .metric-card.border-green,
+:root[data-theme="nordic-slate"] .input-help-banner,
+:root[data-theme="nordic-slate"] .result-success-box,
+:root[data-theme="nordic-slate"] .map-guidance-card,
+:root[data-theme="nordic-slate"] .publish-success-banner,
+:root[data-theme="nordic-slate"] .type-select-card.active,
+:root[data-theme="nordic-slate"] .format-radio-card.active {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(52, 211, 153, 0.38) !important;
+  color: #6ee7b7 !important;
+}
+
+:root[data-theme="nordic-slate"] .metric-box.bg-blue,
+:root[data-theme="nordic-slate"] .chip-pa,
+:root[data-theme="nordic-slate"] .badge-inherited-pill,
+:root[data-theme="nordic-slate"] .badge-arg-info {
+  background: rgba(122, 179, 224, 0.16) !important;
+  border-color: rgba(122, 179, 224, 0.38) !important;
+  color: #9ad0f5 !important;
+}
+
+:root[data-theme="nordic-slate"] .badge-validation-status.badge-unverified,
+:root[data-theme="nordic-slate"] .badge-cat-d,
+:root[data-theme="nordic-slate"] .badge-hth-uncertain,
+:root[data-theme="nordic-slate"] .badge-diff-status.status-updated,
+:root[data-theme="nordic-slate"] .badge-commit-status.status-partial,
+:root[data-theme="nordic-slate"] .badge-override-active,
+:root[data-theme="nordic-slate"] .badge-conflict-warning,
+:root[data-theme="nordic-slate"] .range-cutoff-notice,
+:root[data-theme="nordic-slate"] .preview-diff-alert-box,
+:root[data-theme="nordic-slate"] .metric-card.border-amber,
+:root[data-theme="nordic-slate"] .error-boundary-icon-box,
+:root[data-theme="nordic-slate"] .error-boundary-msg-box,
+:root[data-theme="nordic-slate"] .regency-override-input-row,
+:root[data-theme="nordic-slate"] .regency-conflict-banner,
+:root[data-theme="nordic-slate"] .btn-opt-pill.ttu {
+  background: rgba(227, 169, 75, 0.16) !important;
+  border-color: rgba(227, 169, 75, 0.42) !important;
+  color: #fde68a !important;
+}
+
+:root[data-theme="nordic-slate"] .preview-invalid-alert-box,
+:root[data-theme="nordic-slate"] .map-error-banner,
+:root[data-theme="nordic-slate"] .btn-opt-pill.clear {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(248, 113, 113, 0.44) !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="nordic-slate"] .status-filter-pills,
+:root[data-theme="nordic-slate"] .table-search-box,
+:root[data-theme="nordic-slate"] .eval-arg,
+:root[data-theme="nordic-slate"] .eval-status-banner.status-insufficient,
+:root[data-theme="nordic-slate"] .rainfall-obs-period-badge,
+:root[data-theme="nordic-slate"] .badge-cat-a,
+:root[data-theme="nordic-slate"] .badge-diff-status.status-identical,
+:root[data-theme="nordic-slate"] .summary-pill,
+:root[data-theme="nordic-slate"] .empty-kecamatan-notice,
+:root[data-theme="nordic-slate"] .btn-scroll-top-banner,
+:root[data-theme="nordic-slate"] .btn-opt-pill,
+:root[data-theme="nordic-slate"] .btn-opt-pill.zero,
+:root[data-theme="nordic-slate"] .pill-btn.active {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .row-input-filled,
+:root[data-theme="nordic-slate"] .input-cell-daily.filled {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(52, 211, 153, 0.42) !important;
+  color: #a7f3d0 !important;
+}
+
+:root[data-theme="nordic-slate"] .row-input-empty:hover,
+:root[data-theme="nordic-slate"] .row-input-filled:hover,
+:root[data-theme="nordic-slate"] .btn-eval-action:hover,
+:root[data-theme="nordic-slate"] .btn-scroll-top-banner:hover {
+  background: #2b3648 !important;
+}
+
+:root[data-theme="nordic-slate"] .input-cell-dasarian,
+:root[data-theme="nordic-slate"] .input-cell-dasarian:hover,
+:root[data-theme="nordic-slate"] .input-cell-dasarian:focus {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .regency-select.unselected,
+:root[data-theme="nordic-slate"] .regency-select.status-tidak_ada_data,
+:root[data-theme="nordic-slate"] .regency-type-select {
+  background: var(--surface-2) !important;
+  border-color: var(--separator) !important;
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .regency-select.status-tidak_ada_peringatan,
+:root[data-theme="nordic-slate"] .regency-type-select.type-none {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border-color: rgba(52, 211, 153, 0.42) !important;
+  color: #6ee7b7 !important;
+}
+
+:root[data-theme="nordic-slate"] .regency-select.status-waspada,
+:root[data-theme="nordic-slate"] .regency-type-select.type-pdkm {
+  background: rgba(234, 179, 8, 0.2) !important;
+  border-color: rgba(250, 204, 21, 0.44) !important;
+  color: #fde047 !important;
+}
+
+:root[data-theme="nordic-slate"] .regency-select.status-siaga {
+  background: rgba(249, 115, 22, 0.22) !important;
+  border-color: rgba(251, 146, 60, 0.45) !important;
+  color: #fdba74 !important;
+}
+
+:root[data-theme="nordic-slate"] .regency-select.status-awas {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.48) !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme="nordic-slate"] .regency-type-select.type-pdcht {
+  background: rgba(122, 179, 224, 0.2) !important;
+  border-color: rgba(122, 179, 224, 0.44) !important;
+  color: #9ad0f5 !important;
+}
+
+/* Leaflet Station Popups & Tooltips under Nordic Slate */
+:root[data-theme="nordic-slate"] .dsspik-leaflet-popup .leaflet-popup-content-wrapper {
+  background: var(--surface) !important;
+  color: var(--label) !important;
+  border: 1px solid var(--separator) !important;
+  border-radius: 14px !important;
+}
+
+:root[data-theme="nordic-slate"] .dsspik-leaflet-popup .popup-k,
+:root[data-theme="nordic-slate"] .drawer-subtitle,
+:root[data-theme="nordic-slate"] .drawer-subtitle-compact,
+:root[data-theme="nordic-slate"] .modal-subtitle {
+  color: var(--label-2) !important;
+}
+
+:root[data-theme="nordic-slate"] .dsspik-leaflet-popup .popup-v {
+  color: var(--label) !important;
+}
+
+:root[data-theme="nordic-slate"] .dsspik-leaflet-popup .popup-btn-detail {
+  background: var(--tint) !important;
+  color: var(--on-tint) !important;
+  border-radius: 9999px !important;
+}
+
+:root[data-theme="nordic-slate"] .leaflet-tooltip {
+  background: var(--lens-solid) !important;
+  color: var(--label) !important;
+  border-color: var(--separator) !important;
+  border-radius: 8px !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-close-drawer {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--separator) !important;
+  color: var(--label-2) !important;
+  border-radius: 9999px !important;
+}
+
+:root[data-theme="nordic-slate"] .btn-close-drawer:hover {
+  background: rgba(239, 68, 68, 0.2) !important;
+  color: #fca5a5 !important;
+}
+
+/* ----------------------------------------------------------------------------
+   16E. GLOBAL TABLE DATA CELL CENTERING (BOTH GELAP & TERANG)
+        Centers all values, dates, metrics, badges & action cells while keeping
+        descriptive text/identifier columns cleanly left-aligned.
+   -------------------------------------------------------------------------- */
+:root table:not(.bulletin-print-table) thead th,
+:root table:not(.bulletin-print-table) tbody td {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+/* Preserve clean left alignment strictly for multi-word descriptive / identifier columns */
+:root table:not(.bulletin-print-table) th.col-align-left,
+:root table:not(.bulletin-print-table) td.col-align-left,
+:root table:not(.bulletin-print-table) th.prob-v2-col-name,
+:root table:not(.bulletin-print-table) td.prob-v2-col-name,
+:root table:not(.bulletin-print-table) th.mat-fname-cell,
+:root table:not(.bulletin-print-table) td.mat-fname-cell,
+:root table:not(.bulletin-print-table) td:has(.reason-narrative-text),
+:root table:not(.bulletin-print-table) td:has(.stn-cell),
+:root table:not(.bulletin-print-table) .sop-table td:nth-child(3):not(.num):not(.center),
+:root table:not(.bulletin-print-table) .sop-table th:nth-child(3):not(.num):not(.center) {
+  text-align: left !important;
+  vertical-align: middle !important;
+}
+
+/* Preserve left alignment for explicit left-aligned text columns in OperationalDataManager / ExternalApiTab */
+:root .data-panel-fade-in table thead th.text-left,
+:root .data-panel-fade-in table tbody td.text-left {
+  text-align: left !important;
+}
+
+/* Center inner flex/inline-flex containers & numeric spans inside centered table cells */
+:root table:not(.bulletin-print-table) thead th:not(.col-align-left):not(.prob-v2-col-name):not(.text-left) .th-flex {
+  justify-content: center !important;
+}
+
+:root table:not(.bulletin-print-table) td .hth-bar-cell,
+:root table:not(.bulletin-print-table) td .spi-cell-container,
+:root table:not(.bulletin-print-table) td .eval-actions-cell,
+:root table:not(.bulletin-print-table) td .fc-cell-val-wrap,
+:root table:not(.bulletin-print-table) td .spi-date-cell-wrap {
+  justify-content: center !important;
+  margin-inline: auto;
+}
+
+:root .prob-v2-val,
+:root .ensmean-val-mm {
+  text-align: center !important;
+  margin-inline: auto;
+}
+
+:root .prob-v2-table thead th.col-num,
+:root .prob-v2-table tbody td.col-num,
+:root .sop-table th.num,
+:root .sop-table td.num,
+:root .spreadsheet-row td {
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Protect printable BMKG Bulletin Table preview inside OfficialMapModal */
+:root .json-preview-modal .bg-white[style*="Arial"] table td {
+  text-align: left !important;
+  vertical-align: top !important;
+}
+
+:root .json-preview-modal .bg-white[style*="Arial"] table th {
+  text-align: center !important;
+  vertical-align: middle !important;
+}

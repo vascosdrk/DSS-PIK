@@ -1375,96 +1375,114 @@ export default function OfficialMapModal({
             </div>
           )}
 
-          {/* Primary Output Functions: Generate PDKM | Generate PDCHT | Generate AMAN | Generate JSON | Generate Tabel */}
-          <div className="dual-output-action-strip">
-            <div className="dual-output-btn-group flex-wrap">
-              <button
-                type="button"
-                className="btn-dual-generate-map btn-peta-pdkm"
-                onClick={() => handleGenerateJpg('PDKM')}
-                disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
-              >
-                {generatingJpgHazard === 'PDKM' ? (
-                  <>
-                    <Loader2 size={15} className="spin" />
-                    <span>Memproses PDKM...</span>
-                  </>
-                ) : (
-                  <>
-                    <Map size={15} />
-                    <span>Generate PDKM</span>
-                  </>
-                )}
-              </button>
+          {/* Clear Two-Zone Action Bar: Kiri (Keputusan & Peta Final) | Kanan (Ekspor Dokumen) */}
+          <div className="dual-output-action-strip official-two-zone-bar">
+            <div className="official-action-zone official-zone-decision">
+              <span className="official-zone-label">Keputusan &amp; Peta Final</span>
+              <div className="dual-output-btn-group flex-wrap">
+                <button
+                  type="button"
+                  className={
+                    activeRecPreset === 'PDCHT'
+                      ? 'btn-official-secondary-hz btn-hz-pdkm'
+                      : 'btn-official-primary-action ds-btn-primary'
+                  }
+                  onClick={() => handleGenerateJpg('PDKM')}
+                  disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
+                >
+                  {generatingJpgHazard === 'PDKM' ? (
+                    <>
+                      <Loader2 size={14} className="spin" />
+                      <span>Memproses PDKM...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Map size={14} />
+                      <span>Generate PDKM</span>
+                    </>
+                  )}
+                </button>
 
-              <button
-                type="button"
-                className="btn-dual-generate-map btn-peta-pdcht"
-                onClick={() => handleGenerateJpg('PDCHT')}
-                disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
-              >
-                {generatingJpgHazard === 'PDCHT' ? (
-                  <>
-                    <Loader2 size={15} className="spin" />
-                    <span>Memproses PDCHT...</span>
-                  </>
-                ) : (
-                  <>
-                    <Map size={15} />
-                    <span>Generate PDCHT</span>
-                  </>
-                )}
-              </button>
+                <button
+                  type="button"
+                  className={
+                    activeRecPreset === 'PDCHT'
+                      ? 'btn-official-primary-action ds-btn-primary'
+                      : 'btn-official-secondary-hz btn-hz-pdcht'
+                  }
+                  onClick={() => handleGenerateJpg('PDCHT')}
+                  disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
+                >
+                  {generatingJpgHazard === 'PDCHT' ? (
+                    <>
+                      <Loader2 size={14} className="spin" />
+                      <span>Memproses PDCHT...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Map size={14} />
+                      <span>Generate PDCHT</span>
+                    </>
+                  )}
+                </button>
 
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#15803d] hover:bg-[#166534] text-white font-semibold text-xs transition-colors disabled:opacity-60"
-                onClick={handleGenerateAman}
-                disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
-                title="Tetapkan seluruh 80 kecamatan berstatus AMAN tanpa membuat peta JPG"
-              >
-                <CheckCircle2 size={15} />
-                <span>Generate AMAN</span>
-              </button>
+                <button
+                  type="button"
+                  className="btn-official-secondary-hz btn-hz-aman"
+                  onClick={handleGenerateAman}
+                  disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
+                  title="Tetapkan seluruh 80 kecamatan berstatus AMAN tanpa membuat peta JPG"
+                >
+                  <CheckCircle2 size={14} />
+                  <span>Generate AMAN</span>
+                </button>
+              </div>
+            </div>
 
-              <button
-                type="button"
-                className="btn-dual-generate-json"
-                onClick={handleGenerateJson}
-                disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
-              >
-                {generatingJson ? (
-                  <>
-                    <Loader2 size={14} className="spin" />
-                    <span>Memproses JSON...</span>
-                  </>
-                ) : (
-                  <>
-                    <Code2 size={14} />
-                    <span>Generate JSON</span>
-                  </>
-                )}
-              </button>
+            <div className="official-zone-divider" aria-hidden="true" />
 
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-semibold text-xs transition-colors disabled:opacity-60"
-                onClick={handleGenerateTable}
-                disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
-                title="Buat tabel status peringatan dini resmi BMKG (.docx & salin ke Word)"
-              >
-                {generatingTable ? (
-                  <>
-                    <Loader2 size={14} className="spin" />
-                    <span>Memproses Tabel...</span>
-                  </>
-                ) : (
-                  <>
-                    <Table2 size={14} />
-                    <span>Generate Tabel</span>
-                  </>
-                )}
-              </button>
+            <div className="official-action-zone official-zone-export">
+              <span className="official-zone-label">Ekspor Dokumen</span>
+              <div className="dual-output-btn-group flex-wrap">
+                <button
+                  type="button"
+                  className="btn-dual-generate-json"
+                  onClick={handleGenerateJson}
+                  disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
+                >
+                  {generatingJson ? (
+                    <>
+                      <Loader2 size={14} className="spin" />
+                      <span>Memproses JSON...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Code2 size={14} />
+                      <span>Generate JSON (SIH3)</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-dual-generate-json"
+                  onClick={handleGenerateTable}
+                  disabled={Boolean(generatingJpgHazard) || generatingJson || generatingTable || loadingRecs}
+                  title="Buat tabel status peringatan dini resmi BMKG (.docx & salin ke Word)"
+                >
+                  {generatingTable ? (
+                    <>
+                      <Loader2 size={14} className="spin" />
+                      <span>Memproses Tabel...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Table2 size={14} />
+                      <span>Generate Tabel (.docx)</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Database,
   Calendar,
@@ -9,7 +9,10 @@ import {
   AlertCircle,
   Clock,
   Radio,
-  Globe
+  ChevronDown,
+  ChevronUp,
+  ChevronRight,
+  ArrowUpRight,
 } from 'lucide-react';
 import PeriodSelector from './PeriodSelector';
 
@@ -24,7 +27,10 @@ export default function SimulationBanner({
   periodLoading = false,
   onOpenOfficialMap,
   readinessInfo = null,
+  onNavigateDataCenter,
+  pipelineSteps = [],
 }) {
+  const [warningExpanded, setWarningExpanded] = useState(false);
   if (!meta && (!periods || periods.length === 0)) return null;
 
   const formatDateIndo = (dateStr) => {
@@ -70,24 +76,42 @@ export default function SimulationBanner({
 
   if (isLagging || readinessStatus === 'LAGGING') {
     readinessBadge = (
-      <span className="readiness-status-badge badge-lagging" title="Data observasi di database belum mencapai tanggal cutoff periode ini">
+      <button
+        type="button"
+        className="readiness-status-badge badge-lagging readiness-clickable-badge"
+        onClick={() => onNavigateDataCenter && onNavigateDataCenter('rainfall')}
+        title="Klik untuk perbarui data curah hujan di Pusat Data"
+      >
         <AlertTriangle size={12} />
         <span>Data Tertinggal</span>
-      </span>
+        <ArrowUpRight size={11} className="opacity-80" />
+      </button>
     );
   } else if (readinessStatus === 'PARTIAL') {
     readinessBadge = (
-      <span className="readiness-status-badge badge-partial" title="Sebagian data stasiun/SPI belum lengkap">
+      <button
+        type="button"
+        className="readiness-status-badge badge-partial readiness-clickable-badge"
+        onClick={() => onNavigateDataCenter && onNavigateDataCenter('rainfall')}
+        title="Klik untuk perbarui data curah hujan di Pusat Data"
+      >
         <AlertCircle size={12} />
         <span>Parsial ({coveragePct}%)</span>
-      </span>
+        <ArrowUpRight size={11} className="opacity-80" />
+      </button>
     );
   } else if (readinessStatus === 'NOT_READY') {
     readinessBadge = (
-      <span className="readiness-status-badge badge-not-ready" title="Data belum mencukupi untuk evaluasi">
+      <button
+        type="button"
+        className="readiness-status-badge badge-not-ready readiness-clickable-badge"
+        onClick={() => onNavigateDataCenter && onNavigateDataCenter('rainfall')}
+        title="Klik untuk perbarui data curah hujan di Pusat Data"
+      >
         <AlertCircle size={12} />
         <span>Belum Siap</span>
-      </span>
+        <ArrowUpRight size={11} className="opacity-80" />
+      </button>
     );
   }
 
@@ -133,13 +157,13 @@ export default function SimulationBanner({
           </div>
         </div>
 
-        {/* Single Generator Output Access Button */}
+        {/* Secondary Generator Output Shortcut (Primary CTA lives contextually in 80-Kecamatan panel) */}
         <div className="banner-action-buttons">
           <button
             type="button"
-            className="btn-official-map btn-pdkm"
+            className="btn-official-map-shortcut"
             onClick={() => onOpenOfficialMap && onOpenOfficialMap()}
-            title="Buka Generator Output Peta JPG & JSON Peringatan Dini"
+            title="Buka Generator Output Peta JPG, JSON & Tabel 80 Kecamatan"
           >
             <Map size={14} />
             <span>Generator Output</span>
@@ -147,29 +171,70 @@ export default function SimulationBanner({
         </div>
       </div>
 
-      {/* Operational Warning Alert Banner or Upcoming Forecast Period Banner */}
+      {/* Compact 1-Row Kesiapan Rilis Dasarian Strip (derived from existing loaded state) */}
+      {Array.isArray(pipelineSteps) && pipelineSteps.length > 0 && (
+        <div className="release-readiness-strip" aria-label="Kesiapan Rilis Dasarian">
+          <span className="release-readiness-label">Kesiapan Rilis:</span>
+          <div className="release-readiness-steps">
+            {pipelineSteps.map((step, idx) => (
+              <React.Fragment key={step.id}>
+                <button
+                  type="button"
+                  className={`release-step-pill step-${step.state}`}
+                  onClick={step.onClick}
+                  title={step.title}
+                >
+                  {step.state === 'ok' ? (
+                    <CheckCircle2 size={12} />
+                  ) : step.state === 'warn' ? (
+                    <AlertTriangle size={12} />
+                  ) : (
+                    <Clock size={12} />
+                  )}
+                  <span className="release-step-name">{step.label}</span>
+                  {step.detail && <span className="release-step-detail font-mono">{step.detail}</span>}
+                </button>
+                {idx < pipelineSteps.length - 1 && (
+                  <ChevronRight size={12} className="release-step-arrow" aria-hidden="true" />
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Slim Single-Line Collapsible Operational Warning Strip or Forecast Period Banner */}
       {isForecastPeriod ? (
         <div className="period-lagging-warning-bar bg-purple-950/80 border-purple-500/80 text-purple-200">
-          <Sparkles size={16} className="text-purple-400 shrink-0" />
+          <Sparkles size={15} className="text-purple-400 shrink-0" />
           <div className="lagging-warning-text">
             <strong className="text-purple-300 font-bold tracking-wide">
-              PERIODE PRAKIRAAN — BELUM MENJADI PERIODE OBSERVASI:
+              Periode Prakiraan:
             </strong>{' '}
             <span>
-              Dasarian ini belum berakhir dan data observasi curah hujan belum lengkap. Menampilkan indikator probabilitas prakiraan iklim tanpa menghasilkan peringatan observasi definitif.
+              Dasarian ini belum berakhir; menampilkan indikator probabilitas prakiraan iklim tanpa peringatan observasi definitif.
             </span>
           </div>
         </div>
       ) : (isLagging || (readinessInfo && readinessInfo.warning_message)) && (
-        <div className="period-lagging-warning-bar">
-          <AlertTriangle size={15} className="text-amber shrink-0" />
-          <div className="lagging-warning-text">
-            <strong>Pemberitahuan Operasional: </strong>
-            <span>
+        <div className={`period-lagging-warning-bar warning-collapsible ${warningExpanded ? 'expanded' : 'collapsed'}`}>
+          <button
+            type="button"
+            className="warning-collapse-trigger"
+            onClick={() => setWarningExpanded((prev) => !prev)}
+            aria-expanded={warningExpanded}
+            title={warningExpanded ? 'Ringkas pemberitahuan' : 'Lihat detail pemberitahuan operasional'}
+          >
+            <AlertTriangle size={14} className="text-amber shrink-0" />
+            <span className="warning-collapse-text">
+              <strong>Pemberitahuan Operasional:</strong>{' '}
               {readinessInfo?.warning_message ||
-                `Periode aktif (${meta?.period_label || selectedPeriodId}) melampaui data observasi terakhir di database (${latestObsFormatted}). Evaluasi berstatus data parsial/sementara.`}
+                `Periode aktif (${meta?.period_label || selectedPeriodId}) melampaui data observasi terakhir (${latestObsFormatted}). Evaluasi berstatus data parsial/sementara.`}
             </span>
-          </div>
+            <span className="warning-collapse-chevron">
+              {warningExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </span>
+          </button>
         </div>
       )}
     </div>

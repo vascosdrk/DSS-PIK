@@ -155,35 +155,37 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
 
   return (
     <div className="rainfall-table-page">
-      {/* Page Title & Context Header */}
-      <div className="rainfall-page-header">
+      {/* Compact Page Title, Inline Summary Pills & Actions */}
+      <div className="rainfall-page-header rainfall-header-compact">
         <div className="rainfall-page-title-group">
           <div className="rainfall-title-icon-box">
-            <FileSpreadsheet size={24} className="text-forest" />
+            <FileSpreadsheet size={20} className="text-forest" />
           </div>
-          <div>
+          <div className="rainfall-title-inline-stack">
             <h2 className="rainfall-page-title">Data Curah Hujan Harian</h2>
+            <div className="rainfall-inline-summary-pills">
+              <span className="rainfall-summary-pill font-mono">
+                <span className="rainfall-summary-pill-lbl">Tersimpan:</span>{' '}
+                <strong>
+                  {meta?.total_records != null
+                    ? `${meta.total_records.toLocaleString('id-ID')} Hari ${meta.year
+                      ? `(${meta.year})`
+                      : meta.start_date || meta.end_date
+                        ? `(${meta.start_date || '…'}–${meta.end_date || '…'})`
+                        : '(Semua)'
+                    }`
+                    : 'Memuat...'}
+                </strong>
+              </span>
+              <span className="rainfall-summary-pill font-mono">
+                <span className="rainfall-summary-pill-lbl">Cakupan:</span>{' '}
+                <strong>{columnsData.length || 57} Stasiun</strong>
+              </span>
+            </div>
           </div>
         </div>
 
         <div className="rainfall-header-meta">
-          <div className="badge-meta-box">
-            <span className="badge-meta-label">Total Tanggal Tersimpan</span>
-            <span className="badge-meta-value">
-              {meta?.total_records != null
-                ? `${meta.total_records.toLocaleString('id-ID')} Hari ${meta.year
-                  ? `(${meta.year})`
-                  : meta.start_date || meta.end_date
-                    ? `(${meta.start_date || '…'}–${meta.end_date || '…'})`
-                    : '(Semua Tahun)'
-                }`
-                : 'Memuat...'}
-            </span>
-          </div>
-          <div className="badge-meta-box">
-            <span className="badge-meta-label">Cakupan Stasiun</span>
-            <span className="badge-meta-value">{columnsData.length || 57} Stasiun</span>
-          </div>
           <div className="flex items-center flex-wrap gap-2">
             {onOpenKartuHujan && (
               <button

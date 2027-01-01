@@ -6,21 +6,25 @@ export const NAV_ITEMS = [
   {
     id: 'dashboard',
     label: 'Peringatan Dini',
+    shortLabel: 'Pantau',
     icon: ShieldAlert,
   },
   {
     id: 'data',
     label: 'Pusat Data',
+    shortLabel: 'Data',
     icon: Database,
   },
   {
     id: 'sop',
     label: 'Operasional',
+    shortLabel: 'Operasional',
     icon: ClipboardCheck,
   },
   {
     id: 'kamus',
     label: 'Kamus',
+    shortLabel: 'Kamus',
     icon: BookOpen,
   },
 ];
@@ -65,7 +69,8 @@ export default function Sidebar({
                 className={`sidebar-rail-btn sidebar-rail-item ${isActive ? 'active' : ''}`}
                 onClick={() => handleSelect(item.id)}
               >
-                <IconComp size={20} className="sidebar-rail-icon" />
+                <IconComp size={19} className="sidebar-rail-icon" />
+                <span className="sidebar-rail-label">{item.shortLabel}</span>
               </button>
             );
           })}

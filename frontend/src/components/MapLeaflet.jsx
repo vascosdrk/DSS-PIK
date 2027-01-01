@@ -1109,46 +1109,40 @@ export default function MapLeaflet({
           </label>
         </div>
 
-        {/* Peta Final: Dynamic PDKM / PDCHT / AMAN selector strictly based on saved FINAL availability */}
+        {/* Peta Final: Quiet synced hazard indicator + optional AMAN view toggle (no duplicate PDKM/PDCHT switcher) */}
         {mapViewMode === 'warning_map' && !historicalLoading && availableSavedHazards.length > 0 && (
           <div className="map-saved-hazard-switcher map-floating-capsule ds-lens bg-white/95 backdrop-blur-xs p-1 rounded-md border border-slate-200 shadow-xs flex items-center space-x-1">
-            {availableSavedHazards.includes('PDKM') && (
-              <button
-                type="button"
-                onClick={() => setSelectedSavedHazard('PDKM')}
-                className={`map-seg-btn map-seg-pdkm px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
-                  selectedSavedHazard === 'PDKM'
-                    ? 'active bg-[#b45309] text-white'
-                    : 'text-slate-700 hover:bg-amber-50 hover:text-[#92400e]'
-                }`}
-              >
-                PDKM
-              </button>
-            )}
-            {availableSavedHazards.includes('PDCHT') && (
-              <button
-                type="button"
-                onClick={() => setSelectedSavedHazard('PDCHT')}
-                className={`map-seg-btn map-seg-pdcht px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
+            {selectedSavedHazard && (
+              <span
+                className={`map-synced-mode-pill px-2.5 py-1 rounded-full text-[11px] font-semibold ${
                   selectedSavedHazard === 'PDCHT'
-                    ? 'active bg-[#1d4ed8] text-white'
-                    : 'text-slate-700 hover:bg-blue-50 hover:text-[#1e40af]'
+                    ? 'mode-pdcht'
+                    : selectedSavedHazard === 'AMAN'
+                    ? 'mode-aman'
+                    : 'mode-pdkm'
                 }`}
+                title="Tersinkronisasi otomatis dengan pilihan bahaya aktif di bagian atas"
               >
-                PDCHT
-              </button>
+                {selectedSavedHazard}
+              </span>
             )}
-            {availableSavedHazards.includes('AMAN') && (
+            {availableSavedHazards.includes('AMAN') && selectedSavedHazard !== 'AMAN' && (
               <button
                 type="button"
                 onClick={() => setSelectedSavedHazard('AMAN')}
-                className={`map-seg-btn map-seg-aman px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors ${
-                  selectedSavedHazard === 'AMAN'
-                    ? 'active bg-[#15803d] text-white'
-                    : 'text-slate-700 hover:bg-emerald-50 hover:text-[#15803d]'
-                }`}
+                className="map-seg-btn map-seg-aman px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors text-slate-700 hover:bg-emerald-50 hover:text-[#15803d]"
+                title="Lihat arsip status AMAN yang tersimpan untuk periode ini"
               >
-                AMAN
+                Lihat AMAN
+              </button>
+            )}
+            {selectedSavedHazard === 'AMAN' && availableSavedHazards.includes(activeHazard) && (
+              <button
+                type="button"
+                onClick={() => setSelectedSavedHazard(activeHazard)}
+                className="map-seg-btn px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-colors text-slate-700 hover:bg-slate-100"
+              >
+                Kembali ke {activeHazard}
               </button>
             )}
           </div>
