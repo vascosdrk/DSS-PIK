@@ -28,6 +28,10 @@ import pandas as pd
 
 from backend.config import ARG_STATION_IDS
 from backend.database import get_db, get_raw_connection
+from backend.rainfall_normalization import (
+    is_bmkg_8888_sentinel,
+    is_bmkg_9999_sentinel,
+)
 from backend.ingestion_service import (
     INDONESIAN_MONTHS,
     MONTH_ABBR_MAP,
@@ -78,6 +82,7 @@ REGENCY_REGISTRY: Dict[str, Dict[str, Any]] = {
         "supports_raw": True,
         "supports_legacy": True,
         "raw_template_kind": "RAW_LINGGA",
+        "accepted_raw_template_kinds": ["RAW_LINGGA", "RAW_LINGGA_CUMULATIVE"],
     },
     "NATUNA": {
         "code": "NATUNA",
@@ -315,17 +320,22 @@ RAW_STATION_ALIASES: Dict[str, Dict[str, str]] = {
     "LINGGA": {
         "dabo singkep": "21040101A",
         "stamet dabo singkep": "21040101A",
+        "stamet dabo": "21040101A",
         "dabo": "21040101A",
         "dinas pertanian lingga": "21040203A",
         "dinas pertanian kab. lingga": "21040203A",
+        "dinas pertanian kab lingga": "21040203A",
         "dinas pertanian": "21040203A",
         "bukit langkap": "21040201A",
         "resun": "21040202A",
         "duara": "21040501A",
         "bukit belah raya": "21040402A",
         "bukit belah": "21040402A",
+        "raya": "21040402A",
         "sungai buluh": "21040401A",
         "arg singkep": "21040101B",
+        "pos arg singkep": "21040101B",
+        "arg dabo singkep": "21040101B",
         "arg tj. harapan": "21040101B",
         "arg tanjung harapan": "21040101B",
     },
@@ -950,6 +960,166 @@ def _inspect_karimun_raw(wb) -> Optional[Dict[str, Any]]:
     return None
 
 
+LINGGA_CUMULATIVE_IGNORED_SHEETS = frozenset({
+    "log_anomali_harian",
+    "verifikasi_dasarian",
+    "korelasi_enso",
+    "index_nino34",
+    "mjo_jma",
+})
+LINGGA_CUMULATIVE_IGNORED_PREFIXES = ("ref_", "lag_cor_")
+
+
+def _is_lingga_cumulative_ignored_sheet(sheet_name: str) -> bool:
+    sn_low = (sheet_name or "").strip().lower()
+    if sn_low in LINGGA_CUMULATIVE_IGNORED_SHEETS:
+        return True
+    return any(sn_low.startswith(pref) for pref in LINGGA_CUMULATIVE_IGNORED_PREFIXES)
+
+
+def _is_lingga_cumulative_station_sheet(ws, sheet_name: str) -> bool:
+    """
+    Strictly identifies a Kabupaten Lingga cumulative Google Sheets station worksheet:
+      - Sheet name is NOT an analytical/reference sheet (`Log_Anomali_Harian`,
+        `Verifikasi_Dasarian`, `Korelasi_ENSO`, `Index_Nino34`, `MJO_JMA`,
+        `Ref_*`, `Lag_Cor_*`).
+      - Row 1 has EXACTLY 3 non-empty header columns at positions 1, 2, 3 matching
+        (case-insensitive, trimmed):
+          Col 1: `Tanggal`
+          Col 2: `Pos Hujan`
+          Col 3: `Curah Hujan` or `Curah Hujan (mm)`
+    """
+    if _is_lingga_cumulative_ignored_sheet(sheet_name):
+        return False
+
+    max_scan_col = max(min(ws.max_column or 10, 50), 10)
+    row1 = next(ws.iter_rows(min_row=1, max_row=1, max_col=max_scan_col, values_only=True), None)
+    if not row1:
+        return False
+
+    non_empty = [
+        (idx, " ".join(str(c).strip().lower().split()))
+        for idx, c in enumerate(row1, start=1)
+        if c is not None and str(c).strip() != ""
+    ]
+    if len(non_empty) != 3:
+        return False
+    if [idx for idx, _ in non_empty] != [1, 2, 3]:
+        return False
+
+    c1, c2, c3 = non_empty[0][1], non_empty[1][1], non_empty[2][1]
+    return (
+        c1 == "tanggal"
+        and c2 == "pos hujan"
+        and c3 in ("curah hujan", "curah hujan (mm)")
+    )
+
+
+def _parse_cumulative_date(val: Any) -> Optional[date]:
+    """Parses Excel native date/datetime, ISO yyyy-mm-dd, DD/MM/YYYY, or Indonesian date strings."""
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, datetime):
+        return val.date()
+    if isinstance(val, date):
+        return val
+    s = str(val).strip()
+    if not s or _is_summary_text(s):
+        return None
+
+    # ISO YYYY-MM-DD (optionally with timestamp)
+    m_iso = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$", s)
+    if m_iso:
+        try:
+            return date(int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3)))
+        except ValueError:
+            return None
+
+    # DD/MM/YYYY or DD-MM-YYYY
+    m_dmy = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$", s)
+    if m_dmy:
+        try:
+            return date(int(m_dmy.group(3)), int(m_dmy.group(2)), int(m_dmy.group(1)))
+        except ValueError:
+            return None
+
+    # Indonesian / English text date: e.g. '21 Okt 2026', '21 Oktober 2026'
+    m_txt = re.match(r"^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$", s)
+    if m_txt:
+        m_num = MONTH_NAME_TO_NUM.get(m_txt.group(2).strip().lower())
+        if m_num:
+            try:
+                return date(int(m_txt.group(3)), m_num, int(m_txt.group(1)))
+            except ValueError:
+                return None
+
+    try:
+        dt = pd.to_datetime(s, dayfirst=True, errors="coerce")
+        if pd.notnull(dt):
+            return dt.date()
+    except Exception:
+        pass
+    return None
+
+
+def _inspect_lingga_cumulative_multisheet(wb) -> Optional[Dict[str, Any]]:
+    """
+    Auto-detects the Kabupaten Lingga cumulative multi-sheet Google Sheets `.xlsx` export
+    (`pos hujan.xlsx`) where each station occupies its own 3-column sheet:
+      `Tanggal | Pos Hujan | Curah Hujan (mm)` (or `Curah Hujan`),
+    while ignoring analytical/reference sheets (`Log_Anomali_Harian`, `Verifikasi_Dasarian`,
+    `Korelasi_ENSO`, `Index_Nino34`, `MJO_JMA`, `Ref_*`, `Lag_Cor_*`).
+    """
+    station_sheets: List[str] = []
+    ignored_sheets: List[str] = []
+    min_d: Optional[date] = None
+    max_d: Optional[date] = None
+
+    for sn in wb.sheetnames:
+        ws = wb[sn]
+        if _is_lingga_cumulative_station_sheet(ws, sn):
+            station_sheets.append(sn)
+            for row in ws.iter_rows(min_row=2, max_col=3, values_only=True):
+                if not row:
+                    continue
+                d_obj = _parse_cumulative_date(row[0])
+                if d_obj is None:
+                    continue
+                if min_d is None or d_obj < min_d:
+                    min_d = d_obj
+                if max_d is None or d_obj > max_d:
+                    max_d = d_obj
+        else:
+            ignored_sheets.append(sn)
+
+    if not station_sheets:
+        return None
+
+    sug_year = max_d.year if max_d else None
+    sug_month = max_d.month if max_d else None
+    sug_dasarian = (1 if max_d.day <= 10 else (2 if max_d.day <= 20 else 3)) if max_d else None
+
+    return {
+        "template_kind": "RAW_LINGGA_CUMULATIVE",
+        "template_label": f"Spreadsheet Kumulatif Multi-Sheet Lingga ({len(station_sheets)} sheet pos)",
+        "is_raw": False,
+        "is_cumulative_lingga": True,
+        "target_sheet": station_sheets[0],
+        "detected_station_sheets": station_sheets,
+        "ignored_sheets": ignored_sheets,
+        "detected_date_range": {
+            "start": min_d.isoformat() if min_d else None,
+            "end": max_d.isoformat() if max_d else None,
+        },
+        "period_confirmation_required": False,
+        "suggested_year": sug_year,
+        "suggested_month": sug_month,
+        "suggested_dasarian": sug_dasarian,
+        "metadata_conflicts": [],
+        "confidence": "HIGH",
+    }
+
+
 def _inspect_lingga_raw(wb) -> Optional[Dict[str, Any]]:
     for sn in wb.sheetnames:
         ws = wb[sn]
@@ -1291,12 +1461,14 @@ def detect_rainfall_template(
         # Ordered structural detectors:
         # 0. BMKGSoft ARG 10-minute export (distinct 7-column header signature)
         # 1. Explicit Bintan Macro (Data_Pos_Hujan) FIRST so its Col-B vertical dates never collide with Lingga raw
-        # 2. Specific raw formats (Karimun, Anambas, Natuna, Lingga)
-        # 3. Legacy multi-sheet
+        # 2. Lingga Cumulative Multi-Sheet Google Sheets export (strict 3-col: Tanggal | Pos Hujan | Curah Hujan (mm))
+        # 3. Specific raw formats (Karimun, Anambas, Natuna, Legacy Lingga horizontal)
+        # 4. Legacy multi-sheet
         has_bintan_sheet = any(s.strip().lower() == "data_pos_hujan" for s in sheetnames)
         detected = (
             _inspect_arg_bmkgsoft_10min(wb)
             or (_inspect_legacy_template(wb) if has_bintan_sheet else None)
+            or _inspect_lingga_cumulative_multisheet(wb)
             or _inspect_karimun_raw(wb)
             or _inspect_anambas_raw(wb)
             or _inspect_natuna_raw(wb)
@@ -1370,6 +1542,22 @@ def detect_rainfall_template(
                 "metadata_conflicts": detected.get("metadata_conflicts", []),
             }
 
+        if rc != "LINGGA" and tk == "RAW_LINGGA_CUMULATIVE":
+            return {
+                "filename": filename,
+                "status": "REGENCY_TEMPLATE_MISMATCH",
+                "template_kind": tk,
+                "template_label": detected["template_label"],
+                "is_raw": False,
+                "structure_fingerprint": fingerprint,
+                "sheetnames": sheetnames,
+                "error_reason": (
+                    f"Berkas terdeteksi sebagai {detected['template_label']}. "
+                    f"Pilih wilayah 'Kabupaten Lingga (Dabo Singkep)' untuk mengunggah data ini."
+                ),
+                "metadata_conflicts": detected.get("metadata_conflicts", []),
+            }
+
         if detected["is_raw"] and not reg_cfg["supports_raw"]:
             return {
                 "filename": filename,
@@ -1386,7 +1574,10 @@ def detect_rainfall_template(
                 "metadata_conflicts": detected.get("metadata_conflicts", []),
             }
 
-        if detected["is_raw"] and tk != "CUSTOM_MAPPED" and reg_cfg["raw_template_kind"] and tk != reg_cfg["raw_template_kind"]:
+        accepted_raw = set(reg_cfg.get("accepted_raw_template_kinds") or [])
+        if reg_cfg.get("raw_template_kind"):
+            accepted_raw.add(reg_cfg["raw_template_kind"])
+        if detected["is_raw"] and tk != "CUSTOM_MAPPED" and accepted_raw and tk not in accepted_raw:
             return {
                 "filename": filename,
                 "status": "REGENCY_TEMPLATE_MISMATCH",
@@ -1602,6 +1793,258 @@ def parse_raw_karimun(
         "unmapped_stations": unmapped_stations,
         "anomalies": anomalies,
         "out_of_range_count": out_of_range,
+    }
+
+
+def parse_lingga_cumulative_multisheet(
+    file_bytes: bytes,
+    filename: str,
+    regency_stations: List[Dict[str, Any]],
+    db_aliases: Dict[str, str],
+    station_overrides: Optional[Dict[str, str]] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+    dasarian: Optional[int] = None,
+    filter_mode: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Parser for Kabupaten Lingga Cumulative Multi-Sheet Google Sheets `.xlsx` export (`pos hujan.xlsx`):
+      - Strictly parses ONLY 3-column station sheets (`Tanggal | Pos Hujan | Curah Hujan (mm)` / `Curah Hujan`)
+        and strictly ignores analytical/reference sheets (`Log_Anomali_Harian`, `Verifikasi_Dasarian`,
+        `Korelasi_ENSO`, `Index_Nino34`, `MJO_JMA`, `Ref_*`, `Lag_Cor_*`).
+      - Case-insensitive station resolution via sheet name first + cross-checked against `Pos Hujan` column.
+      - Reuses canonical Sprint 3.3 normalization:
+          * 0 / 0.0 -> OBSERVED_ZERO (0.0 mm, valid dry)
+          * > 0 (excl. 8888, 9999) -> OBSERVED_VALID
+          * 8888 / 8888.0 / '8888' / 'TTU' -> TTU (0.0 mm, symbol 'TTU')
+          * 9999 / 9999.0 / '9999' -> MISSING (None, symbol '9999')
+      - Respects optional date-range (`start_date`..`end_date`) or dasarian (`year`/`month`/`dasarian`) filter;
+        uneven end dates across stations are preserved gracefully without fabricating missing trailing rows.
+      - Deduplicates accidental duplicate `(station_id, observation_date)` within a sheet by keeping the
+        last non-empty value and recording a clear preview warning.
+    """
+    wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
+    master = get_master_station_lookup()
+
+    # Determine optional date filter bounds
+    d_start_bound: Optional[date] = None
+    d_end_bound: Optional[date] = None
+    s_clean = (start_date or "").strip()
+    e_clean = (end_date or "").strip()
+    fmode = (filter_mode or "").strip().upper()
+
+    if s_clean or e_clean:
+        if s_clean:
+            d_start_bound = date.fromisoformat(s_clean)
+        if e_clean:
+            d_end_bound = date.fromisoformat(e_clean)
+        if d_start_bound and d_end_bound and d_start_bound > d_end_bound:
+            raise ValueError("Tanggal mulai filter tidak boleh lebih besar dari tanggal akhir.")
+    elif fmode == "ALL":
+        d_start_bound = None
+        d_end_bound = None
+    elif (fmode == "DASARIAN" or fmode == "") and year is not None and month is not None:
+        yr_i, mo_i = int(year), int(month)
+        if dasarian in (1, 2, 3):
+            d_start_bound, d_end_bound = _compute_dasarian_bounds(yr_i, mo_i, int(dasarian))
+        else:
+            d_start_bound = date(yr_i, mo_i, 1)
+            d_end_bound = date(yr_i, mo_i, calendar.monthrange(yr_i, mo_i)[1])
+
+    entries: List[Dict[str, Any]] = []
+    unmapped_stations: List[Dict[str, Any]] = []
+    anomalies: List[Dict[str, Any]] = []
+    duplicate_warnings: List[str] = []
+    recognized_sids: Set[str] = set()
+    detected_station_sheets: List[str] = []
+    ignored_sheets: List[str] = []
+    station_date_ranges: Dict[str, Dict[str, Any]] = {}
+    out_of_range = 0
+
+    try:
+        for sn in wb.sheetnames:
+            ws = wb[sn]
+            if not _is_lingga_cumulative_station_sheet(ws, sn):
+                ignored_sheets.append(sn)
+                continue
+
+            detected_station_sheets.append(sn)
+            rows = list(ws.iter_rows(min_row=2, max_col=3, values_only=True))
+
+            # Resolve canonical Lingga station_id case-insensitively: sheet name first
+            sheet_sid, sheet_method = match_station_for_regency(
+                "LINGGA", None, sn, regency_stations, db_aliases, station_overrides
+            )
+
+            # Fallback to first non-empty Pos Hujan value if sheet name did not match directly
+            if not sheet_sid:
+                for row in rows:
+                    if not row or len(row) < 2 or row[1] is None:
+                        continue
+                    pos_txt = str(row[1]).strip()
+                    if not pos_txt:
+                        continue
+                    cand_sid, cand_method = match_station_for_regency(
+                        "LINGGA", None, pos_txt, regency_stations, db_aliases, station_overrides
+                    )
+                    if cand_sid:
+                        sheet_sid, sheet_method = cand_sid, cand_method
+                        break
+
+            if not sheet_sid:
+                unmapped_stations.append({
+                    "sheet": sn,
+                    "source_code": "",
+                    "source_name": sn,
+                    "reason": sheet_method,
+                })
+                continue
+
+            recognized_sids.add(sheet_sid)
+            stn_info = master[sheet_sid]
+            sheet_entries_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+            sheet_dup_dates: List[str] = []
+
+            for r_offset, row in enumerate(rows, start=2):
+                if not row:
+                    continue
+                raw_date = row[0] if len(row) > 0 else None
+                raw_pos = row[1] if len(row) > 1 else None
+                raw_val = row[2] if len(row) > 2 else None
+
+                # Skip fully empty trailing rows cleanly
+                if (
+                    (raw_date is None or str(raw_date).strip() == "")
+                    and (raw_pos is None or str(raw_pos).strip() == "")
+                    and (raw_val is None or str(raw_val).strip() == "")
+                ):
+                    continue
+
+                d_obj = _parse_cumulative_date(raw_date)
+                if d_obj is None:
+                    continue
+
+                # Cross-check Pos Hujan column value (case-insensitive) if populated
+                if raw_pos is not None and str(raw_pos).strip():
+                    pos_txt = str(raw_pos).strip()
+                    row_sid, _ = match_station_for_regency(
+                        "LINGGA", None, pos_txt, regency_stations, db_aliases, station_overrides
+                    )
+                    if row_sid and row_sid != sheet_sid:
+                        anomalies.append({
+                            "sheet": sn,
+                            "row": r_offset,
+                            "type": "STATION_NAME_MISMATCH",
+                            "station_id": sheet_sid,
+                            "row_pos_hujan": pos_txt,
+                            "date": d_obj.isoformat(),
+                        })
+
+                # Apply selected period / date range filter
+                if d_start_bound and d_obj < d_start_bound:
+                    out_of_range += 1
+                    continue
+                if d_end_bound and d_obj > d_end_bound:
+                    out_of_range += 1
+                    continue
+
+                # Skip blank rainfall cells gracefully so uneven/unentered trailing dates do NOT fabricate MISSING
+                if raw_val is None or (isinstance(raw_val, str) and raw_val.strip() == ""):
+                    continue
+
+                # Canonical Sprint 3.3 sentinel checks + region-aware normalizer
+                if is_bmkg_8888_sentinel(raw_val, str(raw_val)):
+                    rf_mm, obs_status, orig_sym = 0.0, "TTU", "TTU"
+                elif is_bmkg_9999_sentinel(raw_val, str(raw_val)):
+                    rf_mm, obs_status, orig_sym = None, "MISSING", "9999"
+                else:
+                    rf_mm, obs_status, orig_sym = normalize_rainfall_value(
+                        raw_val, "RAW_LINGGA", blank_as_missing=False
+                    )
+                    if obs_status == "NOT_PROVIDED":
+                        continue
+                    if obs_status == "OBSERVED_ZERO":
+                        orig_sym = "0"
+                    elif obs_status == "MISSING":
+                        orig_sym = "9999"
+
+                obs_str = d_obj.isoformat()
+                p_id, p_lbl, _, _, _ = date_to_dasarian_info(d_obj)
+                entry_obj = {
+                    "station_id": sheet_sid,
+                    "station_name": stn_info["station_name"],
+                    "kabupaten": stn_info["kabupaten"],
+                    "observation_date": obs_str,
+                    "rainfall_mm": rf_mm,
+                    "obs_status": obs_status,
+                    "original_symbol": orig_sym,
+                    "period_id": p_id,
+                    "period_label": p_lbl,
+                    "source_file": filename,
+                    "source_sheet": sn,
+                    "template_kind": "RAW_LINGGA_CUMULATIVE",
+                }
+
+                key = (sheet_sid, obs_str)
+                if key in sheet_entries_map:
+                    # Keep last non-empty value & record preview warning
+                    sheet_dup_dates.append(obs_str)
+                    anomalies.append({
+                        "sheet": sn,
+                        "row": r_offset,
+                        "type": "DUPLICATE_DATE_DEDUP_LAST",
+                        "station_id": sheet_sid,
+                        "date": obs_str,
+                    })
+                sheet_entries_map[key] = entry_obj
+
+            sheet_entries = list(sheet_entries_map.values())
+            entries.extend(sheet_entries)
+
+            if sheet_dup_dates:
+                uniq_dups = sorted(set(sheet_dup_dates))
+                duplicate_warnings.append(
+                    f"Sheet '{sn}' ({stn_info['station_name']}): ditemukan {len(sheet_dup_dates)} baris tanggal duplikat "
+                    f"({', '.join(uniq_dups[:5])}{'...' if len(uniq_dups) > 5 else ''}); nilai terakhir yang tidak kosong dipakai."
+                )
+
+            if sheet_entries:
+                s_dates = sorted(e["observation_date"] for e in sheet_entries)
+                station_date_ranges[sheet_sid] = {
+                    "station_id": sheet_sid,
+                    "station_name": stn_info["station_name"],
+                    "sheet_name": sn,
+                    "start": s_dates[0],
+                    "end": s_dates[-1],
+                    "records_count": len(sheet_entries),
+                }
+    finally:
+        wb.close()
+
+    # Identify any master Lingga station not present in this workbook (e.g., 8th station ARG Singkep)
+    missing_master_stations = [
+        {
+            "station_id": s["station_id"],
+            "station_name": s["station_name"],
+            "is_arg": bool(s.get("is_arg", False)),
+        }
+        for s in regency_stations
+        if s["station_id"].upper() not in recognized_sids
+    ]
+
+    return {
+        "entries": entries,
+        "recognized_stations": sorted(recognized_sids),
+        "unmapped_stations": unmapped_stations,
+        "anomalies": anomalies,
+        "out_of_range_count": out_of_range,
+        "ignored_sheets": ignored_sheets,
+        "detected_station_sheets": detected_station_sheets,
+        "duplicate_warnings": duplicate_warnings,
+        "station_date_ranges": station_date_ranges,
+        "missing_master_stations": missing_master_stations,
     }
 
 
@@ -2549,8 +2992,18 @@ def _compare_entries_against_db(entries: List[Dict[str, Any]]) -> Tuple[List[Dic
             item["old_rainfall_mm"] = old_rf
             item["old_obs_status"] = old_st
 
-            same_rf = (old_rf == rf) or (old_rf is None and rf is None)
-            same_st = (old_st == st)
+            same_rf = (
+                (old_rf is None and rf is None)
+                or (old_rf is not None and rf is not None and abs(old_rf - rf) < 1e-6)
+            )
+            old_st_up = (old_st or "").strip().upper()
+            st_up = (st or "").strip().upper()
+            same_st = (old_st_up == st_up) or (
+                same_rf
+                and rf == 0.0
+                and old_st_up in ("OBSERVED_VALID", "OBSERVED_ZERO")
+                and st_up in ("OBSERVED_VALID", "OBSERVED_ZERO")
+            )
             if same_rf and same_st:
                 item["change_type"] = "IDENTICAL"
                 item["diff"] = 0.0 if (rf is not None and old_rf is not None) else None
@@ -2592,6 +3045,8 @@ def preview_batch_session(
     global_seen: Set[Tuple[str, str]] = set()
     global_seen_source: Dict[Tuple[str, str], str] = {}
     arg_ignored_warnings: List[str] = []
+    extra_warnings: List[str] = []
+    info_notes: List[str] = []
     cross_file_duplicates = 0
 
     for fcfg in file_configs:
@@ -2619,6 +3074,42 @@ def preview_batch_session(
                     fbytes, fname, int(fcfg["year"]), int(fcfg["month"]), fcfg.get("dasarian"),
                     regency_stations, db_aliases, overrides,
                 )
+            elif tk == "RAW_LINGGA_CUMULATIVE":
+                parsed = parse_lingga_cumulative_multisheet(
+                    fbytes,
+                    fname,
+                    regency_stations,
+                    db_aliases,
+                    overrides,
+                    start_date=fcfg.get("start_date"),
+                    end_date=fcfg.get("end_date"),
+                    year=int(fcfg["year"]) if fcfg.get("year") not in (None, "") else None,
+                    month=int(fcfg["month"]) if fcfg.get("month") not in (None, "") else None,
+                    dasarian=(
+                        int(fcfg["dasarian"])
+                        if fcfg.get("dasarian") not in (None, "", "ALL")
+                        else None
+                    ),
+                    filter_mode=fcfg.get("filter_mode"),
+                )
+                if parsed.get("duplicate_warnings"):
+                    extra_warnings.extend(parsed["duplicate_warnings"])
+                miss_master = parsed.get("missing_master_stations") or []
+                if miss_master:
+                    miss_labels = ", ".join(
+                        f"{m['station_name']} ({m['station_id']})" for m in miss_master
+                    )
+                    info_notes.append(
+                        f"Cakupan pos Kab. Lingga: {len(parsed['recognized_stations'])}/{len(regency_stations)} pos master "
+                        f"termuat pada berkas '{fname}'. Pos master belum tercantum di berkas: {miss_labels} "
+                        f"(tetap valid untuk disimpan)."
+                    )
+                ign_sheets = parsed.get("ignored_sheets") or []
+                if ign_sheets:
+                    info_notes.append(
+                        f"Berkas '{fname}': {len(ign_sheets)} sheet non-pos diabaikan otomatis "
+                        f"({', '.join(ign_sheets[:6])}{'...' if len(ign_sheets) > 6 else ''})."
+                    )
             elif tk == "RAW_LINGGA":
                 parsed = parse_raw_lingga(
                     fbytes, fname, int(fcfg["year"]), int(fcfg["month"]), fcfg.get("dasarian"),
@@ -2706,6 +3197,9 @@ def preview_batch_session(
                 ],
                 "unmapped_stations": parsed["unmapped_stations"],
                 "ignored_warnings": parsed.get("ignored_warnings", []),
+                "ignored_sheets": parsed.get("ignored_sheets", []),
+                "missing_master_stations": parsed.get("missing_master_stations", []),
+                "station_date_ranges": parsed.get("station_date_ranges", {}),
                 "anomalies_count": len(parsed["anomalies"]),
                 "out_of_range_count": parsed.get("out_of_range_count", 0),
                 "excluded_carryover_dates": parsed.get("excluded_carryover_dates", []),
@@ -2857,6 +3351,10 @@ def preview_batch_session(
                 f"Terdapat {total_unmapped} kolom/sheet pos tidak dikenal pada berkas yang dilewati (tidak disimpan ke database)."
             )
 
+    for ew in extra_warnings:
+        if ew not in completeness_warnings:
+            completeness_warnings.append(ew)
+
     session["preview"] = {
         "entries": enriched,
         "counts": counts,
@@ -2865,6 +3363,7 @@ def preview_batch_session(
         "regency_breakdown": regency_breakdown,
         "arg_station_summary": arg_station_summary,
         "completeness_warnings": completeness_warnings,
+        "info_notes": info_notes,
         "cross_file_duplicates": cross_file_duplicates,
         "date_range": {"start": dates_all[0] if dates_all else None, "end": dates_all[-1] if dates_all else None},
     }
@@ -2879,6 +3378,7 @@ def preview_batch_session(
         "regency_breakdown": regency_breakdown,
         "arg_station_summary": arg_station_summary,
         "completeness_warnings": completeness_warnings,
+        "info_notes": info_notes,
         "cross_file_duplicates": cross_file_duplicates,
         "date_range": session["preview"]["date_range"],
         "file_summaries": file_summaries,

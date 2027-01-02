@@ -8905,6 +8905,27 @@
   color: var(--label-3);
 }
 
+/* Calm Dozen Skin Info Box for Rainfall Input Modal (Gelap & Terang) */
+.ds-preview-info-box {
+  background: var(--tint-soft);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  color: var(--label);
+}
+
+.ds-preview-info-box .ds-info-icon {
+  color: var(--tint-text);
+}
+
+:root[data-theme="nordic-slate"] .ds-preview-info-box {
+  background: rgba(122, 179, 224, 0.12);
+  border-color: rgba(122, 179, 224, 0.34);
+  color: #dbeafe;
+}
+
+:root[data-theme="nordic-slate"] .ds-preview-info-box .ds-info-icon {
+  color: #87bfe9;
+}
+
 /* Shared Dozen Skin Primary & Secondary Capsule Buttons across Modals & ODM */
 :root .ds-btn-primary {
   display: inline-flex;

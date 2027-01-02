@@ -12,6 +12,7 @@ import {
   Sliders,
   ShieldCheck,
   RefreshCw,
+  Info,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
 
@@ -130,6 +131,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
       setDetectSession(data);
       const initCfg = {};
       (data.files || []).forEach((f) => {
+        const isCumulativeLingga = f.template_kind === 'RAW_LINGGA_CUMULATIVE';
         initCfg[f.file_id] = {
           file_id: f.file_id,
           include: f.status === 'DETECTED',
@@ -138,6 +140,7 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
           dasarian: f.suggested_dasarian ? String(f.suggested_dasarian) : sharedDasarian,
           start_date: '',
           end_date: '',
+          filter_mode: isCumulativeLingga ? 'DASARIAN' : 'RANGE',
           profile_id: f.profile_id || null,
           template_kind_override: null,
         };
@@ -227,12 +230,27 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
     setCorrectionReason('');
 
     try {
-      const filesPayload = Object.values(fileConfigs).map((c) => ({
-        ...c,
-        year: Number(c.year),
-        month: Number(c.month),
-        dasarian: c.dasarian === 'ALL' ? null : Number(c.dasarian),
-      }));
+      const filesById = {};
+      (detectSession?.files || []).forEach((f) => {
+        filesById[f.file_id] = f;
+      });
+      const filesPayload = Object.values(fileConfigs).map((c) => {
+        const meta = filesById[c.file_id] || {};
+        const isCumulativeLingga = meta.template_kind === 'RAW_LINGGA_CUMULATIVE';
+        const mode = isCumulativeLingga ? (c.filter_mode || 'RANGE') : null;
+        return {
+          ...c,
+          filter_mode: mode,
+          year: (meta.is_raw || mode === 'DASARIAN') ? Number(c.year) : null,
+          month: (meta.is_raw || mode === 'DASARIAN') ? Number(c.month) : null,
+          dasarian:
+            (meta.is_raw || mode === 'DASARIAN')
+              ? (c.dasarian === 'ALL' ? null : Number(c.dasarian))
+              : null,
+          start_date: mode === 'DASARIAN' || mode === 'ALL' ? '' : (c.start_date || ''),
+          end_date: mode === 'DASARIAN' || mode === 'ALL' ? '' : (c.end_date || ''),
+        };
+      });
       const res = await authFetch(API_ENDPOINTS.RAINFALL_V2_PREVIEW, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -395,6 +413,21 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
           {/* STEP 2: UPLOAD FILE EXCEL + AUTO DETECTION + PERIODE */}
           {step === 2 && (
             <div className="space-y-4">
+              {selectedRegency === 'LINGGA' && (
+                <div className="ds-preview-info-box rounded-xl p-3.5 text-xs flex items-start gap-2.5">
+                  <Info size={15} className="shrink-0 mt-0.5 ds-info-icon" />
+                  <div className="space-y-1 leading-relaxed">
+                    <div className="font-semibold">Panduan Format Kabupaten Lingga (Dabo Singkep)</div>
+                    <p className="text-[11px] opacity-90">
+                      Mendukung ekspor <strong>Spreadsheet kumulatif multi-sheet</strong> (<code>.xlsx</code>, 1 sheet per pos: <strong>Tanggal | Pos Hujan | Curah Hujan (mm)</strong>) maupun format Lingga lama (terdeteksi otomatis).
+                    </p>
+                    <p className="text-[11px] opacity-85">
+                      Penyaringan tanggal mengikuti periode terpilih (<strong>Rentang Tanggal / Dasarian</strong>). Sebanyak 13 sheet non-pos (<em>Verifikasi_Dasarian</em>, <em>Log_Anomali_Harian</em>, <em>Ref_*</em>, dsb.) diabaikan otomatis; kode <strong>8888</strong> dinormalisasi menjadi <strong>TTU</strong> dan <strong>9999</strong> dicatat sebagai <strong>Missing</strong>.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Dropzone */}
               <div
                 onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
@@ -543,11 +576,10 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                               />
                               <span className="font-mono text-xs font-bold text-slate-800">{f.filename}</span>
                               <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                  isOk && f.is_canonical_arg !== false
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold ${isOk && f.is_canonical_arg !== false
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : 'bg-amber-100 text-amber-800'
-                                }`}
+                                  }`}
                               >
                                 {f.template_label}
                               </span>
@@ -586,10 +618,131 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                             </div>
                           )}
 
+                          {/* Cumulative Lingga Detection Summary */}
+                          {isOk && f.template_kind === 'RAW_LINGGA_CUMULATIVE' && (
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                              {f.detected_date_range?.start && (
+                                <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px]">
+                                  Rentang file: {f.detected_date_range.start} s/d {f.detected_date_range.end}
+                                </span>
+                              )}
+                              {f.ignored_sheets?.length > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px]">
+                                  {f.ignored_sheets.length} sheet non-pos diabaikan otomatis
+                                </span>
+                              )}
+                            </div>
+                          )}
+
                           {/* Period Controls AFTER Detection */}
                           {isOk && cfg.include && (
                             <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
-                              {f.is_raw ? (
+                              {f.template_kind === 'RAW_LINGGA_CUMULATIVE' ? (
+                                <>
+                                  <div className="ds-segmented inline-flex items-center text-[11px]" role="group" aria-label="Mode filter periode Lingga">
+                                    {[
+                                      { id: 'DASARIAN', label: 'Dasarian / Bulan' },
+                                      { id: 'RANGE', label: 'Rentang Tanggal' },
+                                      { id: 'ALL', label: 'Semua Tanggal' },
+                                    ].map((opt) => (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        onClick={() =>
+                                          setFileConfigs((prev) => ({
+                                            ...prev,
+                                            [f.file_id]: { ...prev[f.file_id], filter_mode: opt.id },
+                                          }))
+                                        }
+                                        className={`px-2.5 py-1 rounded-full font-medium transition ${
+                                          (cfg.filter_mode || 'DASARIAN') === opt.id ? 'active font-semibold' : ''
+                                        }`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    ))}
+                                  </div>
+
+                                  {(cfg.filter_mode || 'DASARIAN') === 'DASARIAN' && (
+                                    <>
+                                      <select
+                                        value={cfg.month}
+                                        onChange={(e) =>
+                                          setFileConfigs((prev) => ({
+                                            ...prev,
+                                            [f.file_id]: { ...prev[f.file_id], month: e.target.value },
+                                          }))
+                                        }
+                                        className="px-2 py-1 rounded border border-slate-300 text-xs"
+                                      >
+                                        {MONTHS_ID.map((m, idx) => (
+                                          <option key={m} value={idx + 1}>{m}</option>
+                                        ))}
+                                      </select>
+                                      <input
+                                        type="number"
+                                        value={cfg.year}
+                                        onChange={(e) =>
+                                          setFileConfigs((prev) => ({
+                                            ...prev,
+                                            [f.file_id]: { ...prev[f.file_id], year: e.target.value },
+                                          }))
+                                        }
+                                        className="w-20 px-2 py-1 rounded border border-slate-300 text-xs font-mono"
+                                      />
+                                      <select
+                                        value={cfg.dasarian}
+                                        onChange={(e) =>
+                                          setFileConfigs((prev) => ({
+                                            ...prev,
+                                            [f.file_id]: { ...prev[f.file_id], dasarian: e.target.value },
+                                          }))
+                                        }
+                                        className="px-2 py-1 rounded border border-slate-300 text-xs"
+                                      >
+                                        <option value="1">Dasarian I (1–10)</option>
+                                        <option value="2">Dasarian II (11–20)</option>
+                                        <option value="3">Dasarian III (21–Akhir)</option>
+                                        <option value="ALL">Seluruh Bulan</option>
+                                      </select>
+                                    </>
+                                  )}
+
+                                  {(cfg.filter_mode || 'DASARIAN') === 'RANGE' && (
+                                    <>
+                                      <input
+                                        type="date"
+                                        value={cfg.start_date || ''}
+                                        onChange={(e) =>
+                                          setFileConfigs((prev) => ({
+                                            ...prev,
+                                            [f.file_id]: { ...prev[f.file_id], start_date: e.target.value },
+                                          }))
+                                        }
+                                        className="px-2 py-1 rounded border border-slate-300 text-xs font-mono"
+                                      />
+                                      <span className="text-slate-400">s/d</span>
+                                      <input
+                                        type="date"
+                                        value={cfg.end_date || ''}
+                                        onChange={(e) =>
+                                          setFileConfigs((prev) => ({
+                                            ...prev,
+                                            [f.file_id]: { ...prev[f.file_id], end_date: e.target.value },
+                                          }))
+                                        }
+                                        className="px-2 py-1 rounded border border-slate-300 text-xs font-mono"
+                                      />
+                                    </>
+                                  )}
+
+                                  {(cfg.filter_mode || 'DASARIAN') === 'ALL' && (
+                                    <span className="text-[11px] text-slate-500">
+                                      Seluruh rentang tanggal kumulatif pada file akan dipratinjau (data identik di database dilewati otomatis).
+                                    </span>
+                                  )}
+                                </>
+                              ) : f.is_raw ? (
                                 <>
                                   <span className="text-[11px] font-semibold text-slate-600">Periode File:</span>
                                   <select
@@ -838,14 +991,25 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                         )}
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
-                          st.present
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${st.present
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : 'bg-slate-100 text-slate-500 border-slate-200'
-                        }`}
+                          }`}
                       >
                         {st.present ? 'Termuat' : 'Opsional'}
                       </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Calm Informational Notes (e.g., 7/8 Lingga stations & ignored non-pos sheets) */}
+              {previewData.info_notes?.length > 0 && (
+                <div className="ds-preview-info-box p-2.5 rounded-lg text-[11px] space-y-1">
+                  {previewData.info_notes.map((note, idx) => (
+                    <div key={idx} className="flex items-start gap-1.5">
+                      <Info size={13} className="shrink-0 mt-0.5 ds-info-icon" />
+                      <span>{note}</span>
                     </div>
                   ))}
                 </div>
@@ -915,10 +1079,10 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                   <table className="w-full text-xs">
                     <thead className="bg-white sticky top-0 border-b border-slate-200 text-slate-500 text-[11px]">
                       <tr>
-                        <th className="py-1.5 px-2.5 text-left">Tanggal</th>
-                        <th className="py-1.5 px-2.5 text-left">Stasiun</th>
-                        <th className="py-1.5 px-2.5 text-right">Baru</th>
-                        <th className="py-1.5 px-2.5 text-right">DB Lama</th>
+                        <th className="py-1.5 px-2.5 text-center">Tanggal</th>
+                        <th className="py-1.5 px-2.5 text-center">Stasiun</th>
+                        <th className="py-1.5 px-2.5 text-center">Baru</th>
+                        <th className="py-1.5 px-2.5 text-center">DB Lama</th>
                         <th className="py-1.5 px-2.5 text-center">Status Obs</th>
                         <th className="py-1.5 px-2.5 text-center">Kategori</th>
                       </tr>
@@ -926,12 +1090,12 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                     <tbody className="divide-y divide-slate-100">
                       {filteredPreviewRows.slice(0, 100).map((r, i) => (
                         <tr key={i}>
-                          <td className="py-1.5 px-2.5 font-mono">{r.observation_date}</td>
-                          <td className="py-1.5 px-2.5 truncate max-w-[180px]" title={r.station_id}>{r.station_name}</td>
-                          <td className="py-1.5 px-2.5 text-right font-mono font-semibold text-slate-900">
+                          <td className="py-1.5 px-2.5 text-center font-mono">{r.observation_date}</td>
+                          <td className="py-1.5 px-2.5 text-center truncate max-w-[180px]" title={r.station_id}>{r.station_name}</td>
+                          <td className="py-1.5 px-2.5 text-center font-mono font-semibold text-slate-900">
                             {r.display_value || (r.obs_status === 'OBSERVED_ZERO' ? '-' : r.obs_status === 'TTU' ? 'TTU' : (r.obs_status === 'MISSING' || r.obs_status === 'DAMAGED' || r.rainfall_mm === null) ? '9999' : `${r.rainfall_mm}`)}
                           </td>
-                          <td className="py-1.5 px-2.5 text-right font-mono text-slate-500">
+                          <td className="py-1.5 px-2.5 text-center font-mono text-slate-500">
                             {r.old_obs_status === 'OBSERVED_ZERO'
                               ? '-'
                               : r.old_obs_status === 'TTU'
