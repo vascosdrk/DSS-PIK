@@ -23,10 +23,12 @@ import RainfallInputModal from './RainfallInputModal';
 
 export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenIngestion, onOpenManagement, onOpenKartuHujan }) {
   const [columnsData, setColumnsData] = useState([]);
+  const [columnsLoading, setColumnsLoading] = useState(true);
+  const [columnsError, setColumnsError] = useState(null);
   const [tableRows, setTableRows] = useState([]);
   const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [tableError, setTableError] = useState(null);
   const [showInputModal, setShowInputModal] = useState(false);
 
   // Filters State (dynamic current WIB year, e.g. 2027+)
@@ -49,36 +51,41 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
     [apiAvailableYears]
   );
 
-  // 1. Fetch column metadata once
-  useEffect(() => {
-    let isMounted = true;
-    authFetch(API_ENDPOINTS.RAINFALL_COLUMNS)
+  // 1. Fetch column metadata (isolated error state so daily-table refreshes never mask missing columns)
+  const fetchColumnsData = useCallback(() => {
+    setColumnsLoading(true);
+    setColumnsError(null);
+    return authFetch(API_ENDPOINTS.RAINFALL_COLUMNS)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Gagal memuat metadata kolom`);
         return res.json();
       })
       .then((data) => {
-        if (isMounted && data) {
-          if (Array.isArray(data.station_columns)) {
-            setColumnsData(data.station_columns);
-          }
-          if (Array.isArray(data.available_years) && data.available_years.length > 0) {
-            setApiAvailableYears(data.available_years);
-          }
+        if (!data || !Array.isArray(data.station_columns) || data.station_columns.length === 0) {
+          throw new Error('Daftar kolom stasiun dari server kosong.');
+        }
+        setColumnsData(data.station_columns);
+        if (Array.isArray(data.available_years) && data.available_years.length > 0) {
+          setApiAvailableYears(data.available_years);
         }
       })
       .catch((err) => {
         console.error('Failed to load rainfall columns:', err);
-        if (isMounted) setError('Gagal memuat struktur kolom stasiun.');
+        setColumnsError('Gagal memuat struktur kolom stasiun.');
+      })
+      .finally(() => {
+        setColumnsLoading(false);
       });
-
-    return () => { isMounted = false; };
   }, []);
+
+  useEffect(() => {
+    fetchColumnsData();
+  }, [fetchColumnsData]);
 
   // 2. Fetch table rows from MariaDB via backend API
   const fetchTableData = useCallback(() => {
     setLoading(true);
-    setError(null);
+    setTableError(null);
 
     const params = {
       page,
@@ -108,7 +115,7 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
       })
       .catch((err) => {
         console.error('Failed to fetch daily rainfall table:', err);
-        setError('Gagal memuat data observasi curah hujan dari database.');
+        setTableError('Gagal memuat data observasi curah hujan dari database.');
       })
       .finally(() => {
         setLoading(false);
@@ -118,6 +125,13 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
   useEffect(() => {
     fetchTableData();
   }, [fetchTableData]);
+
+  const handleRetryAll = useCallback(() => {
+    if (columnsError || columnsData.length === 0) {
+      fetchColumnsData();
+    }
+    fetchTableData();
+  }, [columnsError, columnsData.length, fetchColumnsData, fetchTableData]);
 
   // Compute Region Spans for Top Level Header
   const regionSpans = useMemo(() => {
@@ -359,26 +373,46 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
 
       {/* Main Table Area with Horizontal & Vertical Scrolling */}
       <div className="rainfall-table-container">
-        {loading ? (
+        {loading || columnsLoading ? (
           <div className="table-loading-overlay">
             <div className="spin spinner-lg"></div>
-            <span>Memuat data tabel dari MariaDB...</span>
+            <span>Memuat data tabel curah hujan...</span>
           </div>
-        ) : error ? (
-          <div className="table-error-box">
-            <AlertCircle size={24} className="text-red" />
-            <div>
+        ) : columnsError || tableError || columnsData.length === 0 ? (
+          <div className="table-error-box ds-table-state-card">
+            <AlertCircle size={26} className="ds-table-error-icon" />
+            <div className="ds-table-state-body">
               <h4>Terjadi Kesalahan</h4>
-              <p>{error}</p>
-              <button className="btn-retry-sm" onClick={fetchTableData}>Coba Muat Ulang</button>
+              <p>
+                {columnsError ||
+                  tableError ||
+                  'Struktur kolom stasiun belum tersedia. Silakan muat ulang.'}
+              </p>
+              <button
+                type="button"
+                className="ds-btn-primary"
+                onClick={handleRetryAll}
+              >
+                <RotateCcw size={13} />
+                <span>Coba Muat Ulang</span>
+              </button>
             </div>
           </div>
         ) : tableRows.length === 0 ? (
-          <div className="table-empty-box">
-            <Calendar size={32} className="text-muted" />
-            <h4>Tidak Ada Data</h4>
-            <p>Tidak ditemukan data observasi curah hujan pada rentang filter tanggal yang dipilih.</p>
-            <button className="btn-reset-sm" onClick={handleResetFilters}>Reset Filter</button>
+          <div className="table-empty-box ds-table-state-card">
+            <Calendar size={30} className="text-muted" />
+            <div className="ds-table-state-body">
+              <h4>Tidak Ada Data</h4>
+              <p>Tidak ditemukan data observasi curah hujan pada rentang filter tanggal yang dipilih.</p>
+              <button
+                type="button"
+                className="ds-btn-secondary"
+                onClick={handleResetFilters}
+              >
+                <RotateCcw size={13} />
+                <span>Reset Filter</span>
+              </button>
+            </div>
           </div>
         ) : (
           <div className="spreadsheet-wrapper">

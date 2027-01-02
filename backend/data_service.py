@@ -1925,6 +1925,15 @@ def get_export_preview_summary(
     raise ValueError(f"Kategori dataset tidak dikenal: '{dataset}'")
 
 
+def _get_current_year_wib() -> int:
+    """Return current calendar year in Asia/Jakarta (WIB), safely falling back to UTC+7 without tzdata."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Asia/Jakarta")).year
+    except Exception:
+        return datetime.now(timezone(timedelta(hours=7))).year
+
+
 def get_export_availability_metadata() -> Dict[str, Any]:
     """
     Returns live actual data availability across all 4 operational datasets
@@ -2066,12 +2075,8 @@ def get_export_availability_metadata() -> Dict[str, Any]:
         {str(v).strip() for v in meta_df[kab_col].dropna().tolist() if str(v).strip()}
     ) if kab_col in meta_df.columns else []
 
-    # Dynamic WIB current-year availability (Sprint 3.5)
-    try:
-        from zoneinfo import ZoneInfo
-        current_year_wib = datetime.now(ZoneInfo("Asia/Jakarta")).year
-    except Exception:
-        current_year_wib = datetime.now(timezone(timedelta(hours=7))).year
+    # Dynamic WIB current-year availability (Sprint 3.5 / 3.5.1 hardened)
+    current_year_wib = _get_current_year_wib()
 
     max_db_year = current_year_wib
     min_db_year = 1981

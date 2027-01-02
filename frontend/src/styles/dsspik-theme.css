@@ -9168,6 +9168,52 @@
   font-size: 0.74rem;
 }
 
+/* Sprint 3.5.1 — Unified Dozen Skin Error / Empty State Card for Rainfall Table */
+.ds-table-state-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 36px 24px;
+  margin: 16px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+  color: var(--label);
+}
+
+.ds-table-state-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 440px;
+}
+
+.ds-table-state-body h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--label);
+}
+
+.ds-table-state-body p {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  color: var(--label-2);
+  line-height: 1.45;
+}
+
+.ds-table-error-icon {
+  color: #dc2626;
+}
+
+:root[data-theme="nordic-slate"] .ds-table-error-icon {
+  color: #fca5a5;
+}
+
 /* Shared Dozen Skin Primary & Secondary Capsule Buttons across Modals & ODM */
 :root .ds-btn-primary {
   display: inline-flex;

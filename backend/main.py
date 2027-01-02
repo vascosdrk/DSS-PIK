@@ -1759,21 +1759,28 @@ def get_harian_station_columns(master_only: bool = True) -> List[Dict[str, Any]]
     return _HARIAN_COLUMNS_CACHE
 
 
-@app.get(
-    "/api/v1/rainfall/columns",
-    response_model=RainfallColumnsResponse,
-    tags=["Daily Rainfall Data"],
-    summary="Get column metadata mirroring Timeseries_Kepri.xls sheet HARIAN",
-    description="Returns identity date columns and all 58 station columns in exact Excel order.",
-)
-def _compute_dynamic_rainfall_years() -> tuple[int, List[int]]:
-    """Compute descending available years merged up to max(current_year_wib, max_db_year)."""
+def _get_current_year_wib() -> int:
+    """Return current calendar year in Asia/Jakarta (WIB), safely falling back to UTC+7 without tzdata."""
     try:
         from zoneinfo import ZoneInfo
-        current_year_wib = datetime.now(ZoneInfo("Asia/Jakarta")).year
+        return datetime.now(ZoneInfo("Asia/Jakarta")).year
     except Exception:
-        current_year_wib = datetime.now(timezone(timedelta(hours=7))).year
+        return datetime.now(timezone(timedelta(hours=7))).year
 
+
+def _safe_parse_year_int(val: Any) -> Optional[int]:
+    if val is None:
+        return None
+    try:
+        y = int(float(str(val).strip()))
+        return y if 1900 <= y <= 2200 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _compute_dynamic_rainfall_years() -> tuple[int, List[int]]:
+    """Compute descending available years merged up to max(current_year_wib, max_db_year)."""
+    current_year_wib = _get_current_year_wib()
     min_y = 1981
     max_y = current_year_wib
     try:
@@ -1784,15 +1791,24 @@ def _compute_dynamic_rainfall_years() -> tuple[int, List[int]]:
                     "WHERE obs_status IS NULL OR UPPER(obs_status) != 'VOID'"
                 )
                 row = cur.fetchone() or {}
-                if row.get("min_y"):
-                    min_y = min(min_y, int(row["min_y"]))
-                if row.get("max_y"):
-                    max_y = max(max_y, int(row["max_y"]))
+                db_min = _safe_parse_year_int(row.get("min_y"))
+                db_max = _safe_parse_year_int(row.get("max_y"))
+                if db_min is not None:
+                    min_y = min(min_y, db_min)
+                if db_max is not None:
+                    max_y = max(max_y, db_max)
     except Exception:
         pass
     return current_year_wib, list(range(max_y, min_y - 1, -1))
 
 
+@app.get(
+    "/api/v1/rainfall/columns",
+    response_model=RainfallColumnsResponse,
+    tags=["Daily Rainfall Data"],
+    summary="Get column metadata mirroring Timeseries_Kepri.xls sheet HARIAN",
+    description="Returns identity date columns and all 58 station columns in exact Excel order.",
+)
 def get_rainfall_columns():
     cols_data = get_harian_station_columns()
     current_year_wib, avail_years = _compute_dynamic_rainfall_years()
