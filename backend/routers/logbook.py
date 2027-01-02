@@ -41,6 +41,7 @@ from backend.services.logbook_phase2_service import (
 from backend.services.logbook_service import (
     WIB_TZ,
     bulk_upsert_duty_schedule,
+    bulk_upsert_logbook_entries,
     delete_logbook_entry,
     get_duty_schedule,
     get_logbook_matrix,
@@ -64,6 +65,19 @@ class LogbookEntryUpsertRequest(BaseModel):
     kendala_category: Optional[str] = None
     kendala_note: Optional[str] = None
     evidence_note: Optional[str] = None
+
+
+class LogbookEntryBulkRequest(BaseModel):
+    entry_date: str = Field(..., description="Tanggal entri massal (YYYY-MM-DD)")
+    activity_ids: List[int] = Field(default_factory=list)
+    status: str = Field("SELESAI", description="SELESAI atau KENDALA")
+    personnel_ids: List[int] = Field(default_factory=list)
+    reference_date: Optional[str] = Field(None, description="Tanggal acuan H0 opsional (YYYY-MM-DD)")
+    evidence_note: Optional[str] = None
+    kendala_category: Optional[str] = None
+    kendala_note: Optional[str] = None
+    exclude_from_kpi: bool = False
+    overwrite_existing: bool = False
 
 
 class LogbookParafRequest(BaseModel):
@@ -152,6 +166,30 @@ def api_upsert_logbook_entry(
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Gagal menyimpan entri logbook: {exc}")
+
+
+@router.post("/entries/bulk")
+def api_bulk_upsert_logbook_entries(
+    payload: LogbookEntryBulkRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    try:
+        return bulk_upsert_logbook_entries(
+            entry_date=payload.entry_date,
+            activity_ids=payload.activity_ids,
+            status=payload.status,
+            personnel_ids=payload.personnel_ids,
+            reference_date=payload.reference_date,
+            evidence_note=payload.evidence_note,
+            kendala_category=payload.kendala_category,
+            kendala_note=payload.kendala_note,
+            exclude_from_kpi=payload.exclude_from_kpi,
+            overwrite_existing=payload.overwrite_existing,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Gagal menyimpan entri logbook massal: {exc}")
 
 
 @router.delete("/entries/{entry_id}")
@@ -317,6 +355,11 @@ class InspectionPayload(BaseModel):
 
 
 class BulletinUpdatePayload(BaseModel):
+    pic_api_id: Optional[int] = None
+    pic_api_name: Optional[str] = None
+    pic_ppac_name: Optional[str] = None
+    redaktur_1: Optional[str] = None
+    redaktur_2: Optional[str] = None
     stage_draft_done: Optional[bool] = None
     stage_draft_date: Optional[str] = None
     stage_qc_done: Optional[bool] = None

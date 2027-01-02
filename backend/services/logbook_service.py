@@ -100,6 +100,28 @@ KENDALA_CATEGORIES = (
     "Lainnya",
 )
 
+# Official 2-letter initials (Opsi B — Sprint 3.5)
+DEFAULT_PERSONNEL_INITIALS: Dict[str, str] = {
+    "Atikah": "AT",
+    "Ade": "AD",
+    "Vasco": "VS",
+    "Yazid": "YZ",
+    "Fauzan": "FZ",
+    "Wulung": "WL",
+    "Sandi": "SN",
+}
+
+
+def resolve_personnel_initials(short_name: str, explicit_initials: Optional[str] = None) -> str:
+    if explicit_initials and str(explicit_initials).strip():
+        return str(explicit_initials).strip().upper()[:8]
+    sn = (short_name or "").strip()
+    if sn in DEFAULT_PERSONNEL_INITIALS:
+        return DEFAULT_PERSONNEL_INITIALS[sn]
+    clean = "".join(ch for ch in sn.upper() if ch.isalnum())
+    return clean[:2] if len(clean) >= 2 else (clean or "??")
+
+
 # ==============================================================================
 # OFFICIAL SEED DATA (TIM API — STAMET RHF TANJUNGPINANG 2027)
 # ==============================================================================
@@ -107,6 +129,7 @@ SEED_PERSONNEL: List[Dict[str, Any]] = [
     {
         "full_name": "Atikah Rozanah Niri, S.Tr",
         "short_name": "Atikah",
+        "initials": "AT",
         "role": "ketua_tim",
         "unit": "Tim API",
         "sort_order": 1,
@@ -114,6 +137,7 @@ SEED_PERSONNEL: List[Dict[str, Any]] = [
     {
         "full_name": "Ade Nova Fitrianto, S.Tr.Klim",
         "short_name": "Ade",
+        "initials": "AD",
         "role": "anggota",
         "unit": "Tim API",
         "sort_order": 2,
@@ -121,6 +145,7 @@ SEED_PERSONNEL: List[Dict[str, Any]] = [
     {
         "full_name": "Vasco Yehezkiel Sidauruk, S.Tr.Klim",
         "short_name": "Vasco",
+        "initials": "VS",
         "role": "anggota",
         "unit": "Tim API",
         "sort_order": 3,
@@ -128,6 +153,7 @@ SEED_PERSONNEL: List[Dict[str, Any]] = [
     {
         "full_name": "Yazid Berlianul Abid, S.Tr.Klim",
         "short_name": "Yazid",
+        "initials": "YZ",
         "role": "anggota",
         "unit": "Tim API",
         "sort_order": 4,
@@ -135,6 +161,7 @@ SEED_PERSONNEL: List[Dict[str, Any]] = [
     {
         "full_name": "Ahmad Fauzan Wicaksono, S.Tr.Klim",
         "short_name": "Fauzan",
+        "initials": "FZ",
         "role": "anggota",
         "unit": "Tim API",
         "sort_order": 5,
@@ -142,6 +169,7 @@ SEED_PERSONNEL: List[Dict[str, Any]] = [
     {
         "full_name": "Wulung Sanjaya, S.Tr.Klim",
         "short_name": "Wulung",
+        "initials": "WL",
         "role": "anggota",
         "unit": "Tim API",
         "sort_order": 6,
@@ -149,6 +177,7 @@ SEED_PERSONNEL: List[Dict[str, Any]] = [
     {
         "full_name": "Sandi Yusuf Nurhuda, S.Tr.Klim",
         "short_name": "Sandi",
+        "initials": "SN",
         "role": "anggota",
         "unit": "Tim API",
         "sort_order": 7,
@@ -916,6 +945,7 @@ def ensure_logbook_tables_and_seed(db_context_factory: Callable = get_db) -> Dic
                         id INT AUTO_INCREMENT PRIMARY KEY,
                         full_name VARCHAR(120) NOT NULL,
                         short_name VARCHAR(40) NOT NULL,
+                        initials VARCHAR(8) NULL,
                         role VARCHAR(24) NOT NULL DEFAULT 'anggota',
                         unit VARCHAR(40) NOT NULL DEFAULT 'Tim API',
                         is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -926,6 +956,13 @@ def ensure_logbook_tables_and_seed(db_context_factory: Callable = get_db) -> Dic
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
                     """
                 )
+
+                # Safe idempotent column migration for existing databases (Sprint 3.5 Opsi B initials)
+                cur.execute("SHOW COLUMNS FROM logbook_personnel LIKE 'initials'")
+                if not cur.fetchone():
+                    cur.execute(
+                        "ALTER TABLE logbook_personnel ADD COLUMN initials VARCHAR(8) NULL AFTER short_name"
+                    )
 
                 cur.execute(
                     """
@@ -1128,15 +1165,16 @@ def ensure_logbook_tables_and_seed(db_context_factory: Callable = get_db) -> Dic
                     """
                 )
 
-                # 1) Seed 7 Tim API personnel idempotently
+                # 1) Seed 7 Tim API personnel idempotently (including Opsi B 2-letter initials)
                 for p in SEED_PERSONNEL:
                     cur.execute(
                         """
                         INSERT INTO logbook_personnel
-                            (full_name, short_name, role, unit, is_active, sort_order)
-                        VALUES (%s, %s, %s, %s, TRUE, %s)
+                            (full_name, short_name, initials, role, unit, is_active, sort_order)
+                        VALUES (%s, %s, %s, %s, %s, TRUE, %s)
                         ON DUPLICATE KEY UPDATE
                             full_name = VALUES(full_name),
+                            initials = COALESCE(NULLIF(initials, ''), VALUES(initials)),
                             role = VALUES(role),
                             unit = VALUES(unit),
                             sort_order = VALUES(sort_order)
@@ -1144,11 +1182,20 @@ def ensure_logbook_tables_and_seed(db_context_factory: Callable = get_db) -> Dic
                         (
                             p["full_name"],
                             p["short_name"],
+                            p["initials"],
                             p["role"],
                             p["unit"],
                             p["sort_order"],
                         ),
                     )
+                # Backfill any remaining personnel missing initials
+                cur.execute("SELECT id, short_name, initials FROM logbook_personnel")
+                for prow in cur.fetchall():
+                    if not (prow.get("initials") or "").strip():
+                        cur.execute(
+                            "UPDATE logbook_personnel SET initials = %s WHERE id = %s",
+                            (resolve_personnel_initials(prow["short_name"]), int(prow["id"])),
+                        )
 
                 # 2) Seed 41 official BMKG activities idempotently
                 for idx, a in enumerate(SEED_ACTIVITIES, start=1):
@@ -1487,20 +1534,38 @@ def _serialize_activity(row: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _serialize_entry(row: Dict[str, Any]) -> Dict[str, Any]:
+def _serialize_entry(
+    row: Dict[str, Any],
+    initials_by_id: Optional[Dict[int, str]] = None,
+) -> Dict[str, Any]:
     raw_ids = row.get("personnel_ids_json")
     try:
         pids = json.loads(raw_ids) if isinstance(raw_ids, str) else list(raw_ids or [])
         pids = [int(x) for x in pids]
     except Exception:
         pids = []
+
+    names_cache = row.get("personnel_names_cache") or ""
+    if initials_by_id is not None and pids:
+        init_parts = [initials_by_id[pid] for pid in pids if pid in initials_by_id]
+        initials_cache = ", ".join(init_parts)
+    elif names_cache:
+        initials_cache = ", ".join(
+            resolve_personnel_initials(nm.strip())
+            for nm in names_cache.split(",")
+            if nm.strip()
+        )
+    else:
+        initials_cache = ""
+
     return {
         "id": int(row["id"]),
         "activity_id": int(row["activity_id"]),
         "entry_date": _serialize_date(row["entry_date"]),
         "status": row["status"],
         "personnel_ids": pids,
-        "personnel_names": row.get("personnel_names_cache") or "",
+        "personnel_names": names_cache,
+        "personnel_initials_cache": initials_cache,
         "reference_date": _serialize_date(row.get("reference_date")),
         "score_pct": float(row["score_pct"]) if row.get("score_pct") is not None else None,
         "exclude_from_kpi": bool(row.get("exclude_from_kpi", False)),
@@ -1525,7 +1590,7 @@ def get_logbook_meta(db_context_factory: Callable = get_db) -> Dict[str, Any]:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT id, full_name, short_name, role, unit, is_active, sort_order
+                SELECT id, full_name, short_name, initials, role, unit, is_active, sort_order
                 FROM logbook_personnel
                 WHERE is_active = TRUE
                 ORDER BY sort_order ASC, id ASC
@@ -1536,6 +1601,7 @@ def get_logbook_meta(db_context_factory: Callable = get_db) -> Dict[str, Any]:
                     "id": int(r["id"]),
                     "full_name": r["full_name"],
                     "short_name": r["short_name"],
+                    "initials": resolve_personnel_initials(r["short_name"], r.get("initials")),
                     "role": r["role"],
                     "unit": r["unit"],
                     "is_active": bool(r["is_active"]),
@@ -1591,7 +1657,7 @@ def get_logbook_matrix(
             # Active personnel
             cur.execute(
                 """
-                SELECT id, full_name, short_name, role, unit, sort_order
+                SELECT id, full_name, short_name, initials, role, unit, sort_order
                 FROM logbook_personnel
                 WHERE is_active = TRUE
                 ORDER BY sort_order ASC, id ASC
@@ -1602,6 +1668,7 @@ def get_logbook_matrix(
                     "id": int(r["id"]),
                     "full_name": r["full_name"],
                     "short_name": r["short_name"],
+                    "initials": resolve_personnel_initials(r["short_name"], r.get("initials")),
                     "role": r["role"],
                     "unit": r["unit"],
                     "sort_order": int(r["sort_order"]),
@@ -1609,6 +1676,7 @@ def get_logbook_matrix(
                 for r in cur.fetchall()
             ]
             p_by_id = {p["id"]: p for p in personnel}
+            initials_by_id = {p["id"]: p["initials"] for p in personnel}
 
             # All active activities (for KPI summary + filtered output)
             cur.execute(
@@ -1638,7 +1706,7 @@ def get_logbook_matrix(
                 """,
                 (start_dt.isoformat(), end_dt.isoformat()),
             )
-            all_entries = [_serialize_entry(r) for r in cur.fetchall()]
+            all_entries = [_serialize_entry(r, initials_by_id) for r in cur.fetchall()]
 
             filtered_act_ids = {a["id"] for a in filtered_activities}
             visible_entries = [e for e in all_entries if e["activity_id"] in filtered_act_ids]
@@ -1677,6 +1745,7 @@ def get_logbook_matrix(
                 {
                     "id": pid,
                     "short_name": p_by_id[pid]["short_name"],
+                    "initials": p_by_id[pid]["initials"],
                     "full_name": p_by_id[pid]["full_name"],
                     "shift_code": sc,
                 }
@@ -1734,6 +1803,7 @@ def get_logbook_matrix(
                             {
                                 "id": pid,
                                 "short_name": p_by_id[pid]["short_name"],
+                                "initials": p_by_id[pid]["initials"],
                                 "full_name": p_by_id[pid]["full_name"],
                                 "shift_code": r["shift_code"],
                             }
@@ -1909,6 +1979,184 @@ def upsert_logbook_entry(
             "scoring_type": act_row["scoring_type"],
             "deadline_label": act_row["deadline_label"],
         },
+    }
+
+
+def bulk_upsert_logbook_entries(
+    entry_date: date | str,
+    activity_ids: Sequence[int],
+    status: str = "SELESAI",
+    personnel_ids: Optional[Sequence[int]] = None,
+    reference_date: Optional[date | str] = None,
+    evidence_note: Optional[str] = None,
+    kendala_category: Optional[str] = None,
+    kendala_note: Optional[str] = None,
+    exclude_from_kpi: bool = False,
+    overwrite_existing: bool = False,
+    db_context_factory: Callable = get_db,
+) -> Dict[str, Any]:
+    """
+    Bulk-fills multiple logbook activities on a single date (`entry_date`) in one transaction.
+    - Computes exact deterministic timeliness score (`compute_entry_score`) individually for EACH
+      activity using its own `scoring_type`, `deadline_days`, and `reference_date`.
+    - When `overwrite_existing=False` (default), skips already-filled cells for that date.
+    - When `overwrite_existing=True`, updates already-filled cells and creates missing ones.
+    """
+    ensure_logbook_tables_and_seed(db_context_factory)
+
+    ed = _coerce_date(entry_date)
+    st = (status or "SELESAI").upper().strip()
+    if st not in VALID_ENTRY_STATUSES:
+        raise ValueError(f"Status entri tidak valid: {status}. Gunakan SELESAI atau KENDALA.")
+
+    clean_act_ids: List[int] = []
+    seen_acts = set()
+    for raw_aid in activity_ids or []:
+        aid = int(raw_aid)
+        if aid not in seen_acts:
+            seen_acts.add(aid)
+            clean_act_ids.append(aid)
+    if not clean_act_ids:
+        raise ValueError("Pilih minimal satu kegiatan untuk diisi sekaligus.")
+
+    clean_pids: List[int] = []
+    seen_pids = set()
+    for raw_pid in personnel_ids or []:
+        pid = int(raw_pid)
+        if pid not in seen_pids:
+            seen_pids.add(pid)
+            clean_pids.append(pid)
+
+    if st == "SELESAI" and not clean_pids:
+        raise ValueError("Minimal satu petugas pelaksana wajib dipilih untuk status Selesai.")
+
+    created_count = 0
+    updated_count = 0
+    skipped_count = 0
+    saved_entries: List[Dict[str, Any]] = []
+
+    with db_context_factory() as conn:
+        with conn.cursor() as cur:
+            # Resolve personnel names & initials in canonical sort_order
+            names_cache = ""
+            initials_by_id: Dict[int, str] = {}
+            if clean_pids:
+                p_ph = ",".join(["%s"] * len(clean_pids))
+                cur.execute(
+                    f"""
+                    SELECT id, short_name, initials FROM logbook_personnel
+                    WHERE id IN ({p_ph})
+                    ORDER BY sort_order ASC, id ASC
+                    """,
+                    tuple(clean_pids),
+                )
+                found_p = cur.fetchall()
+                if len(found_p) != len(clean_pids):
+                    raise ValueError("Sebagian ID petugas tidak ditemukan di database.")
+                clean_pids = [int(r["id"]) for r in found_p]
+                names_cache = ", ".join(r["short_name"] for r in found_p)
+                initials_by_id = {
+                    int(r["id"]): resolve_personnel_initials(r["short_name"], r.get("initials"))
+                    for r in found_p
+                }
+
+            # Load target activities
+            a_ph = ",".join(["%s"] * len(clean_act_ids))
+            cur.execute(
+                f"SELECT * FROM logbook_activities WHERE id IN ({a_ph}) ORDER BY sort_order ASC, id ASC",
+                tuple(clean_act_ids),
+            )
+            act_rows = cur.fetchall()
+            act_by_id = {int(r["id"]): r for r in act_rows}
+            missing_aids = [aid for aid in clean_act_ids if aid not in act_by_id]
+            if missing_aids:
+                raise ValueError(f"Kegiatan tidak ditemukan: {missing_aids}")
+
+            # Check existing entries on this date
+            cur.execute(
+                f"SELECT activity_id FROM logbook_entries WHERE entry_date = %s AND activity_id IN ({a_ph})",
+                (ed.isoformat(), *clean_act_ids),
+            )
+            existing_aids = {int(r["activity_id"]) for r in cur.fetchall()}
+
+            eff_exclude = bool(exclude_from_kpi) if st == "KENDALA" else False
+            eff_kendala_cat = (kendala_category or "").strip() or None if st == "KENDALA" else None
+            eff_kendala_note = (kendala_note or "").strip() or None if st == "KENDALA" else None
+            eff_evidence = (evidence_note or "").strip() or None
+
+            written_aids: List[int] = []
+            for aid in clean_act_ids:
+                is_existing = aid in existing_aids
+                if is_existing and not overwrite_existing:
+                    skipped_count += 1
+                    continue
+
+                act_row = act_by_id[aid]
+                score_pct, eff_ref, _ = compute_entry_score(
+                    act_row,
+                    ed,
+                    status=st,
+                    reference_date=reference_date,
+                    exclude_from_kpi=eff_exclude,
+                )
+
+                cur.execute(
+                    """
+                    INSERT INTO logbook_entries
+                        (activity_id, entry_date, status, personnel_ids_json, personnel_names_cache,
+                         reference_date, score_pct, exclude_from_kpi, kendala_category, kendala_note,
+                         evidence_note, paraf_status)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'PENDING')
+                    ON DUPLICATE KEY UPDATE
+                        status = VALUES(status),
+                        personnel_ids_json = VALUES(personnel_ids_json),
+                        personnel_names_cache = VALUES(personnel_names_cache),
+                        reference_date = VALUES(reference_date),
+                        score_pct = VALUES(score_pct),
+                        exclude_from_kpi = VALUES(exclude_from_kpi),
+                        kendala_category = VALUES(kendala_category),
+                        kendala_note = VALUES(kendala_note),
+                        evidence_note = VALUES(evidence_note),
+                        updated_at = CURRENT_TIMESTAMP
+                    """,
+                    (
+                        aid,
+                        ed.isoformat(),
+                        st,
+                        json.dumps(clean_pids),
+                        names_cache,
+                        eff_ref.isoformat(),
+                        score_pct,
+                        1 if eff_exclude else 0,
+                        eff_kendala_cat,
+                        eff_kendala_note,
+                        eff_evidence,
+                    ),
+                )
+                if is_existing:
+                    updated_count += 1
+                else:
+                    created_count += 1
+                written_aids.append(aid)
+
+            if written_aids:
+                w_ph = ",".join(["%s"] * len(written_aids))
+                cur.execute(
+                    f"""
+                    SELECT * FROM logbook_entries
+                    WHERE entry_date = %s AND activity_id IN ({w_ph})
+                    ORDER BY activity_id ASC
+                    """,
+                    (ed.isoformat(), *written_aids),
+                )
+                saved_entries = [_serialize_entry(r, initials_by_id) for r in cur.fetchall()]
+
+    return {
+        "entry_date": ed.isoformat(),
+        "created_count": created_count,
+        "updated_count": updated_count,
+        "skipped_count": skipped_count,
+        "entries": saved_entries,
     }
 
 

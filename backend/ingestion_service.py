@@ -924,6 +924,27 @@ def parse_rainfall_excel(
 
     wb.close()
 
+    # Context-aware symbol convention detection across uploaded workbook (Sprint 3.5):
+    # - Case 1: '-' appears -> zero_means_ttu=True ('-' = HTH, '0'/'0.0'/'TTU'/'8888' = TTU)
+    # - Case 2: '8888' appears without '-' -> zero_means_ttu=False ('0' = HTH, '8888'/'TTU' = TTU)
+    # - Case 3: neither appears -> default_zero_means_ttu=True for manual BMKG spreadsheets
+    from backend.rainfall_normalization import detect_rainfall_symbol_convention
+    raw_symbols_scan = [
+        e.get("original_symbol")
+        for e in all_parsed_entries
+        if e.get("original_symbol") not in (None, "", "None")
+    ]
+    zero_means_ttu_detected, value_convention_label, _ = detect_rainfall_symbol_convention(
+        raw_symbols_scan, default_zero_means_ttu=True
+    )
+    if zero_means_ttu_detected:
+        for e in all_parsed_entries:
+            sym_clean = str(e.get("original_symbol") or "").strip()
+            if e.get("obs_status") == "OBSERVED_ZERO" and sym_clean in ("0", "0.0", "0,0"):
+                e["rainfall_mm"] = 0.0
+                e["obs_status"] = "TTU"
+                e["original_symbol"] = "TTU"
+
     # Per-station continuity and gap detection
     station_dates: Dict[str, Set[str]] = {}
     for e in all_parsed_entries:
@@ -1167,6 +1188,8 @@ def parse_rainfall_excel(
             "periods_detected": periods_detected,
             "regency_counts": regency_counts,
             "station_gaps": station_gaps,
+            "zero_means_ttu": zero_means_ttu_detected,
+            "value_convention_label": value_convention_label,
             "counts_by_status": {
                 "OBSERVED_VALID": sum(1 for e in all_parsed_entries if e["obs_status"] == "OBSERVED_VALID"),
                 "OBSERVED_ZERO": sum(1 for e in all_parsed_entries if e["obs_status"] == "OBSERVED_ZERO"),
@@ -2653,18 +2676,21 @@ def correct_rainfall_record(
             old_rf = float(existing["rainfall_mm"]) if existing["rainfall_mm"] is not None else None
             old_st = existing["obs_status"]
 
-            # Normalize BMKG trace code 8888 -> canonical TTU (0.0 mm)
-            if abs(float(new_rainfall_mm) - 8888.0) < 1e-6:
+            # Normalize BMKG trace code 8888 & manual 0.0 -> canonical TTU (0.0 mm) per Sprint 3.5 Rule A
+            if abs(float(new_rainfall_mm) - 8888.0) < 1e-6 or float(new_rainfall_mm) == 0.0:
                 eff_rf, eff_st, eff_sym = 0.0, "TTU", "TTU"
+            elif abs(float(new_rainfall_mm) - 9999.0) < 1e-6:
+                eff_rf, eff_st, eff_sym = None, "MISSING", "9999"
             else:
                 eff_rf, eff_st, eff_sym = float(new_rainfall_mm), "CORRECTED", str(new_rainfall_mm)
 
             # Update rainfall record
+            is_mis_flag = 1 if eff_st == "MISSING" else 0
             cur.execute("""
                 UPDATE cews_rainfall_daily
-                SET rainfall_mm = %s, obs_status = %s, original_symbol = %s, is_missing = 0, updated_at = CURRENT_TIMESTAMP
+                SET rainfall_mm = %s, obs_status = %s, original_symbol = %s, is_missing = %s, updated_at = CURRENT_TIMESTAMP
                 WHERE station_id = %s AND observation_date = %s
-            """, (eff_rf, eff_st, eff_sym, station_id, observation_date))
+            """, (eff_rf, eff_st, eff_sym, is_mis_flag, station_id, observation_date))
 
             # Audit log
             cur.execute("""

@@ -13,6 +13,7 @@ import {
   Map as MapIcon,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
+import { buildDescendingYears, getCurrentDatePartsWib } from '../utils/wibTime';
 import DateRangeCalendarPicker, { expandIsoDateRange } from './DateRangeCalendarPicker';
 
 const MONTHS_ID = [
@@ -101,9 +102,10 @@ export default function GisMapGeneratorPanel({
 }) {
   const initialDate = defaultDate || defaultDateShift(null, 0);
 
+  const wibNow = useMemo(() => getCurrentDatePartsWib(), []);
   const [mapFamily, setMapFamily] = useState('DASARIAN_CH_SH');
-  const [year, setYear] = useState(defaultYear || new Date().getFullYear());
-  const [month, setMonth] = useState(defaultMonth || new Date().getMonth() + 1);
+  const [year, setYear] = useState(defaultYear || wibNow.year);
+  const [month, setMonth] = useState(defaultMonth || wibNow.month);
   const [dasarian, setDasarian] = useState(defaultDasarian || 1);
 
   // CH Harian Bintan single-date or range-block selection
@@ -147,11 +149,10 @@ export default function GisMapGeneratorPanel({
 
   useEffect(() => () => revokePreviewUrls(), [revokePreviewUrls]);
 
-  const yearOptions = useMemo(() => {
-    const out = [];
-    for (let y = 2024; y <= 2028; y += 1) out.push(y);
-    return out;
-  }, []);
+  const yearOptions = useMemo(
+    () => buildDescendingYears({ minYear: 2024, futurePadding: 1 }),
+    []
+  );
 
   const activeProduct = useMemo(
     () => MAP_PRODUCTS.find((p) => p.id === mapFamily) || MAP_PRODUCTS[0],

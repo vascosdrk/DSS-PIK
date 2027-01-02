@@ -29,6 +29,9 @@ import pandas as pd
 from backend.config import ARG_STATION_IDS
 from backend.database import get_db, get_raw_connection
 from backend.rainfall_normalization import (
+    CONVENTION_DASH_HTH_ZERO_TTU,
+    CONVENTION_ZERO_HTH_8888_TTU,
+    detect_rainfall_symbol_convention,
     is_bmkg_8888_sentinel,
     is_bmkg_9999_sentinel,
 )
@@ -230,9 +233,12 @@ REGION_SYMBOL_PROFILES: Dict[str, Dict[str, Tuple[Optional[float], str]]] = {
         "ALAT RUSAK": (None, "DAMAGED"),
     },
     "MANUAL_CANONICAL": {
-        "0": (0.0, "OBSERVED_ZERO"),
-        "0.0": (0.0, "OBSERVED_ZERO"),
+        "0": (0.0, "TTU"),
+        "0.0": (0.0, "TTU"),
+        "0,0": (0.0, "TTU"),
         "-": (0.0, "OBSERVED_ZERO"),
+        "—": (0.0, "OBSERVED_ZERO"),
+        "–": (0.0, "OBSERVED_ZERO"),
         "NIHIL": (0.0, "OBSERVED_ZERO"),
         "TTU": (0.0, "TTU"),
         "T": (0.0, "TTU"),
@@ -734,6 +740,7 @@ def normalize_rainfall_value(
     profile_key: str = "MANUAL_CANONICAL",
     custom_symbol_map: Optional[Dict[str, str]] = None,
     blank_as_missing: bool = False,
+    zero_means_ttu: Optional[bool] = None,
 ) -> Tuple[Optional[float], str, str]:
     """
     Canonical region-aware meteorological value normalizer.
@@ -758,6 +765,15 @@ def normalize_rainfall_value(
     active_map: Dict[str, Tuple[Optional[float], str]] = dict(
         REGION_SYMBOL_PROFILES.get(profile_key, REGION_SYMBOL_PROFILES["MANUAL_CANONICAL"])
     )
+    if zero_means_ttu is True:
+        active_map["-"] = (0.0, "OBSERVED_ZERO")
+        active_map["0"] = (0.0, "TTU")
+        active_map["0.0"] = (0.0, "TTU")
+        active_map["0,0"] = (0.0, "TTU")
+    elif zero_means_ttu is False:
+        active_map["0"] = (0.0, "OBSERVED_ZERO")
+        active_map["0.0"] = (0.0, "OBSERVED_ZERO")
+        active_map["0,0"] = (0.0, "OBSERVED_ZERO")
     if custom_symbol_map:
         for sym, target_status in custom_symbol_map.items():
             k = str(sym).strip().upper()
@@ -1793,6 +1809,7 @@ def parse_raw_karimun(
         "unmapped_stations": unmapped_stations,
         "anomalies": anomalies,
         "out_of_range_count": out_of_range,
+        "value_convention_label": CONVENTION_ZERO_HTH_8888_TTU,
     }
 
 
@@ -1862,8 +1879,23 @@ def parse_lingga_cumulative_multisheet(
     ignored_sheets: List[str] = []
     station_date_ranges: Dict[str, Dict[str, Any]] = {}
     out_of_range = 0
+    zero_means_ttu = False
+    value_convention_label = CONVENTION_ZERO_HTH_8888_TTU
 
     try:
+        # Context-aware symbol convention pre-scan across all detected station sheets
+        raw_scan_vals: List[Any] = []
+        for sn in wb.sheetnames:
+            ws_scan = wb[sn]
+            if not _is_lingga_cumulative_station_sheet(ws_scan, sn):
+                continue
+            for row in ws_scan.iter_rows(min_row=2, max_col=3, values_only=True):
+                if row and len(row) > 2 and row[2] is not None:
+                    raw_scan_vals.append(row[2])
+        zero_means_ttu, value_convention_label, _ = detect_rainfall_symbol_convention(
+            raw_scan_vals, default_zero_means_ttu=False
+        )
+
         for sn in wb.sheetnames:
             ws = wb[sn]
             if not _is_lingga_cumulative_station_sheet(ws, sn):
@@ -1954,19 +1986,22 @@ def parse_lingga_cumulative_multisheet(
                 if raw_val is None or (isinstance(raw_val, str) and raw_val.strip() == ""):
                     continue
 
-                # Canonical Sprint 3.3 sentinel checks + region-aware normalizer
+                # Canonical Sprint 3.3 / 3.5 sentinel checks + context-aware normalizer
                 if is_bmkg_8888_sentinel(raw_val, str(raw_val)):
                     rf_mm, obs_status, orig_sym = 0.0, "TTU", "TTU"
                 elif is_bmkg_9999_sentinel(raw_val, str(raw_val)):
                     rf_mm, obs_status, orig_sym = None, "MISSING", "9999"
                 else:
                     rf_mm, obs_status, orig_sym = normalize_rainfall_value(
-                        raw_val, "RAW_LINGGA", blank_as_missing=False
+                        raw_val,
+                        "RAW_LINGGA",
+                        blank_as_missing=False,
+                        zero_means_ttu=zero_means_ttu,
                     )
                     if obs_status == "NOT_PROVIDED":
                         continue
                     if obs_status == "OBSERVED_ZERO":
-                        orig_sym = "0"
+                        orig_sym = "-" if zero_means_ttu else "0"
                     elif obs_status == "MISSING":
                         orig_sym = "9999"
 
@@ -2045,6 +2080,8 @@ def parse_lingga_cumulative_multisheet(
         "duplicate_warnings": duplicate_warnings,
         "station_date_ranges": station_date_ranges,
         "missing_master_stations": missing_master_stations,
+        "zero_means_ttu": zero_means_ttu,
+        "value_convention_label": value_convention_label,
     }
 
 
@@ -2167,6 +2204,7 @@ def parse_raw_lingga(
         "unmapped_stations": unmapped_stations,
         "anomalies": anomalies,
         "out_of_range_count": out_of_range,
+        "value_convention_label": CONVENTION_ZERO_HTH_8888_TTU,
     }
 
 
@@ -2291,6 +2329,7 @@ def parse_raw_natuna(
         "unmapped_stations": unmapped_stations,
         "anomalies": anomalies,
         "out_of_range_count": out_of_range,
+        "value_convention_label": CONVENTION_DASH_HTH_ZERO_TTU,
     }
 
 
@@ -2449,6 +2488,7 @@ def parse_raw_anambas(
         "unmapped_stations": unmapped_stations,
         "anomalies": anomalies,
         "out_of_range_count": out_of_range,
+        "value_convention_label": CONVENTION_DASH_HTH_ZERO_TTU,
     }
 
 
@@ -2781,6 +2821,8 @@ def parse_arg_bmkgsoft_10min(
         "anomalies": anomalies,
         "out_of_range_count": out_of_range_count,
         "excluded_carryover_dates": excluded_carryover_dates,
+        "zero_means_ttu": False,
+        "value_convention_label": CONVENTION_ZERO_HTH_8888_TTU,
     }
 
 
@@ -2846,6 +2888,8 @@ def parse_legacy_via_existing(
         "anomalies": legacy_res.get("anomalies", []),
         "out_of_range_count": out_of_range,
         "legacy_date_range": legacy_res.get("summary", {}).get("date_range", {}),
+        "zero_means_ttu": legacy_res.get("summary", {}).get("zero_means_ttu"),
+        "value_convention_label": legacy_res.get("summary", {}).get("value_convention_label") or CONVENTION_DASH_HTH_ZERO_TTU,
     }
 
 
@@ -3200,6 +3244,7 @@ def preview_batch_session(
                 "ignored_sheets": parsed.get("ignored_sheets", []),
                 "missing_master_stations": parsed.get("missing_master_stations", []),
                 "station_date_ranges": parsed.get("station_date_ranges", {}),
+                "value_convention_label": parsed.get("value_convention_label"),
                 "anomalies_count": len(parsed["anomalies"]),
                 "out_of_range_count": parsed.get("out_of_range_count", 0),
                 "excluded_carryover_dates": parsed.get("excluded_carryover_dates", []),
@@ -3368,6 +3413,13 @@ def preview_batch_session(
         "date_range": {"start": dates_all[0] if dates_all else None, "end": dates_all[-1] if dates_all else None},
     }
 
+    detected_conventions = [
+        fs["value_convention_label"]
+        for fs in file_summaries
+        if fs.get("value_convention_label")
+    ]
+    primary_convention_label = detected_conventions[0] if detected_conventions else None
+
     return {
         "batch_session_id": batch_session_id,
         "regency_code": rc,
@@ -3375,6 +3427,7 @@ def preview_batch_session(
         "is_combined": bool(reg_cfg.get("is_combined", False)),
         "is_arg_group": bool(reg_cfg.get("is_arg_group", False)),
         "counts": counts,
+        "value_convention_label": primary_convention_label,
         "regency_breakdown": regency_breakdown,
         "arg_station_summary": arg_station_summary,
         "completeness_warnings": completeness_warnings,
@@ -4137,9 +4190,9 @@ def correct_rainfall_record_v2(
 
     vt = value_type.strip().upper()
     if vt == "OBSERVED_VALID":
-        if rainfall_mm is None or float(rainfall_mm) <= 0:
-            raise ValueError("Nilai hujan terukur harus berupa angka positif (> 0 mm).")
-        if abs(float(rainfall_mm) - 8888.0) < 1e-6:
+        if rainfall_mm is None or float(rainfall_mm) < 0:
+            raise ValueError("Nilai hujan terukur harus berupa angka tidak negatif (>= 0 mm).")
+        if abs(float(rainfall_mm) - 8888.0) < 1e-6 or float(rainfall_mm) == 0.0:
             new_rf, new_st, orig_sym = 0.0, "TTU", "TTU"
             is_obs, is_mis, data_qual = 1, 0, "OBSERVED"
         else:

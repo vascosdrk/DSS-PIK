@@ -48,7 +48,19 @@ function formatShortDateIndo(isoDate) {
 function parseNumericMm(raw) {
   const txt = String(raw ?? '').trim().replace(',', '.');
   const up = txt.toUpperCase();
-  if (!txt || txt === '-' || up === 'TTU' || up === '8888' || up === '8888.0' || up === '8888,0') return null;
+  if (
+    !txt ||
+    txt === '-' ||
+    txt === '0' ||
+    txt === '0.0' ||
+    up === 'TTU' ||
+    up === '8888' ||
+    up === '8888.0' ||
+    up === '9999' ||
+    up === '9999.0'
+  ) {
+    return null;
+  }
   const num = Number(txt);
   return Number.isFinite(num) ? num : null;
 }
@@ -329,8 +341,9 @@ export default function KartuHujanForm({
       <div className="kh-hint-bar">
         <span>
           <code>Angka (mm)</code>
-          &nbsp;&middot;&nbsp; <code>-</code> / <code>0</code> = Tidak Hujan
-          &nbsp;&middot;&nbsp; <code>TTU</code> / <code>8888</code> = Tidak Terukur
+          &nbsp;&middot;&nbsp; <code>-</code> = Hari Tanpa Hujan (HTH)
+          &nbsp;&middot;&nbsp; <code>0</code> / <code>TTU</code> / <code>8888</code> = TTU
+          &nbsp;&middot;&nbsp; <code>9999</code> = Missing
         </span>
         <span className="kh-filled-meta font-mono">
           Terisi: {filledCount}/{stations.length} pos
@@ -386,7 +399,7 @@ export default function KartuHujanForm({
           <div className="kh-grid-wrap">
             <div className="kh-grid-header">
               <span>No. &amp; Nama Pos Hujan ({region === 'ALL' ? '57 Pos Kanonis' : `${stations.length} Pos`})</span>
-              <span>Curah Hujan (mm / - / TTU)</span>
+              <span>Curah Hujan (mm / - / 0 / TTU / 9999)</span>
             </div>
             <div className="kh-grid-body">
               {stations.map((st, idx) => {

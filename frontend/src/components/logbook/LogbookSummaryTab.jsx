@@ -13,8 +13,9 @@ import {
   Clock,
   CheckCircle2,
 } from 'lucide-react';
+import { buildDescendingYears } from '../../utils/wibTime';
 
-const YEAR_OPTIONS = [2025, 2026, 2027, 2028, 2029];
+const YEAR_OPTIONS = buildDescendingYears({ minYear: 2025, futurePadding: 2 }).reverse();
 
 const CAT_COLORS = {
   HARIAN: { stroke: '#7AB3E0', label: 'Harian' },

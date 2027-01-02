@@ -234,14 +234,15 @@ def format_kartu_hujan_input_value(
     return f"{rounded:.2f}".rstrip("0").rstrip(".")
 
 
-def parse_kartu_hujan_raw_value(raw_value: Any) -> Optional[Tuple[float, str, str]]:
-    """Parse a single Kartu Hujan raw text entry.
+def parse_kartu_hujan_raw_value(raw_value: Any) -> Optional[Tuple[Optional[float], str, str]]:
+    """Parse a single Kartu Hujan raw text entry under Sprint 3.5 Rule A (`zero_means_ttu=True`).
     Returns:
       - None if blank/whitespace (skip without overwriting untouched stations)
-      - (0.0, 'OBSERVED_ZERO', '-') for '-' or '0'
-      - (0.0, 'TTU', 'TTU') for 'TTU'/'ttu'/'8888' (canonical MariaDB TTU representation)
+      - (0.0, 'OBSERVED_ZERO', '-') for '-' (Hari Tanpa Hujan / HTH)
+      - (0.0, 'TTU', 'TTU') for '0'/'0.0'/'TTU'/'ttu'/'8888' (canonical MariaDB TTU representation)
+      - (None, 'MISSING', '9999') for '9999'/'9999.0' (Missing)
       - (val, 'OBSERVED_VALID', str(val)) for positive numeric (supports '.' or ',')
-    Raises ValueError on negative numbers, sentinel 9999, or non-numeric text.
+    Raises ValueError on negative numbers, extreme invalid sentinels, or non-numeric text.
     """
     if raw_value is None:
         return None
@@ -252,15 +253,17 @@ def parse_kartu_hujan_raw_value(raw_value: Any) -> Optional[Tuple[float, str, st
     upper = text.upper()
     if upper in ("-", "—", "–"):
         return (0.0, "OBSERVED_ZERO", "-")
-    if upper in ("TTU", "8888", "8888.0", "8888,0"):
+    if upper in ("0", "0.0", "0,0", "TTU", "T.T.U", "8888", "8888.0", "8888,0"):
         return (0.0, "TTU", "TTU")
+    if upper in ("9999", "9999.0", "9999,0"):
+        return (None, "MISSING", "9999")
 
     normalized_num = text.replace(",", ".")
     try:
         val = float(normalized_num)
     except ValueError as exc:
         raise ValueError(
-            f"Nilai '{text}' tidak valid. Gunakan angka (mis. 12.5 atau 12,5), '-' / '0' untuk tidak hujan, atau 'TTU'."
+            f"Nilai '{text}' tidak valid. Gunakan angka (mis. 12.5 atau 12,5), '-' untuk HTH (tidak hujan), '0' / 'TTU' / '8888' untuk TTU, atau '9999' untuk Missing."
         ) from exc
 
     if math.isnan(val) or math.isinf(val):
@@ -269,12 +272,14 @@ def parse_kartu_hujan_raw_value(raw_value: Any) -> Optional[Tuple[float, str, st
         raise ValueError(f"Nilai curah hujan tidak boleh negatif ('{text}').")
     if abs(val - 8888.0) < 1e-6:
         return (0.0, "TTU", "TTU")
+    if abs(val - 9999.0) < 1e-6:
+        return (None, "MISSING", "9999")
     if val >= 8888.0:
         raise ValueError(
-            f"Nilai '{text}' melebihi batas wajar curah hujan harian (gunakan 'TTU' atau kosongkan jika tidak ada data)."
+            f"Nilai '{text}' melebihi batas wajar curah hujan harian (gunakan 'TTU'/'8888' atau '9999' untuk Missing)."
         )
     if val == 0.0:
-        return (0.0, "OBSERVED_ZERO", "-")
+        return (0.0, "TTU", "TTU")
 
     rounded = round(val, 2)
     orig = str(int(rounded)) if rounded.is_integer() else f"{rounded:.2f}".rstrip("0").rstrip(".")
@@ -459,20 +464,29 @@ def save_kartu_hujan_entries(
                         INSERT INTO cews_rainfall_daily
                         (station_id, observation_date, rainfall_mm, obs_status, original_symbol,
                          data_quality, is_observed, is_missing, is_gap_filled, rainfall_source)
-                        VALUES (%s, %s, %s, %s, %s, 'OBSERVED', 1, 0, 0, 'MANUAL_INPUT')
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, 'MANUAL_INPUT')
                         ON DUPLICATE KEY UPDATE
                             rainfall_mm = VALUES(rainfall_mm),
                             obs_status = VALUES(obs_status),
                             original_symbol = VALUES(original_symbol),
-                            data_quality = 'OBSERVED',
-                            is_observed = 1,
-                            is_missing = 0,
+                            data_quality = VALUES(data_quality),
+                            is_observed = VALUES(is_observed),
+                            is_missing = VALUES(is_missing),
                             is_gap_filled = 0,
                             rainfall_source = 'MANUAL_INPUT',
                             updated_at = NOW()
                     """
                     params = [
-                        (sid, d_iso, rf_mm, obs_st, orig_sym)
+                        (
+                            sid,
+                            d_iso,
+                            rf_mm,
+                            obs_st,
+                            orig_sym,
+                            "MISSING" if obs_st == "MISSING" else "OBSERVED",
+                            0 if obs_st == "MISSING" else 1,
+                            1 if obs_st == "MISSING" else 0,
+                        )
                         for sid, rf_mm, obs_st, orig_sym in parsed_rows
                     ]
                     cur.executemany(upsert_sql, params)

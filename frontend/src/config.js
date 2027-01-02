@@ -534,6 +534,7 @@ export const API_ENDPOINTS = {
     return `${API_BASE_URL}/api/logbook/matrix${qs ? `?${qs}` : ''}`;
   },
   LOGBOOK_ENTRIES: `${API_BASE_URL}/api/logbook/entries`,
+  LOGBOOK_ENTRIES_BULK: `${API_BASE_URL}/api/logbook/entries/bulk`,
   LOGBOOK_ENTRY_DELETE: (entryId) =>
     `${API_BASE_URL}/api/logbook/entries/${encodeURIComponent(entryId)}`,
   LOGBOOK_ENTRY_PARAF: (entryId) =>

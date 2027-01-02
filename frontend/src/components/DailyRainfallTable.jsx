@@ -18,6 +18,7 @@ import {
   ClipboardEdit,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
+import { buildDescendingYears, getCurrentYearWib } from '../utils/wibTime';
 import RainfallInputModal from './RainfallInputModal';
 
 export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenIngestion, onOpenManagement, onOpenKartuHujan }) {
@@ -28,8 +29,10 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
   const [error, setError] = useState(null);
   const [showInputModal, setShowInputModal] = useState(false);
 
-  // Filters State
-  const [yearFilter, setYearFilter] = useState('2026');
+  // Filters State (dynamic current WIB year, e.g. 2027+)
+  const defaultYearWib = String(getCurrentYearWib());
+  const [yearFilter, setYearFilter] = useState(defaultYearWib);
+  const [apiAvailableYears, setApiAvailableYears] = useState([]);
   const [monthFilter, setMonthFilter] = useState('');
   const [dasarianFilter, setDasarianFilter] = useState('');
   const [startDateFilter, setStartDateFilter] = useState('');
@@ -40,14 +43,11 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(31);
 
-  // Available Years (1981 - 2026)
-  const availableYears = useMemo(() => {
-    const list = [];
-    for (let y = 2026; y >= 1981; y--) {
-      list.push(y);
-    }
-    return list;
-  }, []);
+  // Available Years (1981 .. max(currentYearWib, maxDbYear), descending)
+  const availableYears = useMemo(
+    () => buildDescendingYears({ minYear: 1981, extraYears: apiAvailableYears }),
+    [apiAvailableYears]
+  );
 
   // 1. Fetch column metadata once
   useEffect(() => {
@@ -58,8 +58,13 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
         return res.json();
       })
       .then((data) => {
-        if (isMounted && data && Array.isArray(data.station_columns)) {
-          setColumnsData(data.station_columns);
+        if (isMounted && data) {
+          if (Array.isArray(data.station_columns)) {
+            setColumnsData(data.station_columns);
+          }
+          if (Array.isArray(data.available_years) && data.available_years.length > 0) {
+            setApiAvailableYears(data.available_years);
+          }
         }
       })
       .catch((err) => {
@@ -97,6 +102,9 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
       .then((data) => {
         setTableRows(data.data || []);
         setMeta(data.meta || null);
+        if (Array.isArray(data?.meta?.available_years) && data.meta.available_years.length > 0) {
+          setApiAvailableYears(data.meta.available_years);
+        }
       })
       .catch((err) => {
         console.error('Failed to fetch daily rainfall table:', err);
@@ -139,7 +147,7 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
   }, [columnsData]);
 
   const handleResetFilters = () => {
-    setYearFilter('2026');
+    setYearFilter(String(getCurrentYearWib()));
     setMonthFilter('');
     setDasarianFilter('');
     setStartDateFilter('');
@@ -331,7 +339,7 @@ export default function DailyRainfallTable({ onOpenInfo, onOpenDownload, onOpenI
             </div>
             <div className="legend-chip">
               <span className="sample-cell ttu-badge-sample">TTU</span>
-              <span>Hujan Tidak Terukur (TTU / kode 8888)</span>
+              <span>TTU (Input Manual: 0 / TTU / 8888)</span>
             </div>
             <div className="legend-chip">
               <span className="sample-cell missing-cell">9999</span>

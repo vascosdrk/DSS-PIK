@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
+import { buildDescendingYears } from '../utils/wibTime';
 import GisMapGeneratorPanel from './GisMapGeneratorPanel';
 
 const MONTHS_ID = [
@@ -267,11 +268,10 @@ export default function SopVerificationWorkspace({ activePeriodId, externalGisPr
     }
   }, [subTab, fetchVerification]);
 
-  const yearOptions = useMemo(() => {
-    const out = [];
-    for (let y = 2024; y <= 2028; y += 1) out.push(y);
-    return out;
-  }, []);
+  const yearOptions = useMemo(
+    () => buildDescendingYears({ minYear: 2024, futurePadding: 1 }),
+    []
+  );
 
   const hthEmail = compData?.hth_email_meta;
 

@@ -378,6 +378,8 @@ class RainfallColumnsResponse(BaseModel):
     total_columns: int
     date_columns: List[str] = ["Tahun", "Bulan", "Tanggal", "Dasarian"]
     station_columns: List[RainfallColumnItem]
+    available_years: List[int] = Field(default_factory=list)
+    current_year_wib: Optional[int] = None
 
 
 class RainfallCell(BaseModel):
@@ -405,6 +407,8 @@ class RainfallDailyTableMeta(BaseModel):
     dasarian: Optional[int] = None
     start_date: Optional[str] = None
     end_date: Optional[str] = None
+    available_years: List[int] = Field(default_factory=list)
+    current_year_wib: Optional[int] = None
 
 
 class RainfallDailyTableResponse(BaseModel):

@@ -8,9 +8,10 @@ import {
   Info,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../../config';
+import { buildDescendingYears } from '../../utils/wibTime';
 
 const SHIFT_ORDER = ['R', 'AK', 'OBS', 'L', 'C', 'LN', 'CB'];
-const YEAR_OPTIONS = [2025, 2026, 2027, 2028, 2029];
+const YEAR_OPTIONS = buildDescendingYears({ minYear: 2025, futurePadding: 2 }).reverse();
 
 export default function DutyScheduleTab({
   year,

@@ -17,6 +17,35 @@ import {
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../../config';
 
+const PHK_BINTAN_17_STATIONS = [
+  'Bintan Utara',
+  'Ekang Anculai',
+  'Poyotomo',
+  'Bintan Buyu',
+  'Batu 18 Kijang',
+  'Sungai Enam',
+  'Toapaya',
+  'Kawal',
+  'Malang Rapat',
+  'Berakit',
+  'Teluk Sasa',
+  'Sebung Pereh',
+  'Senggarang',
+  'Tanjungpinang Kota',
+  'Galang Batang',
+  'Dompak',
+  'Lagoi',
+];
+
+const PPAC_2027_ROSTER = [
+  'Robbi Akbar Anugrah',
+  'Arifah Dwi Yuliani',
+  'Miranda Putri Permatasari',
+  'M. Fadris Dwiandoko',
+  'Rizqi Nur Fitriani',
+  'Aurelia Ira Stevi Manabung',
+];
+
 const SUB_SECTIONS = [
   { id: 'PELAYANAN_DATA', label: 'Pelayanan Data' },
   { id: 'KOORDINASI', label: 'Koordinasi' },
@@ -75,6 +104,7 @@ export default function AdditionalActivitiesTab({
   const [dsModal, setDsModal] = useState(null); // null | { mode: 'create'|'edit', item }
   const [extModal, setExtModal] = useState(null); // null | { mode, type, item }
   const [inspModal, setInspModal] = useState(null); // null | { mode: 'create'|'edit', item }
+  const [bulModal, setBulModal] = useState(null); // null | bulletin item
   const [busyId, setBusyId] = useState(null);
 
   const defaultKetuaId = useMemo(() => {
@@ -686,6 +716,7 @@ export default function AdditionalActivitiesTab({
                     <th>Diseminasi (≤ Tgl 20)</th>
                     <th>Kanal Diseminasi</th>
                     <th>Logbook (BUL_10)</th>
+                    <th>Ubah PIC</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -697,7 +728,14 @@ export default function AdditionalActivitiesTab({
                         <td>
                           <strong>{bul.month_label}</strong>
                         </td>
-                        <td className="col-align-left">{bul.pic_api_name}</td>
+                        <td className="col-align-left">
+                          <span>{bul.pic_api_name}</span>
+                          {bul.is_customized && (
+                            <span className="logbook-custom-badge" title="Penugasan PIC / Redaktur telah disesuaikan dari jadwal awal">
+                              Disesuaikan
+                            </span>
+                          )}
+                        </td>
                         <td className="col-align-left">{bul.pic_ppac_name}</td>
                         <td>
                           <button
@@ -816,6 +854,18 @@ export default function AdditionalActivitiesTab({
                             </button>
                           )}
                         </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="ds-btn-secondary logbook-sync-btn"
+                            disabled={isBusy}
+                            onClick={() => setBulModal({ ...bul })}
+                            title="Ubah PIC Tim API, PIC Tim PPAC, Redaktur, atau catatan"
+                          >
+                            <Edit3 size={12} />
+                            <span>Ubah PIC / Detail</span>
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}
@@ -867,6 +917,21 @@ export default function AdditionalActivitiesTab({
           onClose={() => setInspModal(null)}
           onSaved={(msg) => {
             setInspModal(null);
+            notifyRefresh(msg);
+          }}
+        />
+      )}
+
+      {/* ================================================================
+          MODAL: UBAH PIC BULETIN & REDAKTUR
+         ================================================================ */}
+      {bulModal && (
+        <BulletinEditModal
+          bulletin={bulModal}
+          personnel={personnel}
+          onClose={() => setBulModal(null)}
+          onSaved={(msg) => {
+            setBulModal(null);
             notifyRefresh(msg);
           }}
         />
@@ -1255,13 +1320,54 @@ function ExternalActivityModal({ modalState, personnel, onClose, onSaved }) {
 
 function InspectionModal({ modalState, personnel, monthNames, onClose, onSaved }) {
   const [form, setForm] = useState(modalState.item);
+  const [newStationSelect, setNewStationSelect] = useState(PHK_BINTAN_17_STATIONS[0]);
+  const [newStationCustom, setNewStationCustom] = useState('');
+  const [newTaskText, setNewTaskText] = useState('Pemeriksaan rutin pos hujan');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState(null);
   const isEdit = modalState.mode === 'edit';
 
+  const syncLocationsFromWorkItems = (items) => {
+    const seen = new Set();
+    const out = [];
+    (items || []).forEach((w) => {
+      const s = String(w?.station || '').trim();
+      if (s && !seen.has(s)) {
+        seen.add(s);
+        out.push(s);
+      }
+    });
+    return out;
+  };
+
   const toggleWorkItem = (idx) => {
     const next = (form.work_items || []).map((w, i) => (i === idx ? { ...w, done: !w.done } : w));
-    setForm({ ...form, work_items: next });
+    setForm({ ...form, work_items: next, locations: syncLocationsFromWorkItems(next) });
+  };
+
+  const updateWorkItemField = (idx, field, value) => {
+    const next = (form.work_items || []).map((w, i) =>
+      i === idx ? { ...w, [field]: value } : w
+    );
+    setForm({ ...form, work_items: next, locations: syncLocationsFromWorkItems(next) });
+  };
+
+  const removeWorkItem = (idx) => {
+    const next = (form.work_items || []).filter((_, i) => i !== idx);
+    setForm({ ...form, work_items: next, locations: syncLocationsFromWorkItems(next) });
+  };
+
+  const handleAddWorkItem = () => {
+    const stationName =
+      newStationSelect === '__CUSTOM__'
+        ? newStationCustom.trim()
+        : newStationSelect;
+    if (!stationName) return;
+    const task = newTaskText.trim() || 'Pemeriksaan rutin pos hujan';
+    const next = [...(form.work_items || []), { station: stationName, task, done: false }];
+    setForm({ ...form, work_items: next, locations: syncLocationsFromWorkItems(next) });
+    setNewStationCustom('');
+    setNewTaskText('Pemeriksaan rutin pos hujan');
   };
 
   const togglePid = (pid) => {
@@ -1277,6 +1383,14 @@ function InspectionModal({ modalState, personnel, monthNames, onClose, onSaved }
     setSaving(true);
     setErr(null);
     try {
+      const workItemsClean = (form.work_items || [])
+        .map((w) => ({
+          station: String(w.station || '').trim(),
+          task: String(w.task || '').trim() || 'Pemeriksaan rutin pos hujan',
+          done: Boolean(w.done),
+        }))
+        .filter((w) => w.station);
+      const locsClean = syncLocationsFromWorkItems(workItemsClean);
       const url = isEdit
         ? API_ENDPOINTS.LOGBOOK_INSPECTION_ITEM(form.id)
         : API_ENDPOINTS.LOGBOOK_INSPECTIONS();
@@ -1290,8 +1404,8 @@ function InspectionModal({ modalState, personnel, monthNames, onClose, onSaved }
           title: form.title,
           scheduled_date: form.scheduled_date || null,
           completed_date: form.completed_date || null,
-          locations: form.locations || [],
-          work_items: form.work_items || [],
+          locations: locsClean,
+          work_items: workItemsClean,
           assigned_team_text: form.assigned_team_text || '',
           tim_api_personnel_ids: form.tim_api_personnel_ids || [],
           chk_surat_tugas: Boolean(form.chk_surat_tugas),
@@ -1304,7 +1418,7 @@ function InspectionModal({ modalState, personnel, monthNames, onClose, onSaved }
         const b = await res.json().catch(() => ({}));
         throw new Error(b.detail || `HTTP ${res.status}`);
       }
-      onSaved('Progres inspeksi PHK disimpan.');
+      onSaved('Jadwal & progres inspeksi PHK disimpan.');
     } catch (ex) {
       setErr(ex.message);
     } finally {
@@ -1342,14 +1456,14 @@ function InspectionModal({ modalState, personnel, monthNames, onClose, onSaved }
       aria-modal="true"
       onClick={(e) => e.target === e.currentTarget && !saving && onClose()}
     >
-      <form className="logbook-modal-shell" onSubmit={handleSave}>
+      <form className="logbook-modal-shell logbook-modal-lg" onSubmit={handleSave}>
         <div className="logbook-modal-header">
           <div>
             <h3 className="logbook-modal-title">
-              {isEdit ? form.title : 'Tambah Inspeksi PHK Ad-Hoc'}
+              {isEdit ? 'Edit Jadwal & Progres Inspeksi PHK' : 'Tambah Inspeksi PHK Ad-Hoc'}
             </h3>
             <p className="logbook-modal-subtitle">
-              {monthNames[(form.month || 1) - 1]} {form.year} · {form.assigned_team_text || 'Tim Inspeksi'}
+              Ubah bulan/tanggal, rute pos hujan, item pekerjaan, dan petugas lapangan secara fleksibel.
             </p>
           </div>
           <button type="button" className="logbook-modal-close" onClick={onClose}>
@@ -1360,42 +1474,67 @@ function InspectionModal({ modalState, personnel, monthNames, onClose, onSaved }
         <div className="logbook-modal-body">
           {err && <div className="logbook-error-banner">{err}</div>}
 
-          {!isEdit && (
-            <>
-              <div className="logbook-form-group">
-                <label className="logbook-field-label">Judul Inspeksi</label>
-                <input
-                  type="text"
-                  required
-                  className="logbook-input"
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                />
-              </div>
-              <div className="logbook-form-group">
-                <label className="logbook-field-label">Tim Petugas Lapangan</label>
-                <input
-                  type="text"
-                  className="logbook-input"
-                  value={form.assigned_team_text}
-                  onChange={(e) => setForm({ ...form, assigned_team_text: e.target.value })}
-                />
-              </div>
-            </>
-          )}
+          <div className="logbook-form-group">
+            <label className="logbook-field-label">Judul Inspeksi</label>
+            <input
+              type="text"
+              required
+              className="logbook-input"
+              value={form.title || ''}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+            />
+          </div>
 
-          <div className="logbook-two-col">
+          <div className="logbook-three-col">
+            <div className="logbook-form-group">
+              <label className="logbook-field-label">Jenis Inspeksi</label>
+              <select
+                className="logbook-input"
+                value={form.inspection_type || 'RUTIN'}
+                onChange={(e) => setForm({ ...form, inspection_type: e.target.value })}
+              >
+                <option value="KHUSUS">Kegiatan Khusus</option>
+                <option value="RUTIN">Inspeksi Rutin</option>
+                <option value="ADHOC">Inspeksi Ad-Hoc</option>
+              </select>
+            </div>
+            <div className="logbook-form-group">
+              <label className="logbook-field-label">Bulan Pelaksanaan</label>
+              <select
+                className="logbook-input"
+                value={Number(form.month || 1)}
+                onChange={(e) => setForm({ ...form, month: Number(e.target.value) })}
+              >
+                {monthNames.map((mName, idx) => (
+                  <option key={mName} value={idx + 1}>
+                    {mName}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="logbook-form-group">
               <label className="logbook-field-label">Status Pelaksanaan</label>
               <select
                 className="logbook-input"
-                value={form.status}
+                value={form.status || 'TERJADWAL'}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
               >
                 <option value="TERJADWAL">TERJADWAL</option>
                 <option value="PROSES">PROSES</option>
                 <option value="SELESAI">SELESAI</option>
               </select>
+            </div>
+          </div>
+
+          <div className="logbook-two-col">
+            <div className="logbook-form-group">
+              <label className="logbook-field-label">Tanggal Rencana / Jadwal</label>
+              <input
+                type="date"
+                className="logbook-input tabular-nums"
+                value={form.scheduled_date || ''}
+                onChange={(e) => setForm({ ...form, scheduled_date: e.target.value })}
+              />
             </div>
             <div className="logbook-form-group">
               <label className="logbook-field-label">Tanggal Selesai</label>
@@ -1408,29 +1547,127 @@ function InspectionModal({ modalState, personnel, monthNames, onClose, onSaved }
             </div>
           </div>
 
-          {(form.work_items || []).length > 0 && (
-            <div className="logbook-form-group">
-              <label className="logbook-field-label">
-                Checklist Pos &amp; Item Pekerjaan ({form.work_items.filter((w) => w.done).length}/
-                {form.work_items.length})
-              </label>
-              <div className="logbook-workitems-list">
-                {form.work_items.map((w, idx) => (
-                  <label key={`${w.station}-${idx}`} className="logbook-workitem-row">
+          <div className="logbook-form-group">
+            <label className="logbook-field-label">Tim Petugas Lintas Bidang (Teks Lengkap)</label>
+            <input
+              type="text"
+              className="logbook-input"
+              value={form.assigned_team_text || ''}
+              onChange={(e) => setForm({ ...form, assigned_team_text: e.target.value })}
+              placeholder="Contoh: Ade Nova Fitrianto, T. Monika Saragih, Robbi Akbar Anugrah..."
+            />
+          </div>
+
+          <div className="logbook-form-group">
+            <label className="logbook-field-label">Personel Tim API Terlibat (Otomatis Dihitung di SKP)</label>
+            <div className="logbook-personnel-grid">
+              {personnel.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`logbook-person-chip ${
+                    (form.tim_api_personnel_ids || []).includes(p.id) ? 'selected' : ''
+                  }`}
+                  onClick={() => togglePid(p.id)}
+                >
+                  {p.short_name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Flexible Station & Work Items Editor */}
+          <div className="logbook-form-group">
+            <label className="logbook-field-label">
+              Pos Hujan &amp; Item Pekerjaan ({(form.work_items || []).filter((w) => w.done).length}/
+              {(form.work_items || []).length} selesai)
+            </label>
+            <div className="logbook-workitems-list">
+              {(form.work_items || []).map((w, idx) => {
+                const inPreset = PHK_BINTAN_17_STATIONS.includes(w.station);
+                return (
+                  <div key={`${idx}-${w.station}`} className="logbook-workitem-edit-row">
                     <input
                       type="checkbox"
                       checked={Boolean(w.done)}
                       onChange={() => toggleWorkItem(idx)}
+                      title="Tandai item selesai"
                     />
-                    <div>
-                      <strong>{w.station}</strong>
-                      <span> — {w.task}</span>
-                    </div>
-                  </label>
-                ))}
-              </div>
+                    <select
+                      className="logbook-input logbook-wi-station"
+                      value={inPreset ? w.station : '__CUSTOM__'}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val !== '__CUSTOM__') updateWorkItemField(idx, 'station', val);
+                      }}
+                    >
+                      {PHK_BINTAN_17_STATIONS.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                      {!inPreset && <option value="__CUSTOM__">{w.station || 'Kustom'}</option>}
+                    </select>
+                    <input
+                      type="text"
+                      className="logbook-input logbook-wi-task"
+                      value={w.task || ''}
+                      onChange={(e) => updateWorkItemField(idx, 'task', e.target.value)}
+                      placeholder="Uraian pekerjaan di pos..."
+                    />
+                    <button
+                      type="button"
+                      className="logbook-action-btn danger"
+                      onClick={() => removeWorkItem(idx)}
+                      title="Hapus pos/item ini"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
-          )}
+
+            {/* Add New Station + Work Item Row */}
+            <div className="logbook-workitem-add-row">
+              <select
+                className="logbook-input logbook-wi-station"
+                value={newStationSelect}
+                onChange={(e) => setNewStationSelect(e.target.value)}
+              >
+                {PHK_BINTAN_17_STATIONS.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+                <option value="__CUSTOM__">+ Pos Lainnya (Kustom)...</option>
+              </select>
+              {newStationSelect === '__CUSTOM__' && (
+                <input
+                  type="text"
+                  className="logbook-input logbook-wi-custom"
+                  value={newStationCustom}
+                  onChange={(e) => setNewStationCustom(e.target.value)}
+                  placeholder="Nama pos kustom..."
+                />
+              )}
+              <input
+                type="text"
+                className="logbook-input logbook-wi-task"
+                value={newTaskText}
+                onChange={(e) => setNewTaskText(e.target.value)}
+                placeholder="Item pekerjaan..."
+              />
+              <button
+                type="button"
+                className="ds-btn-secondary"
+                onClick={handleAddWorkItem}
+              >
+                <Plus size={13} />
+                <span>Tambah Pos</span>
+              </button>
+            </div>
+          </div>
 
           <div className="logbook-check-grid">
             <label className="logbook-checkbox-row">
@@ -1452,21 +1689,14 @@ function InspectionModal({ modalState, personnel, monthNames, onClose, onSaved }
           </div>
 
           <div className="logbook-form-group">
-            <label className="logbook-field-label">Personel Tim API Terlibat (Otomatis Dihitung di SKP)</label>
-            <div className="logbook-personnel-grid">
-              {personnel.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`logbook-person-chip ${
-                    (form.tim_api_personnel_ids || []).includes(p.id) ? 'selected' : ''
-                  }`}
-                  onClick={() => togglePid(p.id)}
-                >
-                  {p.short_name}
-                </button>
-              ))}
-            </div>
+            <label className="logbook-field-label">Catatan Lapangan (Opsional)</label>
+            <textarea
+              rows={2}
+              className="logbook-textarea"
+              value={form.notes || ''}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              placeholder="Catatan perubahan rute, kondisi alat, atau koordinasi pengamat..."
+            />
           </div>
         </div>
 
@@ -1490,7 +1720,171 @@ function InspectionModal({ modalState, personnel, monthNames, onClose, onSaved }
             </button>
             <button type="submit" className="ds-btn-primary" disabled={saving}>
               <CheckCircle2 size={14} />
-              <span>{saving ? 'Menyimpan...' : 'Simpan Progres'}</span>
+              <span>{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function BulletinEditModal({ bulletin, personnel, onClose, onSaved }) {
+  const isPresetPpac = PPAC_2027_ROSTER.includes(bulletin.pic_ppac_name);
+  const [picApiId, setPicApiId] = useState(String(bulletin.pic_api_id || ''));
+  const [ppacChoice, setPpacChoice] = useState(isPresetPpac ? bulletin.pic_ppac_name : '__CUSTOM__');
+  const [ppacCustom, setPpacCustom] = useState(isPresetPpac ? '' : bulletin.pic_ppac_name || '');
+  const [redaktur1, setRedaktur1] = useState(bulletin.redaktur_1 || 'Atikah Rozanah Niri');
+  const [redaktur2, setRedaktur2] = useState(bulletin.redaktur_2 || 'Hayu Nur Mahron');
+  const [notes, setNotes] = useState(bulletin.notes || '');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState(null);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const resolvedPpac = ppacChoice === '__CUSTOM__' ? ppacCustom.trim() : ppacChoice;
+    if (!resolvedPpac) {
+      setErr('Nama PIC Tim PPAC wajib diisi.');
+      return;
+    }
+    setSaving(true);
+    setErr(null);
+    try {
+      const res = await authFetch(API_ENDPOINTS.LOGBOOK_BULLETIN_ITEM(bulletin.id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pic_api_id: Number(picApiId),
+          pic_ppac_name: resolvedPpac,
+          redaktur_1: redaktur1.trim(),
+          redaktur_2: redaktur2.trim(),
+          notes: notes.trim() || null,
+        }),
+      });
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}));
+        throw new Error(b.detail || `HTTP ${res.status}`);
+      }
+      onSaved(`PIC Buletin ${bulletin.month_label} ${bulletin.year} berhasil diperbarui.`);
+    } catch (ex) {
+      setErr(ex.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="logbook-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ubah PIC Buletin"
+      onClick={(e) => e.target === e.currentTarget && !saving && onClose()}
+    >
+      <form className="logbook-modal-shell" onSubmit={handleSubmit}>
+        <div className="logbook-modal-header">
+          <div>
+            <h3 className="logbook-modal-title">
+              Ubah PIC &amp; Detail Buletin — {bulletin.month_label} {bulletin.year}
+            </h3>
+            <p className="logbook-modal-subtitle">
+              Perubahan PIC dan Redaktur tersimpan permanen tanpa tertimpa jadwal awal saat restart.
+            </p>
+          </div>
+          <button type="button" className="logbook-modal-close" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="logbook-modal-body">
+          {err && <div className="logbook-error-banner">{err}</div>}
+
+          <div className="logbook-form-group">
+            <label className="logbook-field-label">PIC Tim API</label>
+            <select
+              className="logbook-input"
+              value={picApiId}
+              onChange={(e) => setPicApiId(e.target.value)}
+              required
+            >
+              {personnel.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.full_name} ({p.short_name})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="logbook-form-group">
+            <label className="logbook-field-label">PIC Tim PPAC</label>
+            <select
+              className="logbook-input"
+              value={ppacChoice}
+              onChange={(e) => setPpacChoice(e.target.value)}
+            >
+              {PPAC_2027_ROSTER.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+              <option value="__CUSTOM__">Lainnya (Ketik Nama Manual)...</option>
+            </select>
+            {ppacChoice === '__CUSTOM__' && (
+              <input
+                type="text"
+                required
+                className="logbook-input mt-2"
+                value={ppacCustom}
+                onChange={(e) => setPpacCustom(e.target.value)}
+                placeholder="Masukkan nama staf Tim PPAC pengganti..."
+              />
+            )}
+          </div>
+
+          <div className="logbook-two-col">
+            <div className="logbook-form-group">
+              <label className="logbook-field-label">Redaktur 1</label>
+              <input
+                type="text"
+                required
+                className="logbook-input"
+                value={redaktur1}
+                onChange={(e) => setRedaktur1(e.target.value)}
+              />
+            </div>
+            <div className="logbook-form-group">
+              <label className="logbook-field-label">Redaktur 2</label>
+              <input
+                type="text"
+                required
+                className="logbook-input"
+                value={redaktur2}
+                onChange={(e) => setRedaktur2(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="logbook-form-group">
+            <label className="logbook-field-label">Catatan (Opsional)</label>
+            <textarea
+              rows={2}
+              className="logbook-textarea"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Misal: Pertukaran jadwal PIC dengan dinas luar..."
+            />
+          </div>
+        </div>
+
+        <div className="logbook-modal-footer">
+          <div />
+          <div className="logbook-modal-footer-right">
+            <button type="button" className="ds-btn-secondary" onClick={onClose} disabled={saving}>
+              Batal
+            </button>
+            <button type="submit" className="ds-btn-primary" disabled={saving}>
+              <CheckCircle2 size={14} />
+              <span>{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
             </button>
           </div>
         </div>

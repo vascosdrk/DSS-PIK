@@ -9,10 +9,13 @@ import {
   Plus,
   AlertOctagon,
   Sparkles,
+  Layers,
   X,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../../config';
+import { buildDescendingYears } from '../../utils/wibTime';
 import LogbookEntryModal from './LogbookEntryModal';
+import LogbookBulkFillModal from './LogbookBulkFillModal';
 
 const CATEGORY_OPTIONS = [
   { id: 'ALL', label: 'Semua' },
@@ -29,14 +32,36 @@ const CATEGORY_TITLES = {
   MUSIMAN: 'Kegiatan Musiman',
 };
 
-const YEAR_OPTIONS = [2025, 2026, 2027, 2028, 2029];
+const YEAR_OPTIONS = buildDescendingYears({ minYear: 2025, futurePadding: 2 }).reverse();
 
-function formatCompactNames(namesStr) {
-  if (!namesStr) return '—';
-  const parts = namesStr
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+const FALLBACK_INITIALS_MAP = {
+  Atikah: 'AT',
+  Ade: 'AD',
+  Vasco: 'VS',
+  Yazid: 'YZ',
+  Fauzan: 'FZ',
+  Wulung: 'WL',
+  Sandi: 'SN',
+};
+
+function formatCompactInitials(entry, personnelList) {
+  let parts = [];
+  if (entry?.personnel_initials_cache) {
+    parts = entry.personnel_initials_cache
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } else if (Array.isArray(entry?.personnel_ids) && entry.personnel_ids.length > 0 && personnelList?.length) {
+    const byId = new Map(personnelList.map((p) => [p.id, p.initials || FALLBACK_INITIALS_MAP[p.short_name] || p.short_name.slice(0, 2).toUpperCase()]));
+    parts = entry.personnel_ids.map((id) => byId.get(id)).filter(Boolean);
+  } else if (entry?.personnel_names) {
+    parts = entry.personnel_names
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((n) => FALLBACK_INITIALS_MAP[n] || n.slice(0, 2).toUpperCase());
+  }
+  if (!parts.length) return '—';
   if (parts.length <= 2) return parts.join(', ');
   return `${parts[0]}, ${parts[1]} +${parts.length - 2}`;
 }
@@ -73,6 +98,7 @@ export default function LogbookMatrixTab({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [modalTarget, setModalTarget] = useState(null); // { activity, dateStr, entry }
+  const [bulkModalDate, setBulkModalDate] = useState(null); // null | 'YYYY-MM-DD'
   const [batchModalOpen, setBatchModalOpen] = useState(false);
   const [batchVerifierId, setBatchVerifierId] = useState('');
   const [batchSubmitting, setBatchSubmitting] = useState(false);
@@ -302,7 +328,7 @@ export default function LogbookMatrixTab({
 
             <button
               type="button"
-              className="ds-btn-primary logbook-batch-paraf-btn"
+              className="ds-btn-secondary logbook-batch-paraf-btn"
               disabled={pendingEntries.length === 0}
               onClick={handleOpenBatchModal}
               title={
@@ -316,6 +342,22 @@ export default function LogbookMatrixTab({
                 Paraf Semua Pending
                 {pendingEntries.length > 0 ? ` (${pendingEntries.length})` : ''}
               </span>
+            </button>
+
+            <button
+              type="button"
+              className="ds-btn-primary"
+              onClick={() =>
+                setBulkModalDate(
+                  matrixData?.today_wib && matrixData.today_wib.startsWith(`${year}-${String(month).padStart(2, '0')}`)
+                    ? matrixData.today_wib
+                    : `${year}-${String(month).padStart(2, '0')}-01`
+                )
+              }
+              title="Isi beberapa kegiatan sekaligus berdasarkan tanggal atau batas waktu"
+            >
+              <Layers size={15} />
+              <span>Isi Sekaligus</span>
             </button>
           </div>
         </div>
@@ -377,23 +419,30 @@ export default function LogbookMatrixTab({
                       d.is_today ? 'is-today' : ''
                     }`}
                   >
-                    <div className="logbook-day-num-wrap">
+                    <button
+                      type="button"
+                      className="logbook-day-hdr-btn"
+                      onClick={() => setBulkModalDate(d.date)}
+                      title={`Klik untuk isi sekaligus tanggal ${d.date}`}
+                    >
                       <span>{d.day}</span>
                       {d.is_today && <span className="logbook-today-dot" title="Hari ini (WIB)" />}
-                    </div>
+                    </button>
                   </th>
                 ))}
               </tr>
               <tr className="logbook-fod-row">
                 {days.map((d) => {
-                  const fodNames = (d.on_duty || []).map((p) => p.short_name);
+                  const fodItems = d.on_duty || [];
                   const fodShort =
-                    fodNames.length > 0
-                      ? fodNames.map((n) => n.slice(0, 2)).join('/')
+                    fodItems.length > 0
+                      ? fodItems
+                          .map((p) => p.initials || FALLBACK_INITIALS_MAP[p.short_name] || p.short_name.slice(0, 2).toUpperCase())
+                          .join('/')
                       : '—';
                   const fodTooltip =
-                    fodNames.length > 0
-                      ? `On-Duty (${d.date}): ${(d.on_duty || [])
+                    fodItems.length > 0
+                      ? `On-Duty (${d.date}): ${fodItems
                           .map((p) => `${p.short_name} (${p.shift_code})`)
                           .join(', ')}`
                       : `Belum ada piket R/AK (${d.date})`;
@@ -502,7 +551,7 @@ export default function LogbookMatrixTab({
                                     ) : (
                                       <span className={`logbook-cell-pill ${tone}`}>
                                         <span className="logbook-pill-text">
-                                          {formatCompactNames(entry.personnel_names)}
+                                          {formatCompactInitials(entry, personnel)}
                                         </span>
                                         {entry.paraf_status === 'APPROVED' && (
                                           <Check size={10} className="logbook-paraf-check" />
@@ -527,7 +576,52 @@ export default function LogbookMatrixTab({
             </tbody>
           </table>
         </div>
+
+        {/* Compact Single-Line Personnel Initials Legend (Opsi B) */}
+        {personnel.length > 0 && (
+          <div className="logbook-initials-legend" aria-label="Legenda Inisial Personel">
+            <span className="logbook-legend-title">Inisial:</span>
+            {personnel.map((p, idx) => (
+              <React.Fragment key={p.id}>
+                <span>
+                  <strong>{p.initials || FALLBACK_INITIALS_MAP[p.short_name] || p.short_name.slice(0, 2).toUpperCase()}</strong>:{' '}
+                  {p.short_name}
+                </span>
+                {idx < personnel.length - 1 && <span className="logbook-legend-sep">&middot;</span>}
+              </React.Fragment>
+            ))}
+          </div>
+        )}
       </section>
+
+      {/* Bulk Fill Modal (by Date / Deadline) */}
+      {bulkModalDate && (
+        <LogbookBulkFillModal
+          isOpen={Boolean(bulkModalDate)}
+          onClose={() => setBulkModalDate(null)}
+          initialDate={bulkModalDate}
+          activities={metaData?.activities || activities}
+          personnel={personnel}
+          entryLookup={entryLookup}
+          onDutyByDate={matrixData?.on_duty_by_date || {}}
+          shiftsByDate={matrixData?.shifts_by_date || {}}
+          onDutyMonthIds={matrixData?.on_duty_month_personnel_ids || []}
+          kendalaCategories={
+            metaData?.kendala_categories || [
+              'AWOS OFF',
+              'Web Error',
+              'Proses Perencanaan',
+              'Jaringan/Server',
+              'Lainnya',
+            ]
+          }
+          onSaved={(msg) => {
+            setBulkModalDate(null);
+            if (msg) showToast(msg);
+            if (onDataChanged) onDataChanged();
+          }}
+        />
+      )}
 
       {/* Click-to-Fill Entry Modal */}
       {modalTarget && (

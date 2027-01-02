@@ -8926,6 +8926,248 @@
   color: #87bfe9;
 }
 
+/* ============================================================================
+   SPRINT 3.5 — LOGBOOK BULK FILL, OPSI B INITIALS LEGEND & FLEXIBLE EDITING
+   ============================================================================ */
+.logbook-day-hdr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  padding: 4px 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.logbook-day-hdr-btn:hover {
+  background: var(--tint-soft);
+  border-color: var(--tint);
+  color: var(--tint-text);
+}
+
+.logbook-initials-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--separator);
+  background: var(--surface);
+  color: var(--label-3);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.logbook-initials-legend strong {
+  color: var(--label-2);
+  font-weight: 600;
+}
+
+.logbook-legend-title {
+  font-weight: 600;
+  color: var(--label-2);
+  margin-right: 2px;
+}
+
+.logbook-legend-sep {
+  opacity: 0.55;
+}
+
+.logbook-custom-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  background: var(--tint-soft);
+  color: var(--tint-text);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+.logbook-modal-lg {
+  max-width: 780px;
+}
+
+.logbook-three-col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 680px) {
+  .logbook-three-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.logbook-workitem-edit-row,
+.logbook-workitem-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--separator);
+  background: var(--surface-2);
+}
+
+.logbook-workitem-add-row {
+  margin-top: 8px;
+  border-style: dashed;
+  background: var(--ground-2);
+}
+
+.logbook-wi-station {
+  flex: 0 0 185px;
+  min-width: 150px;
+}
+
+.logbook-wi-custom {
+  flex: 0 0 160px;
+}
+
+.logbook-wi-task {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+.logbook-bulk-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.logbook-bulk-list {
+  max-height: 250px;
+  overflow-y: auto;
+  border: 1px solid var(--separator);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.logbook-bulk-group-hdr {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 5px 12px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--label-2);
+  background: var(--ground-2);
+  border-bottom: 1px solid var(--separator);
+}
+
+.logbook-bulk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--separator);
+  font-size: 0.76rem;
+  color: var(--label);
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.logbook-bulk-row:last-child {
+  border-bottom: none;
+}
+
+.logbook-bulk-row:hover {
+  background: var(--surface-2);
+}
+
+.logbook-bulk-row.is-selected {
+  background: var(--tint-soft);
+}
+
+.logbook-bulk-code {
+  flex: 0 0 74px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.logbook-bulk-desc {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.3;
+}
+
+.logbook-bulk-existing-badge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.34);
+}
+
+:root[data-theme="nordic-slate"] .logbook-bulk-existing-badge {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+
+.logbook-bulk-score {
+  flex: 0 0 48px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 9999px;
+  padding: 2px 6px;
+}
+
+.logbook-bulk-score.tone-emerald {
+  background: rgba(16, 185, 129, 0.15);
+  color: #059669;
+}
+
+:root[data-theme="nordic-slate"] .logbook-bulk-score.tone-emerald {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.logbook-bulk-score.tone-amber {
+  background: rgba(245, 158, 11, 0.15);
+  color: #b45309;
+}
+
+:root[data-theme="nordic-slate"] .logbook-bulk-score.tone-amber {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+}
+
+.logbook-bulk-score.tone-danger {
+  background: rgba(239, 68, 68, 0.14);
+  color: #dc2626;
+}
+
+:root[data-theme="nordic-slate"] .logbook-bulk-score.tone-danger {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+
+.logbook-overwrite-inline {
+  font-size: 0.74rem;
+}
+
 /* Shared Dozen Skin Primary & Secondary Capsule Buttons across Modals & ODM */
 :root .ds-btn-primary {
   display: inline-flex;

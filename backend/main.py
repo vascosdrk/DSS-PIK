@@ -1766,8 +1766,36 @@ def get_harian_station_columns(master_only: bool = True) -> List[Dict[str, Any]]
     summary="Get column metadata mirroring Timeseries_Kepri.xls sheet HARIAN",
     description="Returns identity date columns and all 58 station columns in exact Excel order.",
 )
+def _compute_dynamic_rainfall_years() -> tuple[int, List[int]]:
+    """Compute descending available years merged up to max(current_year_wib, max_db_year)."""
+    try:
+        from zoneinfo import ZoneInfo
+        current_year_wib = datetime.now(ZoneInfo("Asia/Jakarta")).year
+    except Exception:
+        current_year_wib = datetime.now(timezone(timedelta(hours=7))).year
+
+    min_y = 1981
+    max_y = current_year_wib
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT MIN(year) AS min_y, MAX(year) AS max_y FROM cews_rainfall_daily "
+                    "WHERE obs_status IS NULL OR UPPER(obs_status) != 'VOID'"
+                )
+                row = cur.fetchone() or {}
+                if row.get("min_y"):
+                    min_y = min(min_y, int(row["min_y"]))
+                if row.get("max_y"):
+                    max_y = max(max_y, int(row["max_y"]))
+    except Exception:
+        pass
+    return current_year_wib, list(range(max_y, min_y - 1, -1))
+
+
 def get_rainfall_columns():
     cols_data = get_harian_station_columns()
+    current_year_wib, avail_years = _compute_dynamic_rainfall_years()
     station_cols = [
         RainfallColumnItem(
             col_idx=c["col_idx"],
@@ -1783,7 +1811,9 @@ def get_rainfall_columns():
     return RainfallColumnsResponse(
         total_columns=len(station_cols) + 4,
         date_columns=["Tahun", "Bulan", "Tanggal", "Dasarian"],
-        station_columns=station_cols
+        station_columns=station_cols,
+        available_years=avail_years,
+        current_year_wib=current_year_wib,
     )
 
 
@@ -1845,6 +1875,7 @@ def get_rainfall_daily_table(
                 total_pages = max(1, (total_records + page_size - 1) // page_size) if total_records > 0 else 1
 
                 if total_records == 0:
+                    current_year_wib, avail_years = _compute_dynamic_rainfall_years()
                     station_cols = [RainfallColumnItem(**c) for c in cols_data]
                     meta = RainfallDailyTableMeta(
                         total_records=0,
@@ -1856,6 +1887,8 @@ def get_rainfall_daily_table(
                         dasarian=dasarian,
                         start_date=start_date,
                         end_date=end_date,
+                        available_years=avail_years,
+                        current_year_wib=current_year_wib,
                     )
                     return RainfallDailyTableResponse(meta=meta, columns=station_cols, data=[])
 
@@ -1978,6 +2011,7 @@ def get_rainfall_daily_table(
         for c in cols_data
     ]
 
+    current_year_wib, avail_years = _compute_dynamic_rainfall_years()
     meta = RainfallDailyTableMeta(
         total_records=total_records,
         page=page,
@@ -1988,6 +2022,8 @@ def get_rainfall_daily_table(
         dasarian=dasarian,
         start_date=start_date,
         end_date=end_date,
+        available_years=avail_years,
+        current_year_wib=current_year_wib,
     )
 
     return RainfallDailyTableResponse(

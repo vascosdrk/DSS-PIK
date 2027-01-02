@@ -32,6 +32,7 @@ import {
   Key,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
+import { getCurrentDatePartsWib } from '../utils/wibTime';
 import CanonicalStorageStatusCard from './CanonicalStorageStatusCard';
 import RainfallManagementTab from './RainfallManagementTab';
 import ExternalApiTab from './ExternalApiTab';
@@ -92,10 +93,11 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
   // 6. Master Stations for Dropdown
   const [masterStations, setMasterStations] = useState([]);
 
-  // 7. Corrections & Voiding States
+  // 7. Corrections & Voiding States (default to real-time WIB date)
+  const wibToday = getCurrentDatePartsWib().iso;
   // Sub-Form A: Koreksi Curah Hujan Harian
   const [corrStationId, setCorrStationId] = useState('21720201A');
-  const [corrDate, setCorrDate] = useState('2026-10-10');
+  const [corrDate, setCorrDate] = useState(wibToday);
   const [corrNewRainfall, setCorrNewRainfall] = useState('');
   const [corrReason, setCorrReason] = useState('');
   const [corrOperator, setCorrOperator] = useState('OPERATOR_BMKG');
@@ -103,7 +105,7 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
 
   // Sub-Form B: Void Curah Hujan
   const [voidChStationId, setVoidChStationId] = useState('21720201A');
-  const [voidChDate, setVoidChDate] = useState('2026-10-10');
+  const [voidChDate, setVoidChDate] = useState(wibToday);
   const [voidChReason, setVoidChReason] = useState('');
   const [voidChOperator, setVoidChOperator] = useState('OPERATOR_BMKG');
   const [voidChLoading, setVoidChLoading] = useState(false);
@@ -112,7 +114,7 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
   const [voidSpiStationId, setVoidSpiStationId] = useState('21010401A');
   const [voidSpiPeriodType, setVoidSpiPeriodType] = useState('DASARIAN');
   const [voidSpiTimescale, setVoidSpiTimescale] = useState('30D');
-  const [voidSpiDate, setVoidSpiDate] = useState('2026-10-01');
+  const [voidSpiDate, setVoidSpiDate] = useState(wibToday);
   const [voidSpiReason, setVoidSpiReason] = useState('');
   const [voidSpiOperator, setVoidSpiOperator] = useState('OPERATOR_BMKG');
   const [voidSpiLoading, setVoidSpiLoading] = useState(false);
@@ -718,11 +720,10 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
         {/* Action Alert Banner */}
         {actionAlert && (
           <div
-            className={`mt-4 p-3 rounded-lg flex items-center justify-between text-xs border ${
-              actionAlert.type === 'success'
+            className={`mt-4 p-3 rounded-lg flex items-center justify-between text-xs border ${actionAlert.type === 'success'
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 : 'bg-rose-50 border-rose-200 text-rose-800'
-            }`}
+              }`}
           >
             <div className="flex items-center space-x-2">
               {actionAlert.type === 'success' ? (
@@ -1163,172 +1164,172 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* SUB-FORM 3: PEMBATALAN (VOID) REKOR SPI TERISOLASI */}
               {(correctionDatasetFilter === 'ALL' || correctionDatasetFilter === 'SPI') && (
-              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-                <div className="flex items-center space-x-2 mb-3 pb-2 border-b border-slate-100">
-                  <div className="p-1.5 bg-indigo-100 rounded text-indigo-800">
-                    <Activity size={16} />
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+                  <div className="flex items-center space-x-2 mb-3 pb-2 border-b border-slate-100">
+                    <div className="p-1.5 bg-indigo-100 rounded text-indigo-800">
+                      <Activity size={16} />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-800">Kelola Data SPI — Pembatalan Data</h4>
+                      <p className="text-[11px] text-slate-500">Pembatalan rekor SPI terisolasi per skala 30D / 90D</p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-800">Kelola Data SPI — Pembatalan Data</h4>
-                    <p className="text-[11px] text-slate-500">Pembatalan rekor SPI terisolasi per skala 30D / 90D</p>
-                  </div>
+
+                  <form onSubmit={handleVoidSpi} className="space-y-3 text-xs">
+                    <div>
+                      <label className="block text-slate-600 font-medium mb-1">Pos Pengamatan:</label>
+                      <select
+                        value={voidSpiStationId}
+                        onChange={(e) => setVoidSpiStationId(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-xs focus:bg-white"
+                      >
+                        {masterStations.length > 0 ? (
+                          masterStations.map((st) => (
+                            <option key={st.station_id} value={st.station_id}>
+                              {st.station_name} ({st.station_id}) - {st.kabupaten}
+                            </option>
+                          ))
+                        ) : (
+                          <option value="21010401A">Pos Toapaya (21010401A)</option>
+                        )}
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-slate-600 font-medium mb-1">Resolusi Periode:</label>
+                        <select
+                          value={voidSpiPeriodType}
+                          onChange={(e) => setVoidSpiPeriodType(e.target.value)}
+                          className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold"
+                        >
+                          <option value="DASARIAN">DASARIAN</option>
+                          <option value="HARIAN">HARIAN</option>
+                          <option value="BULANAN">BULANAN</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-slate-600 font-medium mb-1">Skala Akumulasi:</label>
+                        <select
+                          value={voidSpiTimescale}
+                          onChange={(e) => setVoidSpiTimescale(e.target.value)}
+                          className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1.5 font-mono text-xs font-semibold text-indigo-700"
+                        >
+                          <option value="30D">30 Hari (30D)</option>
+                          <option value="90D">90 Hari (90D)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 font-medium mb-1">Tanggal / Ref Date:</label>
+                      <input
+                        type="date"
+                        value={voidSpiDate}
+                        onChange={(e) => setVoidSpiDate(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 font-medium mb-1">Alasan Void SPI (Audit Trail):</label>
+                      <input
+                        type="text"
+                        placeholder="Contoh: Anomali perhitungan deret referensi"
+                        value={voidSpiReason}
+                        onChange={(e) => setVoidSpiReason(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[11px] text-slate-400">
+                        Operator: <span className="font-semibold text-slate-600">{voidSpiOperator}</span>
+                      </span>
+                      <button
+                        type="submit"
+                        disabled={voidSpiLoading}
+                        className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white rounded text-xs font-semibold transition disabled:opacity-50"
+                      >
+                        {voidSpiLoading ? 'Membatalkan...' : 'Batalkan Data SPI'}
+                      </button>
+                    </div>
+                  </form>
                 </div>
-
-                <form onSubmit={handleVoidSpi} className="space-y-3 text-xs">
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Pos Pengamatan:</label>
-                    <select
-                      value={voidSpiStationId}
-                      onChange={(e) => setVoidSpiStationId(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-xs focus:bg-white"
-                    >
-                      {masterStations.length > 0 ? (
-                        masterStations.map((st) => (
-                          <option key={st.station_id} value={st.station_id}>
-                            {st.station_name} ({st.station_id}) - {st.kabupaten}
-                          </option>
-                        ))
-                      ) : (
-                        <option value="21010401A">Pos Toapaya (21010401A)</option>
-                      )}
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-slate-600 font-medium mb-1">Resolusi Periode:</label>
-                      <select
-                        value={voidSpiPeriodType}
-                        onChange={(e) => setVoidSpiPeriodType(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold"
-                      >
-                        <option value="DASARIAN">DASARIAN</option>
-                        <option value="HARIAN">HARIAN</option>
-                        <option value="BULANAN">BULANAN</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-slate-600 font-medium mb-1">Skala Akumulasi:</label>
-                      <select
-                        value={voidSpiTimescale}
-                        onChange={(e) => setVoidSpiTimescale(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1.5 font-mono text-xs font-semibold text-indigo-700"
-                      >
-                        <option value="30D">30 Hari (30D)</option>
-                        <option value="90D">90 Hari (90D)</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Tanggal / Ref Date:</label>
-                    <input
-                      type="date"
-                      value={voidSpiDate}
-                      onChange={(e) => setVoidSpiDate(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Alasan Void SPI (Audit Trail):</label>
-                    <input
-                      type="text"
-                      placeholder="Contoh: Anomali perhitungan deret referensi"
-                      value={voidSpiReason}
-                      onChange={(e) => setVoidSpiReason(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-xs"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-[11px] text-slate-400">
-                      Operator: <span className="font-semibold text-slate-600">{voidSpiOperator}</span>
-                    </span>
-                    <button
-                      type="submit"
-                      disabled={voidSpiLoading}
-                      className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white rounded text-xs font-semibold transition disabled:opacity-50"
-                    >
-                      {voidSpiLoading ? 'Membatalkan...' : 'Batalkan Data SPI'}
-                    </button>
-                  </div>
-                </form>
-              </div>
               )}
 
               {/* SUB-FORM 4: PEMBATALAN (VOID) PROBABILITAS ECMWF */}
               {(correctionDatasetFilter === 'ALL' || correctionDatasetFilter === 'PROBABILITAS') && (
-              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-                <div className="flex items-center space-x-2 mb-3 pb-2 border-b border-slate-100">
-                  <div className="p-1.5 bg-purple-100 rounded text-purple-800">
-                    <TrendingUp size={16} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-800">Kelola Prakiraan ECMWF — Batalkan Vintage Probabilitas (%)</h4>
-                    <p className="text-[11px] text-slate-500">Batalkan penerbitan (vintage) probabilitas per tanggal issue &amp; periode target</p>
-                  </div>
-                </div>
-
-                <form onSubmit={handleVoidProbability} className="space-y-3 text-xs">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-slate-600 font-medium mb-1">Tanggal Rilis (Issue Date):</label>
-                      <input
-                        type="date"
-                        value={voidProbIssueDate}
-                        onChange={(e) => setVoidProbIssueDate(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-xs"
-                      />
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+                  <div className="flex items-center space-x-2 mb-3 pb-2 border-b border-slate-100">
+                    <div className="p-1.5 bg-purple-100 rounded text-purple-800">
+                      <TrendingUp size={16} />
                     </div>
                     <div>
-                      <label className="block text-slate-600 font-medium mb-1">Periode Target:</label>
+                      <h4 className="text-xs font-bold text-slate-800">Kelola Prakiraan ECMWF — Batalkan Vintage Probabilitas (%)</h4>
+                      <p className="text-[11px] text-slate-500">Batalkan penerbitan (vintage) probabilitas per tanggal issue &amp; periode target</p>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleVoidProbability} className="space-y-3 text-xs">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-slate-600 font-medium mb-1">Tanggal Rilis (Issue Date):</label>
+                        <input
+                          type="date"
+                          value={voidProbIssueDate}
+                          onChange={(e) => setVoidProbIssueDate(e.target.value)}
+                          className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-slate-600 font-medium mb-1">Periode Target:</label>
+                        <input
+                          type="text"
+                          placeholder="Contoh: 2026-11-das1"
+                          value={voidProbTargetPeriod}
+                          onChange={(e) => setVoidProbTargetPeriod(e.target.value)}
+                          className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 font-medium mb-1">Pos Spesifik (Kosongkan untuk Semua Pos):</label>
                       <input
                         type="text"
-                        placeholder="Contoh: 2026-11-das1"
-                        value={voidProbTargetPeriod}
-                        onChange={(e) => setVoidProbTargetPeriod(e.target.value)}
+                        placeholder="Opsional, misal: 21010401A"
+                        value={voidProbStationId}
+                        onChange={(e) => setVoidProbStationId(e.target.value)}
                         className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-xs"
                       />
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Pos Spesifik (Kosongkan untuk Semua Pos):</label>
-                    <input
-                      type="text"
-                      placeholder="Opsional, misal: 21010401A"
-                      value={voidProbStationId}
-                      onChange={(e) => setVoidProbStationId(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-xs"
-                    />
-                  </div>
+                    <div>
+                      <label className="block text-slate-600 font-medium mb-1">Alasan Pembatalan (Audit Trail):</label>
+                      <input
+                        type="text"
+                        placeholder="Contoh: Rilis data revisi dari ECMWF / format ganda"
+                        value={voidProbReason}
+                        onChange={(e) => setVoidProbReason(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Alasan Pembatalan (Audit Trail):</label>
-                    <input
-                      type="text"
-                      placeholder="Contoh: Rilis data revisi dari ECMWF / format ganda"
-                      value={voidProbReason}
-                      onChange={(e) => setVoidProbReason(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-xs"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-[11px] text-slate-400">
-                      Operator: <span className="font-semibold text-slate-600">{voidProbOperator}</span>
-                    </span>
-                    <button
-                      type="submit"
-                      disabled={voidProbLoading}
-                      className="px-3 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded text-xs font-semibold transition disabled:opacity-50"
-                    >
-                      {voidProbLoading ? 'Membatalkan...' : 'Batalkan Vintage Probabilitas'}
-                    </button>
-                  </div>
-                </form>
-              </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[11px] text-slate-400">
+                        Operator: <span className="font-semibold text-slate-600">{voidProbOperator}</span>
+                      </span>
+                      <button
+                        type="submit"
+                        disabled={voidProbLoading}
+                        className="px-3 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded text-xs font-semibold transition disabled:opacity-50"
+                      >
+                        {voidProbLoading ? 'Membatalkan...' : 'Batalkan Vintage Probabilitas'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
               )}
             </div>
 
@@ -1353,22 +1354,20 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                     <button
                       type="button"
                       onClick={() => setDetActionMode('VOID')}
-                      className={`px-3 py-1 font-semibold transition ${
-                        detActionMode === 'VOID'
+                      className={`px-3 py-1 font-semibold transition ${detActionMode === 'VOID'
                           ? 'bg-rose-700 text-white'
                           : 'bg-white text-slate-700 hover:bg-slate-50'
-                      }`}
+                        }`}
                     >
                       Batalkan Vintage
                     </button>
                     <button
                       type="button"
                       onClick={() => setDetActionMode('REACTIVATE')}
-                      className={`px-3 py-1 font-semibold transition ${
-                        detActionMode === 'REACTIVATE'
+                      className={`px-3 py-1 font-semibold transition ${detActionMode === 'REACTIVATE'
                           ? 'bg-emerald-700 text-white'
                           : 'bg-white text-slate-700 hover:bg-slate-50'
-                      }`}
+                        }`}
                     >
                       Aktifkan Kembali Vintage
                     </button>
@@ -1454,11 +1453,10 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                     <button
                       type="submit"
                       disabled={detLoading || !detConfirmChecked || !detIssueDate || !detReason.trim()}
-                      className={`px-3.5 py-1.5 text-white rounded text-xs font-semibold transition disabled:opacity-50 ${
-                        detActionMode === 'REACTIVATE'
+                      className={`px-3.5 py-1.5 text-white rounded text-xs font-semibold transition disabled:opacity-50 ${detActionMode === 'REACTIVATE'
                           ? 'bg-emerald-700 hover:bg-emerald-800'
                           : 'bg-rose-700 hover:bg-rose-800'
-                      }`}
+                        }`}
                     >
                       {detLoading
                         ? 'Memproses...'
@@ -1514,11 +1512,10 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                               </td>
                               <td className="py-1.5 px-2.5 text-center font-mono">{h.total_records ?? 0}</td>
                               <td className="py-1.5 px-2.5">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                  h.status === 'VOIDED'
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${h.status === 'VOIDED'
                                     ? 'bg-rose-100 text-rose-800'
                                     : 'bg-emerald-100 text-emerald-800'
-                                }`}>
+                                  }`}>
                                   {h.status}
                                 </span>
                               </td>
@@ -1591,11 +1588,10 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                           <tr key={log.log_id || idx} className="hover:bg-slate-50">
                             <td className="py-2 px-3 font-mono text-[11px] text-slate-600">{log.timestamp}</td>
                             <td className="py-2 px-3">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                                log.action_type?.includes('VOID')
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${log.action_type?.includes('VOID')
                                   ? 'bg-rose-50 text-rose-700 border-rose-200'
                                   : 'bg-sky-50 text-sky-700 border-sky-200'
-                              }`}>
+                                }`}>
                                 {log.action_type}
                               </span>
                             </td>
@@ -1671,11 +1667,10 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                     vintages.map((v, i) => (
                       <tr key={i} className="hover:bg-slate-50 transition">
                         <td className="py-2.5 px-3">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
-                            (v.forecast_resolution || (v.target_dasarian ? 'DASARIAN' : 'BULANAN')) === 'DASARIAN'
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${(v.forecast_resolution || (v.target_dasarian ? 'DASARIAN' : 'BULANAN')) === 'DASARIAN'
                               ? 'bg-blue-50 text-blue-700 border-blue-200'
                               : 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                          }`}>
+                            }`}>
                             {v.forecast_resolution || (v.target_dasarian ? 'DASARIAN' : 'BULANAN')}
                           </span>
                         </td>
@@ -1696,11 +1691,10 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                           {v.source_file || '—'}
                         </td>
                         <td className="py-2.5 px-3 text-center">
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                            v.is_active_vintage || (v.vintage_status && v.vintage_status.includes('AKTIF'))
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${v.is_active_vintage || (v.vintage_status && v.vintage_status.includes('AKTIF'))
                               ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                               : 'bg-amber-100 text-amber-800 border-amber-300'
-                          }`}>
+                            }`}>
                             {v.vintage_status || (v.is_active_vintage ? 'AKTIF (Terbaru)' : 'HISTORIS')}
                           </span>
                         </td>
@@ -1794,11 +1788,10 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                       Cadangan Data (Backup)
                     </h4>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
-                        backupScheduler?.enabled !== false
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${backupScheduler?.enabled !== false
                           ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                           : 'bg-slate-100 text-slate-600 border-slate-300'
-                      }`}
+                        }`}
                     >
                       {backupScheduler?.enabled !== false
                         ? `Aktif · ${backupScheduler?.schedule_label || 'Otomatis Bulanan — Setiap Tanggal 7, pukul 02.00 WIB'} · Simpan ${backupScheduler?.retention_count ?? 36} arsip otomatis`
@@ -1886,11 +1879,10 @@ export default function OperationalDataManager({ initialTab = 'STORAGE', initial
                         </td>
                         <td className="py-2.5 px-3 text-center">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                              bk.backup_type === 'OTOMATIS'
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${bk.backup_type === 'OTOMATIS'
                                 ? 'bg-sky-50 text-sky-800 border-sky-200'
                                 : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            }`}
+                              }`}
                           >
                             {bk.backup_type === 'OTOMATIS' ? 'Otomatis' : 'Manual'}
                           </span>

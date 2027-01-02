@@ -15,6 +15,7 @@ import {
   Info,
 } from 'lucide-react';
 import { API_ENDPOINTS, authFetch } from '../config';
+import { getCurrentDatePartsWib } from '../utils/wibTime';
 
 const MONTHS_ID = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -47,11 +48,13 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
   const [detectSession, setDetectSession] = useState(null);
   const [fileConfigs, setFileConfigs] = useState({});
 
-  // Shared default period for raw files
-  const nowYear = new Date().getFullYear();
-  const [sharedYear, setSharedYear] = useState(String(nowYear));
-  const [sharedMonth, setSharedMonth] = useState(String(new Date().getMonth() + 1));
-  const [sharedDasarian, setSharedDasarian] = useState('1');
+  // Shared default period for raw files (WIB real-time)
+  const wibNow = useMemo(() => getCurrentDatePartsWib(), []);
+  const [sharedYear, setSharedYear] = useState(String(wibNow.year));
+  const [sharedMonth, setSharedMonth] = useState(String(wibNow.month));
+  const [sharedDasarian, setSharedDasarian] = useState(
+    wibNow.day <= 10 ? '1' : wibNow.day <= 20 ? '2' : '3'
+  );
 
   // Mapping Wizard modal state (inline overlay for NEEDS_MAPPING files)
   const [mappingFile, setMappingFile] = useState(null);
@@ -1000,6 +1003,14 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                       </span>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Detected Context-Aware Value Convention Badge */}
+              {previewData.value_convention_label && (
+                <div className="ds-preview-info-box px-3 py-2 rounded-lg text-[11px] flex items-center gap-2 font-medium">
+                  <Info size={14} className="shrink-0 ds-info-icon" />
+                  <span>{previewData.value_convention_label}</span>
                 </div>
               )}
 

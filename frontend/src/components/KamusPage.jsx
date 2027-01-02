@@ -419,14 +419,15 @@ export default function KamusPage() {
       id: 'missing-ttu-aturan',
       group: 'OPERASIONAL',
       groupLabel: 'Istilah Operasional',
-      term: 'Aturan Normalisasi TTU (Kode 8888) dan Kode 9999 / Missing Data',
-      shortDesc: 'Kode 8888 identik dengan TTU (< 0.5 mm, observasi valid/kering), sedangkan 9999 menandakan data hilang/tidak ada pengamatan.',
+      term: 'Aturan Kontekstual Simbol HTH (-), 0, TTU (8888), dan Missing (9999)',
+      shortDesc: 'Aturan interpretasi simbol "-", "0", "TTU/8888", dan "9999" secara kontekstual pada input manual maupun unggah Excel.',
       content: 'Sesuai standar normalisasi curah hujan DSS-PIK di seluruh alur unggah, Kartu Hujan, input manual, koreksi, pengolahan, dan tampilan:\n\n' +
-        '• TTU & Kode 8888 (Tidak Terukur / Trace): Nilai "TTU", 8888, atau 8888.0 diperlakukan identik sebagai hujan tidak terukur (< 0.5 mm). Disimpan kanonis dengan curah hujan 0.0 mm dan status TTU (BUKAN 8888 mm), dihitung sebagai observasi sah/valid, dan TIDAK memutus deret Hari Tanpa Hujan (HTH).\n' +
-        '• OBSERVED_ZERO (0.0 mm / "-"): Observasi sah tanpa hujan (0.0 mm), dihitung sebagai data valid.\n' +
-        '• 9999 / MISSING / DAMAGED / AMBIGUOUS: Menandakan alat rusak, kelalaian pengamatan, atau data tidak tersedia. Dihitung sebagai data tidak lengkap/missing dan memutus deret HTH secara konservatif.\n' +
-        '• VOID: Catatan yang dibatalkan dikecualikan dari analisis aktif, statistik kelengkapan, dan ekspor.\n' +
-        '• Catatan SPI: Penanganan nilai NaN/9999 pada perhitungan SPI tetap mengikuti acuan package SPEI dan ketentuan teknis resmi yang telah disahkan pada sistem.'
+        '• Input Manual, Kartu Hujan & Koreksi Operasional: Tanda "-" menyatakan Hari Tanpa Hujan (HTH / 0.0 mm kering), sedangkan "0", "0.0", "TTU", dan "8888" dinormalisasi menjadi status kanonis TTU (hujan tidak terukur < 0.5 mm, tersimpan 0.0 mm). Kode "9999" dicatat sebagai Missing (data hilang).\n' +
+        '• Unggah Berkas Excel (Deteksi Otomatis Kontekstual): Sistem memindai konvensi simbol di dalam berkas sebelum menyimpan:\n' +
+        '  1. Jika berkas memakai "-" bersama "0" → "-" = HTH (Tidak Hujan), sedangkan "0" / "TTU" / "8888" = TTU.\n' +
+        '  2. Jika berkas memakai "8888" bersama "0" tanpa "-" (termasuk Spreadsheet kumulatif Lingga dan ARG) → "0" = HTH (Tidak Hujan), sedangkan "8888" / "TTU" = TTU.\n' +
+        '• Dampak Hidrometeorologi: Baik HTH (0.0 mm) maupun TTU dihitung sebagai observasi sah/valid (< 1.0 mm) dan TIDAK memutus deret Hari Tanpa Hujan (HTH), sedangkan 9999 / MISSING / DAMAGED dihitung tidak lengkap dan memutus deret HTH secara konservatif.\n' +
+        '• VOID & Integritas Historis: Catatan VOID dikecualikan dari analisis aktif. Aturan kontekstual berlaku untuk input, unggahan, dan koreksi baru ke depan tanpa mengubah arsip historis database secara retroaktif.'
     },
     {
       id: 'kelengkapan-pos-realtime',

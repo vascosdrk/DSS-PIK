@@ -368,7 +368,7 @@ def test_manual_input_commit_conflict_and_rollback():
         ]
         prev1 = preview_manual_input_v2("ANAMBAS", sid, rows1)
         assert prev1["counts"]["new"] == 3
-        assert prev1["counts"]["ttu"] == 1
+        assert prev1["counts"]["ttu"] == 2  # Sprint 3.5 Rule A: manual '0' and 'TTU' both normalize to TTU
 
         res1 = commit_manual_input_v2(
             "ANAMBAS", sid, rows1, confirm_conflicts=False, correction_reason="", operator="PYTEST_OP",

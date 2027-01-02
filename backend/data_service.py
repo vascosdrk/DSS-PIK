@@ -2066,7 +2066,32 @@ def get_export_availability_metadata() -> Dict[str, Any]:
         {str(v).strip() for v in meta_df[kab_col].dropna().tolist() if str(v).strip()}
     ) if kab_col in meta_df.columns else []
 
+    # Dynamic WIB current-year availability (Sprint 3.5)
+    try:
+        from zoneinfo import ZoneInfo
+        current_year_wib = datetime.now(ZoneInfo("Asia/Jakarta")).year
+    except Exception:
+        current_year_wib = datetime.now(timezone(timedelta(hours=7))).year
+
+    max_db_year = current_year_wib
+    min_db_year = 1981
+    if rainfall_meta.get("max_date"):
+        try:
+            max_db_year = max(max_db_year, int(str(rainfall_meta["max_date"])[:4]))
+        except ValueError:
+            pass
+    if rainfall_meta.get("min_date"):
+        try:
+            min_db_year = min(min_db_year, int(str(rainfall_meta["min_date"])[:4]))
+        except ValueError:
+            pass
+    available_years = list(range(max_db_year, min_db_year - 1, -1))
+    rainfall_meta["available_years"] = available_years
+    rainfall_meta["current_year_wib"] = current_year_wib
+
     return {
+        "current_year_wib": current_year_wib,
+        "available_years": available_years,
         "rainfall": rainfall_meta,
         "spi": spi_matrix,
         "kabupaten_list": kabupaten_list,

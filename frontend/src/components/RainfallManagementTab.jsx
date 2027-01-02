@@ -15,10 +15,10 @@ import {
 import { API_ENDPOINTS, authFetch } from '../config';
 
 const VALUE_TYPE_OPTIONS = [
-  { value: 'OBSERVED_VALID', label: 'Hujan Terukur (mm)' },
-  { value: 'OBSERVED_ZERO', label: 'Tidak Ada Hujan (-)' },
-  { value: 'TTU', label: 'Hujan Tidak Terukur (TTU)' },
-  { value: 'MISSING', label: 'Data Tidak Masuk (9999)' },
+  { value: 'OBSERVED_VALID', label: 'Hujan Terukur (> 0 mm)' },
+  { value: 'OBSERVED_ZERO', label: 'Hari Tanpa Hujan / HTH (-)' },
+  { value: 'TTU', label: 'Hujan Tidak Terukur (0 / TTU / 8888)' },
+  { value: 'MISSING', label: 'Data Tidak Masuk / Missing (9999)' },
   { value: 'DAMAGED', label: 'Alat Rusak (9999)' },
 ];
 

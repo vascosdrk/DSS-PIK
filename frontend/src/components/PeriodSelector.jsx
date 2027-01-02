@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Calendar,
   ChevronDown,
@@ -11,6 +11,7 @@ import {
   Sparkles,
   X
 } from 'lucide-react';
+import { buildDescendingYears, getCurrentDatePartsWib } from '../utils/wibTime';
 
 const MONTHS_LIST = [
   { value: 1, label: 'Januari' },
@@ -38,10 +39,17 @@ export default function PeriodSelector({
   const currentPeriod = periods.find((p) => p.period_id === selectedPeriodId) || periods[0] || null;
   const [showCustomModal, setShowCustomModal] = useState(false);
 
-  // Custom picker state
-  const [customYear, setCustomYear] = useState(2026);
-  const [customMonth, setCustomMonth] = useState(10);
-  const [customDasarian, setCustomDasarian] = useState('das3');
+  // Custom picker state (dynamic WIB current year & month)
+  const wibNow = useMemo(() => getCurrentDatePartsWib(), []);
+  const customYearOptions = useMemo(
+    () => buildDescendingYears({ minYear: 2024, futurePadding: 1 }),
+    []
+  );
+  const [customYear, setCustomYear] = useState(wibNow.year);
+  const [customMonth, setCustomMonth] = useState(wibNow.month);
+  const [customDasarian, setCustomDasarian] = useState(
+    wibNow.day <= 10 ? 'das1' : wibNow.day <= 20 ? 'das2' : 'das3'
+  );
 
   const handleDropdownChange = (e) => {
     const val = e.target.value;
@@ -183,10 +191,9 @@ export default function PeriodSelector({
                     value={customYear}
                     onChange={(e) => setCustomYear(parseInt(e.target.value, 10))}
                   >
-                    <option value={2024}>2024</option>
-                    <option value={2025}>2025</option>
-                    <option value={2026}>2026</option>
-                    <option value={2027}>2027</option>
+                    {customYearOptions.map((y) => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
                   </select>
                 </div>
 

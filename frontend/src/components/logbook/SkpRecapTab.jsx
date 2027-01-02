@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { Download, Award, Info } from 'lucide-react';
+import { buildDescendingYears } from '../../utils/wibTime';
 
-const YEAR_OPTIONS = [2025, 2026, 2027, 2028, 2029];
+const YEAR_OPTIONS = buildDescendingYears({ minYear: 2025, futurePadding: 2 }).reverse();
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const CAT_FILTERS = [
   { id: 'ALL', label: 'Semua' },

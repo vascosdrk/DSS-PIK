@@ -95,10 +95,11 @@ def test_kartu_hujan_parser_and_region_counts():
     assert parse_kartu_hujan_raw_value("   ") is None
     assert parse_kartu_hujan_raw_value(None) is None
     assert parse_kartu_hujan_raw_value("-") == (0.0, "OBSERVED_ZERO", "-")
-    assert parse_kartu_hujan_raw_value("0") == (0.0, "OBSERVED_ZERO", "-")
+    assert parse_kartu_hujan_raw_value("0") == (0.0, "TTU", "TTU")
     assert parse_kartu_hujan_raw_value("TTU") == (0.0, "TTU", "TTU")
     assert parse_kartu_hujan_raw_value("ttu") == (0.0, "TTU", "TTU")
     assert parse_kartu_hujan_raw_value("8888") == (0.0, "TTU", "TTU")
+    assert parse_kartu_hujan_raw_value("9999") == (None, "MISSING", "9999")
     assert parse_kartu_hujan_raw_value("12,5") == (12.5, "OBSERVED_VALID", "12.5")
     assert parse_kartu_hujan_raw_value("42.75") == (42.75, "OBSERVED_VALID", "42.75")
 
@@ -107,7 +108,7 @@ def test_kartu_hujan_parser_and_region_counts():
     with pytest.raises(ValueError):
         parse_kartu_hujan_raw_value("hujan")
     with pytest.raises(ValueError):
-        parse_kartu_hujan_raw_value("9999")
+        parse_kartu_hujan_raw_value("99999")
 
     expected_counts = {
         "BINTAN": 18,

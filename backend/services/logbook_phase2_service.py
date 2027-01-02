@@ -747,13 +747,39 @@ def update_inspection(item_id: int, payload: Dict[str, Any], db_context_factory:
             if not existing:
                 raise ValueError(f"Inspeksi PHK id={item_id} tidak ditemukan.")
 
-            title = (payload.get("title") if "title" in payload else existing["title"]).strip()
+            year = int(payload["year"]) if "year" in payload and payload["year"] is not None else int(existing["year"])
+            month = int(payload["month"]) if "month" in payload and payload["month"] is not None else int(existing["month"])
+            _validate_year_month(year, month)
+
+            itype = (
+                (payload.get("inspection_type") or existing["inspection_type"]).upper().strip()
+                if "inspection_type" in payload and payload["inspection_type"] is not None
+                else (existing.get("inspection_type") or "RUTIN").upper()
+            )
+            if itype not in VALID_INSPECTION_TYPES:
+                raise ValueError(f"Jenis inspeksi tidak valid: {itype}")
+
+            title = (payload.get("title") if "title" in payload and payload["title"] is not None else existing["title"]).strip()
+            if not title:
+                raise ValueError("Judul inspeksi wajib diisi.")
             status = (payload.get("status") or existing["status"]).upper().strip()
             if status not in VALID_INSPECTION_STATUSES:
                 raise ValueError(f"Status inspeksi tidak valid: {status}")
 
             work_items = payload.get("work_items") if "work_items" in payload and payload["work_items"] is not None else _parse_json_list(existing.get("work_items_json"))
-            locs = payload.get("locations") if "locations" in payload and payload["locations"] is not None else _parse_json_list(existing.get("locations_json"))
+            if "locations" in payload and payload["locations"] is not None:
+                locs = [str(x).strip() for x in payload["locations"] if str(x).strip()]
+            elif "work_items" in payload and payload["work_items"] is not None:
+                seen_loc = set()
+                locs = []
+                for w in work_items:
+                    if isinstance(w, dict):
+                        st_name = str(w.get("station") or "").strip()
+                        if st_name and st_name not in seen_loc:
+                            seen_loc.add(st_name)
+                            locs.append(st_name)
+            else:
+                locs = _parse_json_list(existing.get("locations_json"))
 
             if "tim_api_personnel_ids" in payload and payload["tim_api_personnel_ids"] is not None:
                 pids, _ = _resolve_personnel_ids_and_names(cur, payload["tim_api_personnel_ids"])
@@ -782,7 +808,10 @@ def update_inspection(item_id: int, payload: Dict[str, Any], db_context_factory:
             cur.execute(
                 """
                 UPDATE logbook_inspections
-                SET title = %s,
+                SET year = %s,
+                    month = %s,
+                    inspection_type = %s,
+                    title = %s,
                     scheduled_date = %s,
                     completed_date = %s,
                     locations_json = %s,
@@ -797,6 +826,9 @@ def update_inspection(item_id: int, payload: Dict[str, Any], db_context_factory:
                 WHERE id = %s
                 """,
                 (
+                    year,
+                    month,
+                    itype,
                     title,
                     sched_dt,
                     comp_dt,
@@ -855,6 +887,22 @@ def paraf_inspection(
 # ==============================================================================
 # 4. PIC BULETIN CUACA & IKLIM 2027 TRACKER + SYNC TO BUL_10
 # ==============================================================================
+DEFAULT_BULLETIN_2027_ASSIGNMENTS: Dict[int, Tuple[str, str]] = {
+    1: ("Yazid Berlianul Abid", "Robbi Akbar Anugrah"),
+    2: ("Ade Nova Fitrianto", "Arifah Dwi Yuliani"),
+    3: ("Ahmad Fauzan Wicaksono", "Miranda Putri Permatasari"),
+    4: ("Wulung Sanjaya", "M. Fadris Dwiandoko"),
+    5: ("Sandi Yusuf Nurhuda", "Rizqi Nur Fitriani"),
+    6: ("Vasco Yehezkiel Sidauruk", "Aurelia Ira Stevi Manabung"),
+    7: ("Yazid Berlianul Abid", "Miranda Putri Permatasari"),
+    8: ("Ahmad Fauzan Wicaksono", "M. Fadris Dwiandoko"),
+    9: ("Sandi Yusuf Nurhuda", "Robbi Akbar Anugrah"),
+    10: ("Ade Nova Fitrianto", "Aurelia Ira Stevi Manabung"),
+    11: ("Vasco Yehezkiel Sidauruk", "Rizqi Nur Fitriani"),
+    12: ("Wulung Sanjaya", "Arifah Dwi Yuliani"),
+}
+
+
 def _serialize_bulletin(row: Dict[str, Any], today_wib: Optional[date] = None) -> Dict[str, Any]:
     today = today_wib or datetime.now(WIB_TZ).date()
     yr = int(row["year"])
@@ -871,16 +919,32 @@ def _serialize_bulletin(row: Dict[str, Any], today_wib: Optional[date] = None) -
     qc_overdue = (not qc_done) and (today > date(yr, mo, 18))
     dissem_overdue = (not dissem_done) and (today > date(yr, mo, 20))
 
+    r1 = row.get("redaktur_1") or "Atikah Rozanah Niri"
+    r2 = row.get("redaktur_2") or "Hayu Nur Mahron"
+    pic_api = row["pic_api_name"]
+    pic_ppac = row["pic_ppac_name"]
+    default_pair = DEFAULT_BULLETIN_2027_ASSIGNMENTS.get(mo) if yr == 2027 else None
+    is_customized = bool(
+        default_pair
+        and (
+            pic_api != default_pair[0]
+            or pic_ppac != default_pair[1]
+            or r1 != "Atikah Rozanah Niri"
+            or r2 != "Hayu Nur Mahron"
+        )
+    )
+
     return {
         "id": int(row["id"]),
         "year": yr,
         "month": mo,
         "month_label": MONTH_LABELS_SHORT_ID[mo - 1],
-        "redaktur_1": row.get("redaktur_1") or "Atikah Rozanah Niri",
-        "redaktur_2": row.get("redaktur_2") or "Hayu Nur Mahron",
+        "redaktur_1": r1,
+        "redaktur_2": r2,
         "pic_api_id": int(row["pic_api_id"]),
-        "pic_api_name": row["pic_api_name"],
-        "pic_ppac_name": row["pic_ppac_name"],
+        "pic_api_name": pic_api,
+        "pic_ppac_name": pic_ppac,
+        "is_customized": is_customized,
         "stage_draft_done": draft_done,
         "stage_draft_date": _serialize_date(row.get("stage_draft_date")),
         "stage_draft_overdue": draft_overdue,
@@ -967,10 +1031,55 @@ def update_bulletin(bulletin_id: int, payload: Dict[str, Any], db_context_factor
             else:
                 clean_ch = {k: bool(v) for k, v in base_ch.items()}
 
+            # Flexible PIC Tim API, PIC Tim PPAC & Redaktur reassignment (Sprint 3.5)
+            pic_api_id = int(existing["pic_api_id"])
+            pic_api_name = existing["pic_api_name"]
+            if "pic_api_id" in payload and payload["pic_api_id"] is not None:
+                new_pid = int(payload["pic_api_id"])
+                cur.execute(
+                    "SELECT id, full_name, short_name FROM logbook_personnel WHERE id = %s",
+                    (new_pid,),
+                )
+                p_row = cur.fetchone()
+                if not p_row:
+                    raise ValueError(f"Personel PIC Tim API id={new_pid} tidak ditemukan.")
+                pic_api_id = int(p_row["id"])
+                # Resolve canonical name without degree suffix unless explicitly supplied
+                pic_api_name = (p_row["full_name"] or p_row["short_name"]).split(",")[0].strip()
+
+            if "pic_api_name" in payload and payload["pic_api_name"] is not None and str(payload["pic_api_name"]).strip():
+                pic_api_name = str(payload["pic_api_name"]).strip()
+
+            pic_ppac_name = existing["pic_ppac_name"]
+            if "pic_ppac_name" in payload and payload["pic_ppac_name"] is not None:
+                cand_ppac = str(payload["pic_ppac_name"]).strip()
+                if not cand_ppac:
+                    raise ValueError("Nama PIC Tim PPAC tidak boleh kosong.")
+                pic_ppac_name = cand_ppac
+
+            redaktur_1 = existing.get("redaktur_1") or "Atikah Rozanah Niri"
+            if "redaktur_1" in payload and payload["redaktur_1"] is not None:
+                cand_r1 = str(payload["redaktur_1"]).strip()
+                if not cand_r1:
+                    raise ValueError("Nama Redaktur 1 tidak boleh kosong.")
+                redaktur_1 = cand_r1
+
+            redaktur_2 = existing.get("redaktur_2") or "Hayu Nur Mahron"
+            if "redaktur_2" in payload and payload["redaktur_2"] is not None:
+                cand_r2 = str(payload["redaktur_2"]).strip()
+                if not cand_r2:
+                    raise ValueError("Nama Redaktur 2 tidak boleh kosong.")
+                redaktur_2 = cand_r2
+
             cur.execute(
                 """
                 UPDATE logbook_bulletins
-                SET stage_draft_done = %s,
+                SET pic_api_id = %s,
+                    pic_api_name = %s,
+                    pic_ppac_name = %s,
+                    redaktur_1 = %s,
+                    redaktur_2 = %s,
+                    stage_draft_done = %s,
                     stage_draft_date = %s,
                     stage_qc_done = %s,
                     stage_qc_date = %s,
@@ -982,6 +1091,11 @@ def update_bulletin(bulletin_id: int, payload: Dict[str, Any], db_context_factor
                 WHERE id = %s
                 """,
                 (
+                    pic_api_id,
+                    pic_api_name,
+                    pic_ppac_name,
+                    redaktur_1,
+                    redaktur_2,
                     1 if draft_done else 0,
                     draft_dt,
                     1 if qc_done else 0,
