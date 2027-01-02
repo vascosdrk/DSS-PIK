@@ -431,6 +431,21 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                 </div>
               )}
 
+              {selectedRegency === 'NATUNA' && (
+                <div className="ds-preview-info-box rounded-xl p-3.5 text-xs flex items-start gap-2.5">
+                  <Info size={15} className="shrink-0 mt-0.5 ds-info-icon" />
+                  <div className="space-y-1 leading-relaxed">
+                    <div className="font-semibold">Panduan Format Kabupaten Natuna</div>
+                    <p className="text-[11px] opacity-90">
+                      Mendukung matriks lebar bulanan dengan nama sheet <strong>YYMM</strong> (misal <code>2612</code> untuk Desember 2026) berheader <strong>Lokasi Pos | 1..31</strong> untuk 15 pos hujan Natuna.
+                    </p>
+                    <p className="text-[11px] opacity-85">
+                      Kolom ringkasan (<em>Akumulasi</em>, <em>Hari Hujan</em>, <em>Terakhir hujan</em>) dan baris kosong diabaikan otomatis. Pemotongan periode mengikuti pilihan <strong>Dasarian I / II / III</strong> atau <strong>Seluruh Bulan</strong>, dengan konvensi simbol <strong>&lsquo;-&rsquo; = Tidak Hujan (HTH)</strong> dan <strong>0 = TTU</strong>.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Dropzone */}
               <div
                 onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
@@ -1115,7 +1130,14 @@ export default function RainfallInputModal({ isOpen, onClose, onSuccess }) {
                                   ? '9999'
                                   : (r.old_rainfall_mm !== null && r.old_rainfall_mm !== undefined ? `${r.old_rainfall_mm}` : '—')}
                           </td>
-                          <td className="py-1.5 px-2.5 text-center font-mono text-[10px]">{r.obs_status}</td>
+                          <td className="py-1.5 px-2.5 text-center font-mono text-[10px]">
+                            <div>{r.obs_status}</div>
+                            {r.validation_note && (
+                              <div className="text-[9px] text-rose-600 font-sans leading-tight mt-0.5" title={r.validation_note}>
+                                {r.validation_note}
+                              </div>
+                            )}
+                          </td>
                           <td className="py-1.5 px-2.5 text-center">
                             <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${STATUS_BADGE_MAP[r.change_type] || 'bg-slate-100'}`}>
                               {r.change_type}

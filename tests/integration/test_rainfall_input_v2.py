@@ -167,7 +167,7 @@ def test_region_symbol_normalization():
     assert _std("-", "LEGACY_STANDARD") == (0.0, "OBSERVED_ZERO", "-")
     assert _std("-", "RAW_ANAMBAS") == (0.0, "OBSERVED_ZERO", "-")
     assert _std("-", "RAW_LINGGA") == (None, "MISSING", "9999")
-    assert _std("-", "RAW_NATUNA") == (None, "MISSING", "9999")
+    assert _std("-", "RAW_NATUNA") == (0.0, "OBSERVED_ZERO", "-")
     assert _std(8888, "RAW_LINGGA") == (0.0, "TTU", "TTU")
 
     # Safety guards
@@ -248,7 +248,7 @@ def test_natuna_raw_detect_and_ignore_accumulations():
     by_key = {(r["station_id"], r["observation_date"]): r for r in prev["preview_rows"]}
     # Active days in file: 1..4 (days 5..10 completely absent -> NOT created!)
     assert by_key[("21030701A", "2099-10-01")]["display_value"] == "TTU"    # Natuna 0 -> TTU!
-    assert by_key[("21030701A", "2099-10-02")]["display_value"] == "9999"   # Natuna '-' -> 9999
+    assert by_key[("21030701A", "2099-10-02")]["display_value"] == "-"      # Natuna '-' -> OBSERVED_ZERO (HTH)
     assert by_key[("21030701A", "2099-10-03")]["display_value"] == "22.4"
     assert by_key[("21031801A", "2099-10-02")]["display_value"] == "9999"   # Blank on active day 2 -> 9999
     assert ("21030701A", "2099-10-05") not in by_key                        # Absent day -> NO record

@@ -18,6 +18,7 @@ import hashlib
 import io
 import json
 import logging
+import math
 import re
 import uuid
 from datetime import date, datetime, timedelta
@@ -50,6 +51,7 @@ logger = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB safety limit per file
 SESSION_TTL_SECONDS = 3600  # 1 hour
+MAX_DAILY_RAINFALL_MM = 999.9  # Physical & DB-safe daily rainfall upper bound (DECIMAL(6,2) safety guard)
 
 # In-memory TTL store for multi-file detect/preview sessions
 _BATCH_SESSIONS: Dict[str, Dict[str, Any]] = {}
@@ -192,7 +194,7 @@ REGION_SYMBOL_PROFILES: Dict[str, Dict[str, Tuple[Optional[float], str]]] = {
         "0": (0.0, "TTU"),
         "0.0": (0.0, "TTU"),
         "0,0": (0.0, "TTU"),
-        "-": (None, "MISSING"),
+        "-": (0.0, "OBSERVED_ZERO"),
         "TTU": (0.0, "TTU"),
         "T.T.U": (0.0, "TTU"),
         "8888": (0.0, "TTU"),
@@ -350,7 +352,9 @@ RAW_STATION_ALIASES: Dict[str, Dict[str, str]] = {
         "stamet ranai natuna": "21030701A",
         "ranai": "21030701A",
         "padang meliso": "21031801A",
+        "bunguran selatan padang meliso": "21031801A",
         "bunguran timur laut": "21031501A",
+        "bunguran timur laut tanjung": "21031501A",
         "tanjung": "21031501A",
         "bunguran utara kelarik": "21030801A",
         "kelarik": "21030801A",
@@ -361,18 +365,27 @@ RAW_STATION_ALIASES: Dict[str, Dict[str, str]] = {
         "pulau tiga pulau tiga barat": "21031101A",
         "pulau tiga barat": "21031101A",
         "sabang barat": "21030401A",
+        "midai sabang barat": "21030401A",
         "hilir": "21030601A",
+        "serasan hilir": "21030601A",
         "melia": "21030901A",
+        "subi melia": "21030901A",
         "sedanau": "21030501A",
         "sedanau kp balau": "21030501A",
         "bunguran barat kampung balau": "21030501A",
         "kampung balau": "21030501A",
         "air payang": "21031001A",
+        "pulau laut air payang": "21031001A",
         "batubi": "21032001A",
+        "gunung putri": "21032001A",
+        "bunguran batubi gunung putri": "21032001A",
         "teluk buton": "21030802A",
+        "bunguran utara teluk buton": "21030802A",
         "selemut": "21031802A",
         "selemut cemaga": "21031802A",
+        "bunguran selatan selemut": "21031802A",
         "mekar jaya": "21030502A",
+        "bunguran barat mekar jaya": "21030502A",
     },
     "ANAMBAS": {
         "stamet tarempa": "21050101A",
@@ -1248,24 +1261,78 @@ def _inspect_anambas_raw(wb) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _parse_int_day_header(val: Any) -> Optional[int]:
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, int):
+        return val if 1 <= val <= 31 else None
+    if isinstance(val, float):
+        if math.isfinite(val) and val.is_integer():
+            iv = int(val)
+            return iv if 1 <= iv <= 31 else None
+        return None
+    s = str(val).strip()
+    if not s:
+        return None
+    if re.fullmatch(r"\d{1,2}(?:\.0+)?", s):
+        iv = int(float(s))
+        return iv if 1 <= iv <= 31 else None
+    return None
+
+
+def _find_natuna_matrix_header(
+    rows: List[Tuple[Any, ...]],
+) -> Optional[Tuple[int, int, Dict[int, int]]]:
+    """
+    Dynamically locates the Natuna wide-matrix header within Rows 1..10 (0-indexed 0..9):
+      - Searches for a sequential run of integer days 1..10 (starting in col B..E, idx 1..4)
+      - Continues collecting strictly consecutive integer days up to 31, stopping cleanly
+        before trailing summary columns ('Akumulasi', 'Hari Hujan', 'Terakhir hujan', 'Total', etc.)
+      - Identifies the station-name column ('Lokasi Pos' / 'Nama Pos' / 'Pos Hujan') to the left of Day 1.
+    Returns (header_row_idx, station_col_idx, day_col_map) or None.
+    """
+    for r_idx, row in enumerate(rows[:10]):
+        vals = list(row or [])
+        if len(vals) < 11:
+            continue
+        max_start = min(5, len(vals) - 10)
+        for start_c in range(1, max_start + 1):
+            seq = [_parse_int_day_header(vals[c]) for c in range(start_c, start_c + 10)]
+            if seq == list(range(1, 11)):
+                day_col_map: Dict[int, int] = {}
+                expected_day = 1
+                for c_idx in range(start_c, min(len(vals), start_c + 32)):
+                    d_num = _parse_int_day_header(vals[c_idx])
+                    if d_num != expected_day:
+                        break
+                    day_col_map[c_idx] = d_num
+                    expected_day += 1
+                    if expected_day > 31:
+                        break
+
+                # Locate station column to the left of start_c (default: start_c - 1)
+                station_col = start_c - 1
+                for cand_c in range(0, start_c):
+                    hdr_txt = str(vals[cand_c]).strip().lower() if vals[cand_c] is not None else ""
+                    if any(tok in hdr_txt for tok in ("lokasi", "pos", "stasiun", "nama")):
+                        station_col = cand_c
+                        break
+                return r_idx, station_col, day_col_map
+    return None
+
+
 def _inspect_natuna_raw(wb) -> Optional[Dict[str, Any]]:
-    for sn in wb.sheetnames:
+    # Prioritize 4-digit YYMM sheet names (e.g., '2612', '2701') while supporting any sheet name
+    ordered_sheets = sorted(
+        wb.sheetnames,
+        key=lambda s: (0 if re.fullmatch(r"\d{4}", s.strip()) else 1),
+    )
+    for sn in ordered_sheets:
         ws = wb[sn]
-        # Natuna: station names in col A (idx 0), days 1..31 in cols B..AF (idx 1..31)
-        day_header_row = None
-        for r_idx, r in enumerate(ws.iter_rows(min_row=1, max_row=10, max_col=36, values_only=True), start=1):
-            vals = list(r or [])
-            if len(vals) >= 11:
-                seq = []
-                for c in vals[1:11]:
-                    try:
-                        seq.append(int(float(str(c).strip())))
-                    except Exception:
-                        seq.append(-1)
-                if seq == list(range(1, 11)):
-                    day_header_row = r_idx
-                    break
-        if day_header_row:
+        top_rows = list(ws.iter_rows(min_row=1, max_row=10, max_col=40, values_only=True))
+        found = _find_natuna_matrix_header(top_rows)
+        if found:
+            day_header_row_idx, _station_col, day_col_map = found
             sug_year = None
             sug_month = None
             conflicts = []
@@ -1279,9 +1346,27 @@ def _inspect_natuna_raw(wb) -> Optional[Dict[str, Any]]:
                         f"Nama worksheet '{sn}' terdeteksi sebagai kandidat periode {INDONESIAN_MONTHS[mm - 1]} {sug_year}, "
                         "namun belum terverifikasi. Operator wajib mengonfirmasi bulan dan tahun."
                     )
+            else:
+                top_text = " ".join(
+                    str(c).strip()
+                    for r in top_rows[: day_header_row_idx + 1]
+                    for c in (r or [])
+                    if c is not None
+                )
+                m_yr = re.search(r"\b(20\d{2})\b", top_text)
+                if m_yr:
+                    sug_year = int(m_yr.group(1))
+                sug_month = MONTH_NAME_TO_NUM.get(sn.strip().lower())
+                if not sug_month:
+                    for m_name, m_num in MONTH_NAME_TO_NUM.items():
+                        if len(m_name) >= 4 and re.search(rf"\b{m_name}\b", top_text.lower()):
+                            sug_month = m_num
+                            break
+
+            max_day_col = max(day_col_map.values()) if day_col_map else 31
             return {
                 "template_kind": "RAW_NATUNA",
-                "template_label": "Template Mentah Natuna (Matriks Stasiun Vertikal, Tanggal B-AF)",
+                "template_label": f"Template Mentah Natuna (Matriks Stasiun × Tanggal 1–{max_day_col})",
                 "is_raw": True,
                 "target_sheet": sn,
                 "period_confirmation_required": True,
@@ -2218,13 +2303,18 @@ def parse_raw_natuna(
     db_aliases: Dict[str, str],
     station_overrides: Optional[Dict[str, str]] = None,
     target_sheet: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Parser for Natuna Raw Workbook:
-    - Station names vertically in col A (idx 0)
-    - Days 1..31 horizontally in cols B..AF (idx 1..31)
-    - Ignores col AG (accumulation) and col AH (rain days)
-    - Symbols: 0->OBSERVED_ZERO, '-'->MISSING
+    Parser for Natuna Raw Workbook (supports both wide-matrix YYMM format e.g. sheet '2612'
+    with blank Row 1 / header Row 2 'Lokasi Pos | 1..31 | Akumulasi | Hari Hujan | Terakhir hujan'
+    and legacy Natuna matrix sheets):
+    - Dynamic header row detection (Rows 1..10) & station column detection
+    - Strict sequential integer day columns 1..days_in_month (trailing summary columns ignored)
+    - Context-aware symbol convention detection: '-' -> OBSERVED_ZERO (HTH), 0 -> TTU (default),
+      or 0 -> OBSERVED_ZERO & 8888 -> TTU if file uses 8888 without '-'.
+    - Respects Dasarian I/II/III, Full Bulan, and optional explicit start_date/end_date filters.
     """
     wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
     sn = target_sheet if target_sheet in wb.sheetnames else wb.sheetnames[0]
@@ -2232,30 +2322,22 @@ def parse_raw_natuna(
     rows = list(ws.iter_rows(values_only=True))
     master = get_master_station_lookup()
 
-    start_bound, end_bound = (
-        _compute_dasarian_bounds(year, month, dasarian)
-        if dasarian in (1, 2, 3)
-        else (date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1]))
-    )
     last_day_of_month = calendar.monthrange(year, month)[1]
+    if start_date or end_date:
+        start_bound = date.fromisoformat(start_date) if start_date else date(year, month, 1)
+        end_bound = date.fromisoformat(end_date) if end_date else date(year, month, last_day_of_month)
+    elif dasarian in (1, 2, 3):
+        start_bound, end_bound = _compute_dasarian_bounds(year, month, dasarian)
+    else:
+        start_bound, end_bound = date(year, month, 1), date(year, month, last_day_of_month)
 
-    # Locate day header row (1..10 starting at col B)
-    day_header_row = 0
-    day_col_map: Dict[int, int] = {}  # col_idx -> day_num
-    for r_idx, row in enumerate(rows[:10]):
-        temp_map = {}
-        for c_idx in range(1, min(len(row), 33)):  # B..AF (max 31 days -> idx 1..31)
-            val = row[c_idx]
-            try:
-                d_num = int(float(str(val).strip()))
-                if 1 <= d_num <= 31:
-                    temp_map[c_idx] = d_num
-            except Exception:
-                pass
-        if len(temp_map) >= 10:
-            day_header_row = r_idx
-            day_col_map = temp_map
-            break
+    found_hdr = _find_natuna_matrix_header(rows)
+    if not found_hdr:
+        wb.close()
+        raise ValueError(
+            f"Header matriks harian Natuna (kolom Lokasi Pos dan tanggal 1..31) tidak ditemukan pada sheet '{sn}'."
+        )
+    day_header_row, station_col, day_col_map = found_hdr
 
     entries: List[Dict[str, Any]] = []
     unmapped_stations: List[Dict[str, Any]] = []
@@ -2264,26 +2346,34 @@ def parse_raw_natuna(
     seen_keys: Set[Tuple[str, str]] = set()
     out_of_range = 0
 
-    # Determine which day columns actually have observation data across the sheet
-    # (dates completely absent in the file do NOT generate records; blank cells on active dates -> 9999)
+    # Collect station rows (skip empty/blank trailing rows & summary rows) and active days + raw symbols
+    station_rows: List[Tuple[int, str, Tuple[Any, ...]]] = []
     active_natuna_days: Set[int] = set()
+    raw_daily_vals: List[Any] = []
     for r_idx in range(day_header_row + 1, len(rows)):
         row = rows[r_idx]
-        if not row or row[0] is None or str(row[0]).strip() == "" or _is_summary_text(row[0]):
+        if not row or station_col >= len(row):
             continue
+        raw_cell_name = row[station_col]
+        if raw_cell_name is None or str(raw_cell_name).strip() == "":
+            continue
+        raw_name = str(raw_cell_name).strip()
+        if _is_summary_text(raw_name):
+            continue
+        station_rows.append((r_idx, raw_name, row))
         for c_idx, day_num in day_col_map.items():
+            if day_num > last_day_of_month:
+                continue
             v = row[c_idx] if c_idx < len(row) else None
             if v is not None and str(v).strip() != "":
                 active_natuna_days.add(day_num)
+                raw_daily_vals.append(v)
 
-    for r_idx in range(day_header_row + 1, len(rows)):
-        row = rows[r_idx]
-        if not row or row[0] is None or str(row[0]).strip() == "":
-            continue
-        raw_name = str(row[0]).strip()
-        if _is_summary_text(raw_name):
-            continue
+    zero_means_ttu, value_convention_label, _conv_meta = detect_rainfall_symbol_convention(
+        raw_daily_vals, default_zero_means_ttu=True
+    )
 
+    for _r_idx, raw_name, row in station_rows:
         sid, method = match_station_for_regency(
             "NATUNA", None, raw_name, regency_stations, db_aliases, station_overrides
         )
@@ -2300,7 +2390,12 @@ def parse_raw_natuna(
                 out_of_range += 1
                 continue
             raw_v = row[c_idx] if c_idx < len(row) else None
-            rf_mm, obs_status, orig_sym = normalize_rainfall_value(raw_v, "RAW_NATUNA", blank_as_missing=True)
+            rf_mm, obs_status, orig_sym = normalize_rainfall_value(
+                raw_v,
+                "RAW_NATUNA",
+                blank_as_missing=True,
+                zero_means_ttu=zero_means_ttu,
+            )
             if obs_status == "NOT_PROVIDED":
                 continue
             obs_str = d_obj.isoformat()
@@ -2319,6 +2414,7 @@ def parse_raw_natuna(
                 "period_id": p_id,
                 "period_label": p_lbl,
                 "source_file": filename,
+                "source_sheet": sn,
                 "template_kind": "RAW_NATUNA",
             })
 
@@ -2329,7 +2425,8 @@ def parse_raw_natuna(
         "unmapped_stations": unmapped_stations,
         "anomalies": anomalies,
         "out_of_range_count": out_of_range,
-        "value_convention_label": CONVENTION_DASH_HTH_ZERO_TTU,
+        "zero_means_ttu": zero_means_ttu,
+        "value_convention_label": value_convention_label,
     }
 
 
@@ -2734,12 +2831,16 @@ def parse_arg_bmkgsoft_10min(
                 f"Stasiun ARG kanonikal {mapped_sid} (BMKGSoft ID {raw_id}) tidak ditemukan di tabel master stations."
             )
 
+        cleaned_ts = [v.strip() if isinstance(v, str) else v for v in bucket["ts"]]
         df = pd.DataFrame({
-            "raw_ts": bucket["ts"],
+            "raw_ts": cleaned_ts,
             "raw_rr": bucket["rr"],
             "raw_flag": bucket["flag"],
         })
-        df["ts_utc"] = pd.to_datetime(df["raw_ts"], utc=True, errors="coerce")
+        try:
+            df["ts_utc"] = pd.to_datetime(df["raw_ts"], format="mixed", utc=True, errors="coerce")
+        except TypeError:
+            df["ts_utc"] = pd.to_datetime(df["raw_ts"], utc=True, errors="coerce")
         invalid_ts_cnt = int(df["ts_utc"].isna().sum())
         if invalid_ts_cnt > 0:
             anomalies.append(f"{filename} ({raw_id}): {invalid_ts_cnt} baris Tanggal tidak valid diabaikan.")
@@ -2776,6 +2877,8 @@ def parse_arg_bmkgsoft_10min(
 
             valid_mask = grp["rr_num"].notna() & (grp["flag_num"].fillna(-1) != 9)
             valid_rr = grp.loc[valid_mask, "rr_num"]
+            validation_note: Optional[str] = None
+            raw_val_str = "ARG_NO_DATA"
 
             if len(valid_rr) == 0:
                 rainfall_mm: Optional[float] = None
@@ -2788,17 +2891,29 @@ def parse_arg_bmkgsoft_10min(
                         f"tanggal {obs_date.isoformat()}: {float(valid_rr.min())}"
                     )
                 daily_val = round(float(valid_rr.max()), 2)
-                if daily_val == 0.0:
+                if not math.isfinite(daily_val) or daily_val > MAX_DAILY_RAINFALL_MM:
+                    rainfall_mm = None
+                    obs_status = "INVALID"
+                    raw_val_str = f"{daily_val:.2f}".rstrip("0").rstrip(".")
+                    original_symbol = raw_val_str[:20]
+                    validation_note = (
+                        f"Nilai di luar rentang wajar/database ({raw_val_str} mm > {MAX_DAILY_RAINFALL_MM} mm) "
+                        f"pada {stn_info['station_name']} tanggal {obs_date.isoformat()}"
+                    )
+                    anomalies.append(validation_note)
+                elif daily_val == 0.0:
                     rainfall_mm = 0.0
                     obs_status = "OBSERVED_ZERO"
                     original_symbol = "0"
+                    raw_val_str = "0"
                 else:
                     rainfall_mm = daily_val
                     obs_status = "OBSERVED_VALID"
                     original_symbol = f"{daily_val:.2f}".rstrip("0").rstrip(".")
+                    raw_val_str = original_symbol
 
             p_id, _, _, _, _ = date_to_dasarian_info(obs_date)
-            entries.append({
+            entry_item: Dict[str, Any] = {
                 "station_id": mapped_sid,
                 "station_name": stn_info["station_name"],
                 "kabupaten": stn_info["kabupaten"],
@@ -2807,11 +2922,14 @@ def parse_arg_bmkgsoft_10min(
                 "rainfall_mm": rainfall_mm,
                 "obs_status": obs_status,
                 "original_symbol": original_symbol,
-                "raw_value": original_symbol,
+                "raw_value": raw_val_str,
                 "is_gap_filled": False,
                 "source_file": filename,
                 "bmkgsoft_station_id": raw_id,
-            })
+            }
+            if validation_note:
+                entry_item["validation_note"] = validation_note
+            entries.append(entry_item)
 
     return {
         "entries": entries,
@@ -3004,7 +3122,41 @@ def _compare_entries_against_db(entries: List[Dict[str, Any]]) -> Tuple[List[Dic
         item = dict(e)
         st = item["obs_status"]
         rf = item["rainfall_mm"]
-        item["display_value"] = format_standard_display(rf, st)
+
+        # Universal Pre-Commit Range & Sanity Guard (prevents MySQL Error 1264 overflow across all parsers)
+        if st not in ("INVALID", "UNRECOGNIZED", "NOT_PROVIDED", "MISSING", "DAMAGED", "VOID") and rf is not None:
+            try:
+                rf_num = round(float(rf), 2)
+                if not math.isfinite(rf_num) or rf_num < 0.0 or rf_num > MAX_DAILY_RAINFALL_MM:
+                    offending_txt = str(item.get("raw_value") or rf)
+                    item["raw_value"] = offending_txt
+                    item["original_symbol"] = offending_txt[:20]
+                    item["rainfall_mm"] = None
+                    item["obs_status"] = "INVALID"
+                    item["validation_note"] = item.get("validation_note") or (
+                        f"Nilai di luar rentang wajar/database ({offending_txt} mm) pada "
+                        f"{item.get('station_name') or item.get('station_id')} tanggal {item.get('observation_date')}"
+                    )
+                    st = "INVALID"
+                    rf = None
+                else:
+                    item["rainfall_mm"] = rf_num
+                    rf = rf_num
+            except (TypeError, ValueError):
+                item["rainfall_mm"] = None
+                item["obs_status"] = "INVALID"
+                item["validation_note"] = item.get("validation_note") or (
+                    f"Nilai tidak numerik ({rf}) pada "
+                    f"{item.get('station_name') or item.get('station_id')} tanggal {item.get('observation_date')}"
+                )
+                st = "INVALID"
+                rf = None
+
+        if st == "INVALID":
+            offending = item.get("raw_value") or item.get("original_symbol") or "?"
+            item["display_value"] = f"INVALID ({offending})"
+        else:
+            item["display_value"] = format_standard_display(rf, st)
 
         if st == "MISSING":
             counts["missing"] += 1
@@ -3163,6 +3315,8 @@ def preview_batch_session(
                 parsed = parse_raw_natuna(
                     fbytes, fname, int(fcfg["year"]), int(fcfg["month"]), fcfg.get("dasarian"),
                     regency_stations, db_aliases, overrides, det.get("target_sheet"),
+                    start_date=fcfg.get("start_date") or None,
+                    end_date=fcfg.get("end_date") or None,
                 )
             elif tk == "RAW_ANAMBAS":
                 parsed = parse_raw_anambas(
@@ -3186,6 +3340,14 @@ def preview_batch_session(
 
             if tk == "ARG_BMKGSOFT_10MIN" and parsed.get("ignored_warnings"):
                 arg_ignored_warnings.extend(parsed["ignored_warnings"])
+
+            if tk == "ARG_BMKGSOFT_10MIN" and parsed.get("excluded_carryover_dates"):
+                excl_dates = sorted(set(parsed["excluded_carryover_dates"]))
+                info_notes.append(
+                    f"Berkas ARG '{fname}': tanggal {', '.join(excl_dates)} belum disertakan karena waktu ekspor "
+                    f"berhenti sebelum pembacaan penutup 00:00 UTC (07:00 WIB) tanggal tersebut. "
+                    f"Untuk menyertakan tanggal tersebut, unduh ekspor BMKGSoft hingga H+1."
+                )
 
             # Strict duplicate-station overlap guard for multi-file ARG uploads
             if rc == "ARG" or tk == "ARG_BMKGSOFT_10MIN":
@@ -3289,6 +3451,19 @@ def preview_batch_session(
 
     enriched, counts, baseline_fp = _compare_entries_against_db(all_entries)
     dates_all = sorted(set(e["observation_date"] for e in enriched))
+
+    # Surface any out-of-range / invalid observations directly in preview warnings
+    invalid_detail_notes = [
+        e["validation_note"]
+        for e in enriched
+        if e.get("change_type") == "INVALID" and e.get("validation_note")
+    ]
+    if invalid_detail_notes:
+        extra_warnings.extend(invalid_detail_notes[:5])
+        if len(invalid_detail_notes) > 5:
+            extra_warnings.append(
+                f"Terdapat {len(invalid_detail_notes) - 5} observasi INVALID lainnya di luar rentang wajar (filter 'INVALID' untuk meninjau semua)."
+            )
 
     # Build administrative-identity-preserving breakdown & QC completeness warnings
     # (critical for unified BINTAN_TANJUNGPINANG so Kab. Bintan and Kota Tanjung Pinang
@@ -3505,11 +3680,20 @@ def _commit_entries_to_mariadb(
         with conn.cursor() as cur:
             for e in to_write:
                 sid = e["station_id"].upper()
+                sname = e.get("station_name") or sid
                 d_str = e["observation_date"]
                 d_obj = date.fromisoformat(d_str)
                 rf_val = e["rainfall_mm"]
                 obs_st = e["obs_status"]
                 orig_sym = (e.get("original_symbol") or "")[:20]
+
+                if rf_val is not None:
+                    rf_val = round(float(rf_val), 2)
+                    if not math.isfinite(rf_val) or rf_val < 0.0 or rf_val > MAX_DAILY_RAINFALL_MM:
+                        raise ValueError(
+                            f"Nilai curah hujan di luar batas wajar/database pada {sname} ({sid}) "
+                            f"tanggal {d_str}: rainfall_mm={rf_val}, obs_status={obs_st}"
+                        )
 
                 if obs_st == "MISSING":
                     missing_cnt += 1
@@ -3520,65 +3704,75 @@ def _commit_entries_to_mariadb(
                 is_mis = 1 if obs_st in ("MISSING", "DAMAGED") else 0
                 data_qual = "DAMAGED" if obs_st == "DAMAGED" else ("MISSING" if obs_st == "MISSING" else "OBSERVED")
 
-                # 1. Staging table
-                cur.execute(
-                    """
-                    INSERT INTO staging_rainfall_import
-                    (import_batch_id, station_id, observation_date, rainfall_mm, obs_status, original_symbol,
-                     data_quality, is_observed, is_missing, is_gap_filled, rainfall_source, year, month, day, validation_status)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s, %s, %s, 'COMMITTED')
-                    """,
-                    (
-                        batch_id, sid, d_str, rf_val, obs_st, orig_sym,
-                        data_qual, is_obs, is_mis, source_label, d_obj.year, d_obj.month, d_obj.day,
-                    ),
-                )
-
-                ch_type = e.get("change_type", "NEW")
-                if ch_type == "NEW":
+                try:
+                    # 1. Staging table
                     cur.execute(
                         """
-                        INSERT INTO cews_rainfall_daily
-                        (station_id, observation_date, rainfall_mm, obs_status, original_symbol,
-                         data_quality, is_observed, is_missing, is_gap_filled, rainfall_source)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, %s)
-                        ON DUPLICATE KEY UPDATE
-                            rainfall_mm = VALUES(rainfall_mm),
-                            obs_status = VALUES(obs_status),
-                            original_symbol = VALUES(original_symbol),
-                            data_quality = VALUES(data_quality),
-                            is_observed = VALUES(is_observed),
-                            is_missing = VALUES(is_missing),
-                            updated_at = CURRENT_TIMESTAMP
-                        """,
-                        (sid, d_str, rf_val, obs_st, orig_sym, data_qual, is_obs, is_mis, source_label),
-                    )
-                    added_cnt += 1
-                else:
-                    # CONFLICT -> log to cews_rainfall_correction_log & update
-                    cur.execute(
-                        """
-                        INSERT INTO cews_rainfall_correction_log
-                        (station_id, observation_date, old_rainfall_mm, new_rainfall_mm,
-                         old_obs_status, new_obs_status, reason, approved_by, corrected_at)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                        INSERT INTO staging_rainfall_import
+                        (import_batch_id, station_id, observation_date, rainfall_mm, obs_status, original_symbol,
+                         data_quality, is_observed, is_missing, is_gap_filled, rainfall_source, year, month, day, validation_status)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s, %s, %s, 'COMMITTED')
                         """,
                         (
-                            sid, d_str, e.get("old_rainfall_mm"), rf_val,
-                            e.get("old_obs_status"), obs_st, correction_reason.strip(), operator,
+                            batch_id, sid, d_str, rf_val, obs_st, orig_sym,
+                            data_qual, is_obs, is_mis, source_label, d_obj.year, d_obj.month, d_obj.day,
                         ),
                     )
-                    cur.execute(
-                        """
-                        UPDATE cews_rainfall_daily
-                        SET rainfall_mm = %s, obs_status = %s, original_symbol = %s,
-                            data_quality = %s, is_observed = %s, is_missing = %s, is_gap_filled = 0,
-                            rainfall_source = %s, updated_at = CURRENT_TIMESTAMP
-                        WHERE station_id = %s AND observation_date = %s
-                        """,
-                        (rf_val, obs_st, orig_sym, data_qual, is_obs, is_mis, source_label, sid, d_str),
+
+                    ch_type = e.get("change_type", "NEW")
+                    if ch_type == "NEW":
+                        cur.execute(
+                            """
+                            INSERT INTO cews_rainfall_daily
+                            (station_id, observation_date, rainfall_mm, obs_status, original_symbol,
+                             data_quality, is_observed, is_missing, is_gap_filled, rainfall_source)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, %s)
+                            ON DUPLICATE KEY UPDATE
+                                rainfall_mm = VALUES(rainfall_mm),
+                                obs_status = VALUES(obs_status),
+                                original_symbol = VALUES(original_symbol),
+                                data_quality = VALUES(data_quality),
+                                is_observed = VALUES(is_observed),
+                                is_missing = VALUES(is_missing),
+                                updated_at = CURRENT_TIMESTAMP
+                            """,
+                            (sid, d_str, rf_val, obs_st, orig_sym, data_qual, is_obs, is_mis, source_label),
+                        )
+                        added_cnt += 1
+                    else:
+                        # CONFLICT -> log to cews_rainfall_correction_log & update
+                        cur.execute(
+                            """
+                            INSERT INTO cews_rainfall_correction_log
+                            (station_id, observation_date, old_rainfall_mm, new_rainfall_mm,
+                             old_obs_status, new_obs_status, reason, approved_by, corrected_at)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                            """,
+                            (
+                                sid, d_str, e.get("old_rainfall_mm"), rf_val,
+                                e.get("old_obs_status"), obs_st, correction_reason.strip(), operator,
+                            ),
+                        )
+                        cur.execute(
+                            """
+                            UPDATE cews_rainfall_daily
+                            SET rainfall_mm = %s, obs_status = %s, original_symbol = %s,
+                                data_quality = %s, is_observed = %s, is_missing = %s, is_gap_filled = 0,
+                                rainfall_source = %s, updated_at = CURRENT_TIMESTAMP
+                            WHERE station_id = %s AND observation_date = %s
+                            """,
+                            (rf_val, obs_st, orig_sym, data_qual, is_obs, is_mis, source_label, sid, d_str),
+                        )
+                        updated_cnt += 1
+                except Exception as row_exc:
+                    logger.error(
+                        "Gagal commit baris curah hujan (station_id=%s, station_name=%s, observation_date=%s, rainfall_mm=%s, obs_status=%s): %s",
+                        sid, sname, d_str, rf_val, obs_st, row_exc,
                     )
-                    updated_cnt += 1
+                    raise RuntimeError(
+                        f"Gagal menyimpan baris {sname} ({sid}) tanggal {d_str} "
+                        f"[rainfall_mm={rf_val}, obs_status={obs_st}]: {row_exc}"
+                    ) from row_exc
 
                 audit_items.append({
                     "station_id": sid,
